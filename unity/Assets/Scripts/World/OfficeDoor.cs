@@ -1,0 +1,210 @@
+using Mirror;
+using UnityEngine;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Networked office or maintenance corridor door.
+    /// Smoothly rotates or slides its door panel, updates blocking collider state,
+    /// and exposes BlocksVoice for Vivox 3D voice occlusion/muffling.
+    /// </summary>
+    public class OfficeDoor : NetworkBehaviour, IInteractable
+    {
+        public enum DoorMotionMode
+        {
+            Rotate,
+            Slide
+        }
+
+        [Header("Networked State")]
+        [SyncVar(hook = nameof(OnOpenStateChanged))]
+        public bool isOpen;
+
+        [SyncVar(hook = nameof(OnLockedStateChanged))]
+        public bool isLocked;
+
+        [Header("Door Setup")]
+        [SerializeField] private Transform doorPanel;
+        [SerializeField] private Collider blockingCollider;
+        [SerializeField] private DoorMotionMode motionMode = DoorMotionMode.Rotate;
+        [SerializeField] private Vector3 openEulerOffset = new Vector3(0f, 90f, 0f);
+        [SerializeField] private Vector3 openPositionOffset = new Vector3(1.1f, 0f, 0f);
+        [SerializeField] private float motionSpeed = 8f;
+
+        [Header("Backdoor / Lock Behavior")]
+        [Tooltip("If enabled, players on the local +Z (inside) side of the door can unlock a locked door by interacting.")]
+        [SerializeField] private bool unlockableFromInside = true;
+
+        private Vector3 _closedLocalPosition;
+        private Quaternion _closedLocalRotation;
+        private bool _cachedClosedPose;
+
+        /// <summary>
+        /// True when the door is closed and should muffle/occlude Vivox 3D voice across it.
+        /// </summary>
+        public bool BlocksVoice => !isOpen;
+
+        private void Awake()
+        {
+            if (doorPanel == null)
+            {
+                doorPanel = transform;
+            }
+
+            CacheClosedPose();
+        }
+
+        private void Start()
+        {
+            ApplyImmediateVisualState();
+            UpdateBlockingCollider();
+        }
+
+        public override void OnStartClient()
+        {
+            base.OnStartClient();
+            CacheClosedPose();
+            ApplyImmediateVisualState();
+            UpdateBlockingCollider();
+        }
+
+        private void Update()
+        {
+            if (doorPanel == null)
+            {
+                return;
+            }
+
+            float t = 1f - Mathf.Exp(-motionSpeed * Time.deltaTime);
+
+            if (motionMode == DoorMotionMode.Rotate)
+            {
+                Quaternion targetRot = isOpen
+                    ? _closedLocalRotation * Quaternion.Euler(openEulerOffset)
+                    : _closedLocalRotation;
+                doorPanel.localRotation = Quaternion.Slerp(doorPanel.localRotation, targetRot, t);
+            }
+            else
+            {
+                Vector3 targetPos = isOpen
+                    ? _closedLocalPosition + openPositionOffset
+                    : _closedLocalPosition;
+                doorPanel.localPosition = Vector3.Lerp(doorPanel.localPosition, targetPos, t);
+            }
+        }
+
+        public bool CanInteract(NetworkedPlayerController interactor)
+        {
+            return interactor != null;
+        }
+
+        public string GetInteractionPrompt(NetworkedPlayerController interactor)
+        {
+            if (isLocked)
+            {
+                if (unlockableFromInside && IsOnInsideSide(interactor))
+                {
+                    return "Unlock & Open Door";
+                }
+
+                return "Locked";
+            }
+
+            return isOpen ? "Close Door" : "Open Door";
+        }
+
+        [Server]
+        public void ServerInteract(NetworkedPlayerController interactor)
+        {
+            if (isLocked)
+            {
+                if (unlockableFromInside && IsOnInsideSide(interactor))
+                {
+                    isLocked = false;
+                    isOpen = true;
+                }
+
+                return;
+            }
+
+            isOpen = !isOpen;
+        }
+
+        /// <summary>
+        /// Server-only helper for locking or unlocking the door (e.g. Maintenance Corridor backdoors).
+        /// Locking automatically closes the door.
+        /// </summary>
+        [Server]
+        public void SetLocked(bool locked)
+        {
+            isLocked = locked;
+            if (locked)
+            {
+                isOpen = false;
+            }
+        }
+
+        private bool IsOnInsideSide(NetworkedPlayerController interactor)
+        {
+            if (interactor == null)
+            {
+                return false;
+            }
+
+            Vector3 toInteractor = interactor.transform.position - transform.position;
+            toInteractor.y = 0f;
+            return Vector3.Dot(transform.forward, toInteractor) > 0f;
+        }
+
+        private void CacheClosedPose()
+        {
+            if (_cachedClosedPose || doorPanel == null)
+            {
+                return;
+            }
+
+            _closedLocalPosition = doorPanel.localPosition;
+            _closedLocalRotation = doorPanel.localRotation;
+            _cachedClosedPose = true;
+        }
+
+        private void OnOpenStateChanged(bool oldValue, bool newValue)
+        {
+            UpdateBlockingCollider();
+        }
+
+        private void OnLockedStateChanged(bool oldValue, bool newValue)
+        {
+            UpdateBlockingCollider();
+        }
+
+        private void UpdateBlockingCollider()
+        {
+            if (blockingCollider != null)
+            {
+                blockingCollider.enabled = !isOpen;
+            }
+        }
+
+        private void ApplyImmediateVisualState()
+        {
+            if (doorPanel == null)
+            {
+                return;
+            }
+
+            if (motionMode == DoorMotionMode.Rotate)
+            {
+                doorPanel.localRotation = isOpen
+                    ? _closedLocalRotation * Quaternion.Euler(openEulerOffset)
+                    : _closedLocalRotation;
+            }
+            else
+            {
+                doorPanel.localPosition = isOpen
+                    ? _closedLocalPosition + openPositionOffset
+                    : _closedLocalPosition;
+            }
+        }
+    }
+}

@@ -1,0 +1,505 @@
+using Mirror;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// First-person networked player controller for Rival Firms.
+    /// Uses Mirror NetworkTransformReliable, Unity Input System actions configured in code,
+    /// server-validated proximity interaction, and firm-colored torso/badge visuals.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    [RequireComponent(typeof(NetworkTransformReliable))]
+    public class NetworkedPlayerController : NetworkBehaviour
+    {
+        private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
+        private static readonly int LegacyColorPropertyId = Shader.PropertyToID("_Color");
+
+        private static readonly Color FirmAColor = new Color(0.1686f, 0.4235f, 0.6902f, 1f); // #2B6CB0
+        private static readonly Color FirmBColor = new Color(0.7725f, 0.1882f, 0.1882f, 1f); // #C53030
+        private static readonly Color UnassignedColor = new Color(0.5f, 0.5f, 0.5f, 1f);
+
+        public static NetworkedPlayerController LocalPlayer { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            LocalPlayer = null;
+        }
+
+        [Header("Networked Identity")]
+        [SyncVar(hook = nameof(OnFirmChanged))]
+        public FirmId firmId = FirmId.None;
+
+        [SyncVar]
+        public string displayName = "Employee";
+
+        [Header("References")]
+        [SerializeField] private Transform headTransform;
+        [SerializeField] private Camera playerCamera;
+        [SerializeField] private AudioListener audioListener;
+        [SerializeField] private Renderer[] firmVisualRenderers;
+
+        [Header("Movement")]
+        [SerializeField] private float walkSpeed = 4.5f;
+        [SerializeField] private float sprintSpeed = 7.0f;
+        [SerializeField] private float crouchSpeed = 2.4f;
+        [SerializeField] private float gravity = -18f;
+        [SerializeField] private float standingHeight = 1.8f;
+        [SerializeField] private float crouchHeight = 1.15f;
+        [SerializeField] private float standingHeadY = 1.6f;
+        [SerializeField] private float crouchHeadY = 0.95f;
+        [SerializeField] private float crouchLerpSpeed = 12f;
+
+        [Header("Look")]
+        [SerializeField] private float mouseSensitivity = 0.14f;
+        [SerializeField] private float minPitch = -80f;
+        [SerializeField] private float maxPitch = 80f;
+
+        [Header("Interaction")]
+        [SerializeField] private float interactRange = 3.5f;
+        [SerializeField] private float serverMaxInteractDistance = 3.5f;
+        [SerializeField] private LayerMask interactLayerMask = ~0;
+
+        private CharacterController _characterController;
+        private MaterialPropertyBlock _propertyBlock;
+
+        private InputAction _moveAction;
+        private InputAction _lookAction;
+        private InputAction _sprintAction;
+        private InputAction _crouchAction;
+        private InputAction _interactAction;
+        private InputAction _escapeAction;
+
+        private float _pitch;
+        private float _verticalVelocity;
+        private bool _cursorLocked;
+        private bool _inputsInitialized;
+
+        /// <summary>
+        /// Head/camera pivot transform used for Vivox 3D voice positioning and occlusion raycasts.
+        /// </summary>
+        public Transform HeadTransform => headTransform != null ? headTransform : transform;
+
+        /// <summary>
+        /// Currently targeted interactable on the local client, if any.
+        /// </summary>
+        public IInteractable HoveredInteractable { get; private set; }
+
+        /// <summary>
+        /// Context prompt for the currently targeted interactable on the local client.
+        /// </summary>
+        public string HoveredPrompt { get; private set; } = string.Empty;
+
+        public bool IsCursorLocked => _cursorLocked;
+
+        private void Awake()
+        {
+            _characterController = GetComponent<CharacterController>();
+            _propertyBlock = new MaterialPropertyBlock();
+
+            ResolveOptionalReferences();
+        }
+
+        private void Start()
+        {
+            ApplyFirmVisualColor(firmId);
+
+            if (!isLocalPlayer)
+            {
+                SetLocalRigActive(false);
+            }
+        }
+
+        public override void OnStartClient()
+        {
+            base.OnStartClient();
+            ApplyFirmVisualColor(firmId);
+
+            if (!isLocalPlayer)
+            {
+                SetLocalRigActive(false);
+            }
+        }
+
+        public override void OnStartLocalPlayer()
+        {
+            base.OnStartLocalPlayer();
+            LocalPlayer = this;
+
+            SetLocalRigActive(true);
+            InitializeInputActions();
+            SetCursorLocked(true);
+            ApplyFirmVisualColor(firmId);
+        }
+
+        public override void OnStopLocalPlayer()
+        {
+            base.OnStopLocalPlayer();
+            if (LocalPlayer == this)
+            {
+                LocalPlayer = null;
+            }
+
+            DisposeInputActions();
+            SetCursorLocked(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (LocalPlayer == this)
+            {
+                LocalPlayer = null;
+            }
+
+            DisposeInputActions();
+        }
+
+        private void Update()
+        {
+            if (!isLocalPlayer)
+            {
+                return;
+            }
+
+            HandleCursorToggle();
+
+            if (_cursorLocked)
+            {
+                HandleLook();
+                HandleMovement();
+                UpdateHoveredInteractable();
+                HandleInteractInput();
+            }
+            else
+            {
+                ApplyGravityOnly();
+                HoveredInteractable = null;
+                HoveredPrompt = string.Empty;
+            }
+        }
+
+        private void ResolveOptionalReferences()
+        {
+            if (playerCamera == null)
+            {
+                playerCamera = GetComponentInChildren<Camera>(true);
+            }
+
+            if (audioListener == null)
+            {
+                audioListener = GetComponentInChildren<AudioListener>(true);
+            }
+
+            if (headTransform == null)
+            {
+                Transform foundHead = transform.Find("Head") ?? transform.Find("CameraPivot");
+                if (foundHead != null)
+                {
+                    headTransform = foundHead;
+                }
+                else if (playerCamera != null)
+                {
+                    headTransform = playerCamera.transform;
+                }
+            }
+
+            if (firmVisualRenderers == null || firmVisualRenderers.Length == 0)
+            {
+                Transform torso = transform.Find("Torso") ?? transform.Find("Badge") ?? transform.Find("Body");
+                if (torso != null && torso.TryGetComponent(out Renderer torsoRenderer))
+                {
+                    firmVisualRenderers = new[] { torsoRenderer };
+                }
+                else
+                {
+                    Renderer fallback = GetComponentInChildren<Renderer>(true);
+                    if (fallback != null)
+                    {
+                        firmVisualRenderers = new[] { fallback };
+                    }
+                }
+            }
+        }
+
+        private void SetLocalRigActive(bool active)
+        {
+            if (playerCamera != null)
+            {
+                playerCamera.enabled = active;
+            }
+
+            if (audioListener != null)
+            {
+                audioListener.enabled = active;
+            }
+        }
+
+        private void InitializeInputActions()
+        {
+            if (_inputsInitialized)
+            {
+                return;
+            }
+
+            _moveAction = new InputAction("Move", InputActionType.Value);
+            _moveAction.AddCompositeBinding("2DVector")
+                .With("Up", "<Keyboard>/w")
+                .With("Down", "<Keyboard>/s")
+                .With("Left", "<Keyboard>/a")
+                .With("Right", "<Keyboard>/d");
+            _moveAction.AddCompositeBinding("2DVector")
+                .With("Up", "<Keyboard>/upArrow")
+                .With("Down", "<Keyboard>/downArrow")
+                .With("Left", "<Keyboard>/leftArrow")
+                .With("Right", "<Keyboard>/rightArrow");
+
+            _lookAction = new InputAction("Look", InputActionType.Value, "<Mouse>/delta");
+
+            _sprintAction = new InputAction("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
+
+            _crouchAction = new InputAction("Crouch", InputActionType.Button);
+            _crouchAction.AddBinding("<Keyboard>/leftCtrl");
+            _crouchAction.AddBinding("<Keyboard>/c");
+
+            _interactAction = new InputAction("Interact", InputActionType.Button, "<Keyboard>/e");
+            _escapeAction = new InputAction("Escape", InputActionType.Button, "<Keyboard>/escape");
+
+            _moveAction.Enable();
+            _lookAction.Enable();
+            _sprintAction.Enable();
+            _crouchAction.Enable();
+            _interactAction.Enable();
+            _escapeAction.Enable();
+
+            _inputsInitialized = true;
+        }
+
+        private void DisposeInputActions()
+        {
+            if (!_inputsInitialized)
+            {
+                return;
+            }
+
+            _moveAction?.Disable();
+            _lookAction?.Disable();
+            _sprintAction?.Disable();
+            _crouchAction?.Disable();
+            _interactAction?.Disable();
+            _escapeAction?.Disable();
+
+            _moveAction?.Dispose();
+            _lookAction?.Dispose();
+            _sprintAction?.Dispose();
+            _crouchAction?.Dispose();
+            _interactAction?.Dispose();
+            _escapeAction?.Dispose();
+
+            _moveAction = null;
+            _lookAction = null;
+            _sprintAction = null;
+            _crouchAction = null;
+            _interactAction = null;
+            _escapeAction = null;
+
+            _inputsInitialized = false;
+        }
+
+        public void SetCursorLocked(bool locked)
+        {
+            _cursorLocked = locked;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        private void HandleCursorToggle()
+        {
+            if (_escapeAction != null && _escapeAction.WasPressedThisFrame())
+            {
+                SetCursorLocked(!_cursorLocked);
+            }
+        }
+
+        private void HandleLook()
+        {
+            if (_lookAction == null)
+            {
+                return;
+            }
+
+            Vector2 lookDelta = _lookAction.ReadValue<Vector2>() * mouseSensitivity;
+            transform.Rotate(Vector3.up, lookDelta.x);
+
+            _pitch = Mathf.Clamp(_pitch - lookDelta.y, minPitch, maxPitch);
+            if (headTransform != null && headTransform != transform)
+            {
+                Vector3 euler = headTransform.localEulerAngles;
+                euler.x = _pitch;
+                euler.z = 0f;
+                headTransform.localEulerAngles = euler;
+            }
+        }
+
+        private void HandleMovement()
+        {
+            Vector2 moveInput = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+            bool isCrouching = _crouchAction != null && _crouchAction.IsPressed();
+            bool isSprinting = !isCrouching && _sprintAction != null && _sprintAction.IsPressed();
+
+            float targetHeight = isCrouching ? crouchHeight : standingHeight;
+            _characterController.height = Mathf.Lerp(_characterController.height, targetHeight, Time.deltaTime * crouchLerpSpeed);
+            _characterController.center = new Vector3(0f, _characterController.height * 0.5f, 0f);
+
+            if (headTransform != null && headTransform != transform)
+            {
+                Vector3 headLocalPos = headTransform.localPosition;
+                float targetHeadY = isCrouching ? crouchHeadY : standingHeadY;
+                headLocalPos.y = Mathf.Lerp(headLocalPos.y, targetHeadY, Time.deltaTime * crouchLerpSpeed);
+                headTransform.localPosition = headLocalPos;
+            }
+
+            float speed = isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed);
+            Vector3 moveDir = transform.right * moveInput.x + transform.forward * moveInput.y;
+            if (moveDir.sqrMagnitude > 1f)
+            {
+                moveDir.Normalize();
+            }
+
+            if (_characterController.isGrounded && _verticalVelocity < 0f)
+            {
+                _verticalVelocity = -2f;
+            }
+
+            _verticalVelocity += gravity * Time.deltaTime;
+
+            Vector3 velocity = moveDir * speed;
+            velocity.y = _verticalVelocity;
+            _characterController.Move(velocity * Time.deltaTime);
+        }
+
+        private void ApplyGravityOnly()
+        {
+            if (_characterController.isGrounded && _verticalVelocity < 0f)
+            {
+                _verticalVelocity = -2f;
+            }
+
+            _verticalVelocity += gravity * Time.deltaTime;
+            _characterController.Move(new Vector3(0f, _verticalVelocity, 0f) * Time.deltaTime);
+        }
+
+        private void UpdateHoveredInteractable()
+        {
+            HoveredInteractable = null;
+            HoveredPrompt = string.Empty;
+
+            Transform origin = HeadTransform;
+            Ray ray = new Ray(origin.position, origin.forward);
+            if (!Physics.Raycast(ray, out RaycastHit hit, interactRange, interactLayerMask, QueryTriggerInteraction.Collide))
+            {
+                return;
+            }
+
+            IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
+            if (interactable == null || !interactable.CanInteract(this))
+            {
+                return;
+            }
+
+            HoveredInteractable = interactable;
+            HoveredPrompt = interactable.GetInteractionPrompt(this);
+        }
+
+        private void HandleInteractInput()
+        {
+            if (_interactAction == null || !_interactAction.WasPressedThisFrame())
+            {
+                return;
+            }
+
+            if (HoveredInteractable is Component component)
+            {
+                NetworkIdentity targetNetId = component.GetComponentInParent<NetworkIdentity>();
+                if (targetNetId != null)
+                {
+                    CmdTryInteract(targetNetId);
+                }
+            }
+        }
+
+        [Command]
+        private void CmdTryInteract(NetworkIdentity targetNetId)
+        {
+            if (targetNetId == null)
+            {
+                return;
+            }
+
+            Vector3 playerPos = HeadTransform.position;
+            Vector3 targetPos = targetNetId.transform.position;
+
+            // Measure to the closest point on the target's collider bounds if present so wide doors/blinds remain reachable.
+            Collider targetCollider = targetNetId.GetComponent<Collider>() ?? targetNetId.GetComponentInChildren<Collider>();
+            if (targetCollider != null)
+            {
+                targetPos = targetCollider.bounds.ClosestPoint(playerPos);
+            }
+
+            float distance = Vector3.Distance(playerPos, targetPos);
+            if (distance > serverMaxInteractDistance)
+            {
+                return;
+            }
+
+            IInteractable interactable = targetNetId.GetComponent<IInteractable>()
+                ?? targetNetId.GetComponentInChildren<IInteractable>();
+            if (interactable == null || !interactable.CanInteract(this))
+            {
+                return;
+            }
+
+            interactable.ServerInteract(this);
+        }
+
+        private void OnFirmChanged(FirmId oldFirm, FirmId newFirm)
+        {
+            ApplyFirmVisualColor(newFirm);
+        }
+
+        private void ApplyFirmVisualColor(FirmId firm)
+        {
+            if (firmVisualRenderers == null || firmVisualRenderers.Length == 0)
+            {
+                return;
+            }
+
+            Color color = firm switch
+            {
+                FirmId.FirmA => FirmAColor,
+                FirmId.FirmB => FirmBColor,
+                _ => UnassignedColor
+            };
+
+            if (_propertyBlock == null)
+            {
+                _propertyBlock = new MaterialPropertyBlock();
+            }
+
+            for (int i = 0; i < firmVisualRenderers.Length; i++)
+            {
+                Renderer r = firmVisualRenderers[i];
+                if (r == null)
+                {
+                    continue;
+                }
+
+                r.GetPropertyBlock(_propertyBlock);
+                _propertyBlock.SetColor(BaseColorPropertyId, color);
+                _propertyBlock.SetColor(LegacyColorPropertyId, color);
+                r.SetPropertyBlock(_propertyBlock);
+            }
+        }
+    }
+}

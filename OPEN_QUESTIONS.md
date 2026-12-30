@@ -19,4 +19,20 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 
 ## Open Questions
 
-*(No open questions logged yet.)*
+### [Q-001] Link Unity Cloud Organization & Enable Vivox Voice Credentials
+- **Status:** Open
+- **Milestone / System:** Milestone 1 — Vivox 3D Proximity Voice Chat
+- **Blocking:** No (`VivoxProximityVoiceManager` catches unlinked Unity Cloud / Vivox initialization failures gracefully, sets `IsVoiceReady = false`, and lets gameplay continue without errors)
+- **Question:** Which Unity Cloud Organization / Project should `unity/` be linked to, and has Vivox been enabled in the Unity Gaming Services (UGS) Dashboard for live 3D proximity voice testing?
+- **Context / Doc Reference:** `unity/ProjectSettings/ProjectSettings.asset` (`cloudProjectId` and `organizationId` are currently empty), `unity/Assets/Scripts/Voice/VivoxProximityVoiceManager.cs`, `docs/07-tech-stack-and-mvp.md`.
+- **Proposed Default:** Link the project via **Edit → Project Settings → Services** in the Unity Editor, enable **Authentication** and **Vivox** in the Unity Dashboard, and use the default UGS-backed automatic token flow (no embedded client secrets). Until linked, voice remains cleanly offline while all other Milestone 1 systems run normally.
+- **Owner Decision:**
+
+### [Q-002] Maintenance Corridor Backdoor Re-Locking Input
+- **Status:** Open
+- **Milestone / System:** Milestone 1 — World Interactables (`OfficeDoor`)
+- **Blocking:** No (`OfficeDoor` supports unlocking/opening from the local `+Z` inside side when `isLocked` is true and exposes `[Server] SetLocked(bool)` for scripted/role locking)
+- **Question:** Should any player standing on the inside of a Maintenance Corridor backdoor be able to *re-lock* it manually (e.g., via a secondary key like `F` or hold `E`), or should re-locking be restricted to specific roles (e.g., Boss / IT) or match events?
+- **Context / Doc Reference:** `unity/Assets/Scripts/World/OfficeDoor.cs`, `docs/04-office-layout.md`.
+- **Proposed Default:** Pressing `E` from the inside unlocks and opens a locked backdoor, and normal `E` toggles open/closed when unlocked; keep manual re-locking behind `[Server] SetLocked(bool)` until Milestone 2/3 role abilities define who can lock doors.
+- **Owner Decision:**
