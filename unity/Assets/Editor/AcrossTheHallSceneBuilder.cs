@@ -1279,6 +1279,40 @@ namespace RivalFirms.Editor
             light.shadows = LightShadows.None;
         }
 
+        private static Material _worldTextMaterial;
+
+        private static Material GetOrCreateWorldTextMaterial(Font font)
+        {
+            if (_worldTextMaterial != null) return _worldTextMaterial;
+
+            const string matPath = MaterialsFolder + "/Mat_WorldText.mat";
+            Shader shader = Shader.Find("RivalFirms/WorldTextDepthTested");
+            if (shader == null)
+            {
+                shader = Shader.Find("GUI/3D Text Shader");
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (shader != null)
+            {
+                mat.shader = shader;
+            }
+
+            if (font != null && font.material != null)
+            {
+                mat.SetTexture("_MainTex", font.material.mainTexture);
+            }
+            mat.SetColor("_Color", Color.white);
+            EditorUtility.SetDirty(mat);
+            _worldTextMaterial = mat;
+            return mat;
+        }
+
         private static void CreateWorldLabel(string name, Transform parent, Vector3 pos, float yawDegrees, string text, float charSize)
         {
             GameObject go = new GameObject(name);
@@ -1293,6 +1327,12 @@ namespace RivalFirms.Editor
             tm.anchor = TextAnchor.MiddleCenter;
             tm.alignment = TextAlignment.Center;
             tm.color = Hex("#1A1D24");
+
+            MeshRenderer mr = go.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.sharedMaterial = GetOrCreateWorldTextMaterial(tm.font);
+            }
         }
 
         // --------------------------------------------------------------------

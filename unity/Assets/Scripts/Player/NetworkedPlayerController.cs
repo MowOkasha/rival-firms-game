@@ -143,6 +143,7 @@ namespace RivalFirms
             }
 
             DisposeInputActions();
+            SetLocalRigActive(false);
             SetCursorLocked(false);
         }
 
@@ -233,6 +234,30 @@ namespace RivalFirms
             if (audioListener != null)
             {
                 audioListener.enabled = active;
+            }
+
+            // Hide own head/visor meshes in first-person so they never clip into the camera.
+            Transform head = HeadTransform;
+            if (head != null && head != transform)
+            {
+                foreach (Renderer r in head.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.enabled = !active;
+                }
+            }
+
+            // Toggle scene LobbyCamera + its AudioListener so there is always exactly one AudioListener.
+            GameObject lobbyCamObj = GameObject.Find("LobbyCamera");
+            if (lobbyCamObj != null)
+            {
+                if (lobbyCamObj.TryGetComponent(out Camera lobbyCam))
+                {
+                    lobbyCam.enabled = !active;
+                }
+                if (lobbyCamObj.TryGetComponent(out AudioListener lobbyListener))
+                {
+                    lobbyListener.enabled = !active;
+                }
             }
         }
 
