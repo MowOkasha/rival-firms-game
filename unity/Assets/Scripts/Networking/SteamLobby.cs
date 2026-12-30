@@ -134,7 +134,7 @@ namespace RivalFirms
         public void LeaveLobby()
         {
 #if !DISABLESTEAMWORKS
-            if (SteamManager.Initialized && _currentLobbyId != CSteamID.Nil)
+            if (_currentLobbyId != CSteamID.Nil && SteamManager.Initialized)
             {
                 SteamMatchmaking.LeaveLobby(_currentLobbyId);
             }

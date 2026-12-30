@@ -1011,6 +1011,7 @@ namespace RivalFirms.Editor
             FizzySteamworks fizzy = nmGo.AddComponent<FizzySteamworks>();
             fizzy.AllowSteamRelay = true;
             fizzy.UseNextGenSteamNetworking = true;
+            fizzy.enabled = false; // Enabled automatically by UseSteamTransport() when Steam is running
 #endif
             nmGo.AddComponent<SteamManager>();
 

@@ -88,6 +88,7 @@ namespace RivalFirms
             }
 
             transport = localTransport;
+            localTransport.enabled = true;
             Transport.active = localTransport;
             return true;
         }
@@ -118,6 +119,7 @@ namespace RivalFirms
                 return false;
             }
 
+            steamTransport.enabled = true;
             transport = steamTransport;
             Transport.active = steamTransport;
             return true;
