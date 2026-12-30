@@ -1285,7 +1285,7 @@ namespace RivalFirms.Editor
         {
             if (_worldTextMaterial != null) return _worldTextMaterial;
 
-            const string matPath = MaterialsFolder + "/Mat_WorldText.mat";
+            const string matPath = "Assets/Materials/Graybox/Mat_WorldText.mat";
             Shader shader = Shader.Find("RivalFirms/WorldTextDepthTested");
             if (shader == null)
             {
