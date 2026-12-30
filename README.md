@@ -12,5 +12,5 @@ Two rival firms compete on a live market—each led by a **Boss** managing a flo
 ## Design Docs
 - [01 — Research & Reference Games](docs/01-research-and-references.md)
 - [02 — Core Gameplay Loop](docs/02-core-loop.md)
-- *03 — Roles & Abilities (Next)*
-- *04 — Office Layout & Map Design (Next)*
+- [03 — Roles & Abilities](docs/03-roles-and-abilities.md)
+- [04 — Office Layout & Map Design](docs/04-office-layout.md)

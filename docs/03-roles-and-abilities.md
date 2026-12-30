@@ -1,0 +1,51 @@
+# 03 — Roles & Abilities
+
+Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than locking Saboteur to a fixed starting slot, it is a **Boss-assigned role/kit**, creating hilarious risk when a Boss accidentally hands sabotage tools to a Double Agent.
+
+---
+
+## Core Firm Roles
+
+### 1. The Boss *(1 per firm)*
+- **Objective:** Grow the firm's Stock Value, out-earn the rival, and weed out the Double Agent.
+- **Abilities:**
+  - **Execute Trades:** Makes the firm's major Buy/Sell calls from the Boss's terminal based on Analyst tips.
+  - **Comedic Reprimand / Slap:** Walking up to an employee and slapping/reprimanding them gives a short **productivity boost**—or knocks a contraband item (like wire cutters or a fake-email USB) out of their hands. Over-slapping loyal employees drains morale or makes them spill coffee.
+  - **Assign Saboteur:** Spends company cash to hand a **Saboteur Kit** to one of their Analysts (who can then sneak across the hall to wreck the rival firm).
+  - **Hire / Fire (Boardroom):** Can fire suspected Double Agents between days—at the cost of **severance pay + morale** if they fire a loyal employee.
+
+### 2. Analyst / Trader *(Core staff, 1–3 per firm)*
+- **Objective:** Decode real market intel, process trades, and keep the Boss fed with accurate tips.
+- **Abilities:**
+  - **Market Analysis & Trading:** Monitors live feeds, prints verified trade reports, and executes routine desk trades.
+  - **"Cook the Books" (Print Fake Trades):** At the Printer & Records Corner, an Analyst can print forged trade receipts to **inflate their personal record** on the Performance Board.
+    - *Why do it?* If you had a slow/unlucky day (hacked PC, missed trades) and fear getting slapped or fired in the Boardroom—or want the "Employee of the Day" bonus—forging a trade makes you look productive.
+    - *The Catch:* Fake trades **add \$0 in real cash** to the firm. Worse, if the rival Hacker audits and leaks your forged numbers, it triggers a **Market Scandal** that crashes your firm's stock!
+    - *Social Deduction Value:* Creates hilarious false positives—if the Boss catches an Analyst acting sketchy at the printer, they have to decide: *"Double Agent, or just a bad Analyst trying not to get fired?"*
+
+### 3. IT / Hacker *(1 per firm)*
+- **Objective:** Protect the firm's network and infrastructure while spying on the rival firm.
+- **Abilities:**
+  - **Defense:** Repairs cut breakers, reboots crashed PCs, extinguishes server fires, and runs **Email Header Scans** to detect forged tips.
+  - **Offense:** Taps into the rival firm's network from the Server Room to read their inbox, peek at their upcoming stock buys, or audit their books for fake trades.
+- **Trade-off:** Can't defend and attack at the same time—going on offense leaves your own firm's inbox and breaker vulnerable.
+
+---
+
+## Covert & Assigned Roles
+
+### 4. Double Agent *(Hidden, 1 per firm)*
+- **Objective:** Spawn inside Firm A wearing Firm A's badge while secretly helping Firm B win.
+- **Abilities:**
+  - **Burner Phone:** Secretly receives/sends quick pings, messages, or whispered voice comms to the rival Boss.
+  - **Quiet Sabotage:** Feeds subtly bad market tips to their Boss, stalls trades, unlocks the back Maintenance Door for the rival's Saboteur, or cooks the books to set up a scandal for the rival Hacker to expose.
+  - **The "Accidental Saboteur" Jackpot:** Because the Boss picks an Analyst to become the Saboteur, the Boss can **accidentally hand the Saboteur Kit to the Double Agent**—giving them an official excuse to leave their desk *and* weapons they can turn back on their own firm!
+- **Counterplay / Tells:** The burner phone vibrates/chimes softly when messages arrive (must be muted or checked in private); badge logs and consistently bad trade tips leave a trail.
+
+### 5. Saboteur *(Boss-assigned mission, not a starting slot)*
+- **How it works:** At the start of a day (or mid-day from the Boss's office), the Boss spends company cash to assign one Analyst as the firm's **Saboteur**, granting access to the **Saboteur Kit**:
+  - **Wire Cutters:** Cut power at the rival's Breaker Closet (kills lights + trading PCs until IT repairs it).
+  - **Fake-Email USB:** Plug into a rival PC or mail terminal to inject a bogus market tip into their inbox.
+  - **Lighter / Rigged Toaster:** Start a comedic fire in the rival's Breakroom or Printer Corner (triggers alarms and forces chaos).
+  - **Temp Disguise Badge:** Short-duration rival uniform/badge to blend into the enemy office.
+- **Counterplay:** Must physically cross into the rival office. If caught red-handed by the rival Boss or IT, they can be slapped (dropping their kit) and kicked out.
