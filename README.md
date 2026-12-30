@@ -14,3 +14,5 @@ Two rival firms compete on a live market—each led by a **Boss** managing a flo
 - [02 — Core Gameplay Loop](docs/02-core-loop.md)
 - [03 — Roles & Abilities](docs/03-roles-and-abilities.md)
 - [04 — Office Layout & Map Design](docs/04-office-layout.md)
+- [05 — Market, Emails & Hacking](docs/05-market-and-intel.md)
+- [06 — Demotion, Poaching, Economy & Comms](docs/06-economy-and-rules.md)
