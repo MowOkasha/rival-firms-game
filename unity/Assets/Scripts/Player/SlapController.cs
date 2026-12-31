@@ -47,6 +47,7 @@ namespace RivalFirms
 
         private NetworkedPlayerController _playerController;
         private PlayerInventory _inventory;
+        private PlayerProceduralAnimator _proceduralAnimator;
         private double _serverNextSlapTime;
         private float _localNextSlapTime;
 
@@ -68,6 +69,7 @@ namespace RivalFirms
         {
             _playerController = GetComponent<NetworkedPlayerController>();
             _inventory = GetComponent<PlayerInventory>();
+            _proceduralAnimator = GetComponent<PlayerProceduralAnimator>();
         }
 
         private void OnDestroy()
@@ -114,8 +116,9 @@ namespace RivalFirms
                 return;
             }
 
-            // If holding a Bonk Mallet, let BonkIdentityController handle F / LMB instead.
-            if (_inventory != null && _inventory.visibleHandItem == ItemType.BonkMallet)
+            // If holding a Bonk Mallet or Boss Spy Camera, yield F / LMB to that item's controller.
+            if (_inventory != null
+                && (_inventory.visibleHandItem == ItemType.BonkMallet || _inventory.visibleHandItem == ItemType.SpyCamera))
             {
                 return;
             }
@@ -127,6 +130,10 @@ namespace RivalFirms
             if (slapPressed && Time.unscaledTime >= _localNextSlapTime)
             {
                 _localNextSlapTime = Time.unscaledTime + SlapCooldown;
+                if (_proceduralAnimator != null)
+                {
+                    _proceduralAnimator.TriggerActionSwing();
+                }
                 CmdAttemptSlap();
             }
         }
@@ -164,7 +171,8 @@ namespace RivalFirms
                 return;
             }
 
-            if (_inventory != null && _inventory.visibleHandItem == ItemType.BonkMallet)
+            if (_inventory != null
+                && (_inventory.visibleHandItem == ItemType.BonkMallet || _inventory.visibleHandItem == ItemType.SpyCamera))
             {
                 return;
             }
@@ -456,6 +464,11 @@ namespace RivalFirms
         [ClientRpc]
         private void RpcPlaySlapEffect(Vector3 hitPosition)
         {
+            if (!isLocalPlayer && _proceduralAnimator != null)
+            {
+                _proceduralAnimator.TriggerActionSwing();
+            }
+
             PlayProceduralSlapSound(hitPosition);
             SpawnSlapPopBurst(hitPosition);
         }

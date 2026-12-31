@@ -915,6 +915,32 @@ namespace RivalFirms
         }
 
         [Command]
+        public void CmdGiveSpyCamera(uint targetNetId)
+        {
+            if (EvidencePhotoManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Evidence photo system is not available.");
+                return;
+            }
+
+            bool success = EvidencePhotoManager.Instance.ServerGiveSpyCamera(this, targetNetId, out string feedback);
+            TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [Command]
+        public void CmdPresentEvidencePhoto(int photoId)
+        {
+            if (EvidencePhotoManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Evidence photo system is not available.");
+                return;
+            }
+
+            bool success = EvidencePhotoManager.Instance.ServerPresentPhotoInBoardroom(this, photoId, out string feedback);
+            TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [Command]
         public void CmdReportHackIntrusion(FirmId victimFirm)
         {
             if (FirmSystemsManager.Instance == null)

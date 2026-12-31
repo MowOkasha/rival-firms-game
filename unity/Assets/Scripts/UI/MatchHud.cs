@@ -460,6 +460,9 @@ namespace RivalFirms
             DrawBoardroomShopSection();
 
             GUILayout.Space(10f);
+            DrawBoardroomEvidencePhotosSection();
+
+            GUILayout.Space(10f);
             DrawBoardroomHrAndPoachingSection();
 
             GUILayout.EndScrollView();
@@ -482,6 +485,16 @@ namespace RivalFirms
             GUILayout.Label("Your Firm Staff (Demoting a loyal employee incurs a $3,000 severance penalty):", _noteStyle);
             GUILayout.Space(4f);
 
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"{local.displayName}  (Boss — You)", _bodyStyle);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Give Spy Cam", _hostBtnStyle, GUILayout.Width(112f), GUILayout.Height(24f)))
+            {
+                local.CmdGiveSpyCamera(local.netId);
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4f);
+
             if (_sameFirmStaffBuffer.Count == 0)
             {
                 GUILayout.Label("No other employees currently in your firm.", _bodyStyle);
@@ -499,6 +512,13 @@ namespace RivalFirms
                     GUILayout.BeginHorizontal();
                     GUILayout.Label($"{staff.displayName}  ({FormatRoleLabel(staff.role)})", _bodyStyle);
                     GUILayout.FlexibleSpace();
+
+                    if (GUILayout.Button("Give Spy Cam", _hostBtnStyle, GUILayout.Width(112f), GUILayout.Height(24f)))
+                    {
+                        local.CmdGiveSpyCamera(staff.netId);
+                    }
+
+                    GUILayout.Space(6f);
 
                     if (staff.role == FirmRole.Intern)
                     {
@@ -598,6 +618,107 @@ namespace RivalFirms
                     _rivalInternsBuffer.Add(candidate);
                 }
             }
+        }
+
+        private void DrawBoardroomEvidencePhotosSection()
+        {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            EvidencePhotoManager evidence = EvidencePhotoManager.Instance;
+            if (local == null || evidence == null || (local.firmId != FirmId.FirmA && local.firmId != FirmId.FirmB))
+            {
+                return;
+            }
+
+            bool isBoss = local.role == FirmRole.Boss;
+            int firmPhotoCount = 0;
+            int unsubmittedCount = 0;
+
+            for (int i = 0; i < evidence.Photos.Count; i++)
+            {
+                EvidencePhoto p = evidence.Photos[i];
+                if (p.ownerFirm != local.firmId)
+                {
+                    continue;
+                }
+
+                firmPhotoCount++;
+                if (!p.isSubmittedToBoss)
+                {
+                    unsubmittedCount++;
+                }
+            }
+
+            GUILayout.Label("EVIDENCE PHOTOS (SPY CAMERA STAND-UP)", _sectionHeaderStyle);
+            GUILayout.BeginVertical(_cardStyle);
+
+            if (!isBoss && unsubmittedCount > 0)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"You have {unsubmittedCount} unsubmitted evidence photo(s) ready for your Boss.", _bodyStyle);
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("Hand Photos to Boss", _hostBtnStyle, GUILayout.Width(168f), GUILayout.Height(26f)))
+                {
+                    if (local.TryGetComponent(out EvidenceCameraController camController))
+                    {
+                        camController.CmdSubmitEvidencePhotos();
+                    }
+                }
+                GUILayout.EndHorizontal();
+                GUILayout.Space(6f);
+            }
+
+            if (firmPhotoCount == 0)
+            {
+                GUILayout.Label("No Spy Camera photos captured by your firm yet. The Boss can issue a Spy Cam below!", _noteStyle);
+            }
+            else
+            {
+                for (int i = evidence.Photos.Count - 1; i >= 0; i--)
+                {
+                    EvidencePhoto photo = evidence.Photos[i];
+                    if (photo.ownerFirm != local.firmId)
+                    {
+                        continue;
+                    }
+
+                    GUILayout.BeginHorizontal(_cardStyle);
+
+                    Texture2D thumb = evidence.GetLocalThumbnail(photo.photoId);
+                    if (thumb != null)
+                    {
+                        GUILayout.Label(thumb, GUILayout.Width(80f), GUILayout.Height(50f));
+                        GUILayout.Space(8f);
+                    }
+
+                    GUILayout.BeginVertical();
+                    string verdictTag = photo.isGuiltyEvidence ? "[GUILTY EVIDENCE]" : "[NO CRIME VISIBLE]";
+                    string statusTag = photo.isPresentedInBoardroom
+                        ? "PRESENTED"
+                        : (photo.isSubmittedToBoss ? "SUBMITTED TO BOSS" : "UNSUBMITTED");
+                    GUILayout.Label($"Day {photo.dayTaken} · Suspect: {photo.suspectName}  {verdictTag}  ({statusTag})", _bodyStyle);
+                    GUILayout.Label($"Captured by {photo.photographerName} — {photo.offenseSummary}", _noteStyle);
+                    GUILayout.EndVertical();
+
+                    GUILayout.FlexibleSpace();
+
+                    if (isBoss && photo.isSubmittedToBoss && !photo.isPresentedInBoardroom)
+                    {
+                        string btnLabel = photo.isGuiltyEvidence
+                            ? "RAISE IN STAND-UP (FINE RIVAL $7.5k)"
+                            : "Raise in Stand-Up";
+                        GUIStyle btnStyle = photo.isGuiltyEvidence ? _dangerBtnStyle : _hostBtnStyle;
+                        if (GUILayout.Button(btnLabel, btnStyle, GUILayout.Width(240f), GUILayout.Height(30f)))
+                        {
+                            local.CmdPresentEvidencePhoto(photo.photoId);
+                        }
+                    }
+
+                    GUILayout.EndHorizontal();
+                    GUILayout.Space(4f);
+                }
+            }
+
+            GUILayout.EndVertical();
         }
 
         private void DrawBoardroomShopSection()

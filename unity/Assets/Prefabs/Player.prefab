@@ -655,6 +655,8 @@ GameObject:
   - component: {fileID: 5854384116180018422}
   - component: {fileID: 693799850960779445}
   - component: {fileID: 3720774519067755795}
+  - component: {fileID: 3098421695842252204}
+  - component: {fileID: 7655739614999445396}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -915,6 +917,45 @@ MonoBehaviour:
   syncInterval: 0
   activeEmote: 0
   emoteEndsAt: 0
+--- !u!114 &3098421695842252204
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1860d5047c3de414e8cbfb342ff76f23, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.PlayerProceduralAnimator
+  breathFrequency: 2.2
+  breathBobAmplitude: 0.014
+  breathScaleAmplitude: 0.016
+  strideBaseFrequency: 9
+  strideMaxBobHeight: 0.075
+  strideMaxRollDegrees: 6.5
+  strideMaxYawDegrees: 5
+  speedSmoothing: 12
+  lungeForwardDistance: 0.16
+  lungePitchDegrees: 18
+  lungeYawTwistDegrees: -26
+--- !u!114 &7655739614999445396
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: afbe893a18ac74601b1f4ee0b9d0fcce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.EvidenceCameraController
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
 --- !u!1 &7705763504844163333
 GameObject:
   m_ObjectHideFlags: 0

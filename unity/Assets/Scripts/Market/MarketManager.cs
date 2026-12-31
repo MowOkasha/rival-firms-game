@@ -79,6 +79,7 @@ namespace RivalFirms
         private int _scandalsToday;
         private int _bribesToday;
         private int _bailoutsToday;
+        private int _evidenceFinesToday;
 
         private void Awake()
         {
@@ -283,7 +284,7 @@ namespace RivalFirms
                     $"Office Drama Recap: {_breakerCutsToday} breaker cut(s), {_firesToday} breakroom fire(s), " +
                     $"{_cookedBooksToday} suspicious printed receipt(s), {_demotionsToday} demotion(s), " +
                     $"{_poachesToday} rival poach(es), {_scandalsToday} market scandal(s), " +
-                    $"{_bailoutsToday} caught Saboteur bailout(s). Stay sharp on the floor!{bribeGossip}";
+                    $"{_bailoutsToday} caught Saboteur bailout(s), {_evidenceFinesToday} stand-up camera fine(s). Stay sharp on the floor!{bribeGossip}";
 
                 Emails.Add(new MarketEmail
                 {
@@ -344,6 +345,9 @@ namespace RivalFirms
                     break;
                 case "bailout":
                     _bailoutsToday++;
+                    break;
+                case "evidence":
+                    _evidenceFinesToday++;
                     break;
             }
         }
@@ -485,6 +489,37 @@ namespace RivalFirms
             ServerCheckEarlyWinConditions();
         }
 
+        [Server]
+        public void ServerChargeEvidenceFine(FirmId offenderFirm, float amount, string suspectName, string offense)
+        {
+            int firmIndex = GetFirmIndex(offenderFirm);
+            if (firmIndex < 0 || firmIndex >= FirmFinances.Count || amount <= 0f)
+            {
+                return;
+            }
+
+            FirmFinanceState finance = FirmFinances[firmIndex];
+            float fromCash = Mathf.Min(finance.liquidCash, amount);
+            finance.liquidCash -= fromCash;
+            float remainder = amount - fromCash;
+            if (remainder > 0f)
+            {
+                finance.baseEquity -= remainder;
+            }
+
+            RecalculateFirmTotals(ref finance);
+            FirmFinances[firmIndex] = finance;
+
+            ServerRecordDailyStat("evidence");
+
+            string firmLabel = offenderFirm == FirmId.None ? "RIVAL FIRM" : FirmNames.GetUpper(offenderFirm);
+            string suspectLabel = string.IsNullOrWhiteSpace(suspectName) ? "SUSPECT" : suspectName.ToUpperInvariant();
+            string offenseLabel = string.IsNullOrWhiteSpace(offense) ? "SABOTAGE" : offense.ToUpperInvariant();
+            RpcAnnounceHeadline($"CAUGHT ON CAMERA! {firmLabel} FINED ${amount:N0} FOR {suspectLabel} ({offenseLabel})!");
+
+            ServerCheckEarlyWinConditions();
+        }
+
         [ClientRpc]
         private void RpcAnnounceHeadline(string headline)
         {
@@ -512,6 +547,7 @@ namespace RivalFirms
             _scandalsToday = 0;
             _bribesToday = 0;
             _bailoutsToday = 0;
+            _evidenceFinesToday = 0;
         }
 
         [Server]

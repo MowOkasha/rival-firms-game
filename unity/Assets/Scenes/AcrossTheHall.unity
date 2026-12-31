@@ -1067,6 +1067,59 @@ Transform:
   - {fileID: 1893378353}
   m_Father: {fileID: 1151057558}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &22273960
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 22273961}
+  - component: {fileID: 22273962}
+  m_Layer: 0
+  m_Name: NPC_FinanceBroKyle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &22273961
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 22273960}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -2.75, y: 0, z: 1.6}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 243530889}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &22273962
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 22273960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4c3de2989f31409a926b6df2abbae69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.AmbientOfficeNpc
+  npcName: Finance Bro Kyle
+  activity: 2
+  outfitColor: {r: 0.16, g: 0.24, b: 0.42, a: 1}
+  isSeated: 1
+  skinColor: {r: 0.86, g: 0.72, b: 0.6, a: 1}
+  pantsColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
+  hairColor: {r: 0.2, g: 0.14, b: 0.1, a: 1}
+  maxNameplateDistance: 16
+  billboardLerpSpeed: 16
 --- !u!1 &23567766
 GameObject:
   m_ObjectHideFlags: 0
@@ -2410,6 +2463,7 @@ GameObject:
   - component: {fileID: 55675029}
   - component: {fileID: 55675028}
   - component: {fileID: 55675027}
+  - component: {fileID: 55675030}
   m_Layer: 0
   m_Name: Printer_Base
   m_TagString: Untagged
@@ -2568,6 +2622,22 @@ MonoBehaviour:
   serverOnly: 0
   visibility: 0
   hasSpawned: 0
+--- !u!114 &55675030
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 55675022}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 1
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &57925431
 GameObject:
   m_ObjectHideFlags: 0
@@ -2905,6 +2975,7 @@ GameObject:
   - component: {fileID: 68422440}
   - component: {fileID: 68422439}
   - component: {fileID: 68422438}
+  - component: {fileID: 68422441}
   m_Layer: 0
   m_Name: CafeEspressoMachine
   m_TagString: Untagged
@@ -3061,6 +3132,22 @@ MonoBehaviour:
   serverOnly: 0
   visibility: 0
   hasSpawned: 0
+--- !u!114 &68422441
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 68422433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 2
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &73502904
 GameObject:
   m_ObjectHideFlags: 0
@@ -8085,6 +8172,7 @@ GameObject:
   - component: {fileID: 203268654}
   - component: {fileID: 203268656}
   - component: {fileID: 203268655}
+  - component: {fileID: 203268657}
   m_Layer: 0
   m_Name: ServerRack_LED_1
   m_TagString: Untagged
@@ -8164,6 +8252,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 203268653}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &203268657
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 203268653}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 0
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &203532258
 GameObject:
   m_ObjectHideFlags: 0
@@ -9370,6 +9474,43 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 232782749}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &243530888
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 243530889}
+  m_Layer: 0
+  m_Name: Milestone7AmbientNPCs
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &243530889
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 243530888}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1771927620}
+  - {fileID: 1563985861}
+  - {fileID: 1116323491}
+  - {fileID: 1409249258}
+  - {fileID: 1249889734}
+  - {fileID: 22273961}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &244805605
 GameObject:
   m_ObjectHideFlags: 0
@@ -16797,6 +16938,7 @@ GameObject:
   - component: {fileID: 450453876}
   - component: {fileID: 450453878}
   - component: {fileID: 450453877}
+  - component: {fileID: 450453879}
   m_Layer: 0
   m_Name: ServerRack_LED_3
   m_TagString: Untagged
@@ -16876,6 +17018,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 450453875}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &450453879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 450453875}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 0
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &455478321
 GameObject:
   m_ObjectHideFlags: 0
@@ -21053,6 +21211,7 @@ GameObject:
   - component: {fileID: 570883580}
   - component: {fileID: 570883579}
   - component: {fileID: 570883578}
+  - component: {fileID: 570883581}
   m_Layer: 0
   m_Name: CoffeeMachine
   m_TagString: Untagged
@@ -21209,6 +21368,22 @@ MonoBehaviour:
   serverOnly: 0
   visibility: 0
   hasSpawned: 0
+--- !u!114 &570883581
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 570883573}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 2
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &573198218
 GameObject:
   m_ObjectHideFlags: 0
@@ -25489,7 +25664,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 687292840}
-  m_Text: SKYLINE CAFE
+  m_Text: STARDOLLARS COFFEE
   m_OffsetZ: 0
   m_CharacterSize: 0.0952
   m_LineSpacing: 1
@@ -27773,6 +27948,7 @@ GameObject:
   - component: {fileID: 746816689}
   - component: {fileID: 746816691}
   - component: {fileID: 746816690}
+  - component: {fileID: 746816692}
   m_Layer: 0
   m_Name: ServerRack_LED_2
   m_TagString: Untagged
@@ -27852,6 +28028,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 746816688}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &746816692
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 746816688}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 0
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &747332255
 GameObject:
   m_ObjectHideFlags: 0
@@ -28780,6 +28972,7 @@ GameObject:
   - component: {fileID: 777770313}
   - component: {fileID: 777770312}
   - component: {fileID: 777770311}
+  - component: {fileID: 777770314}
   m_Layer: 0
   m_Name: CoffeeMachine
   m_TagString: Untagged
@@ -28936,6 +29129,22 @@ MonoBehaviour:
   serverOnly: 0
   visibility: 0
   hasSpawned: 0
+--- !u!114 &777770314
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 777770306}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 2
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &778973197
 GameObject:
   m_ObjectHideFlags: 0
@@ -39240,6 +39449,7 @@ GameObject:
   - component: {fileID: 1069407825}
   - component: {fileID: 1069407827}
   - component: {fileID: 1069407826}
+  - component: {fileID: 1069407828}
   m_Layer: 0
   m_Name: ServerRack_LED_2
   m_TagString: Untagged
@@ -39319,6 +39529,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1069407824}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1069407828
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1069407824}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 0
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &1071791794
 GameObject:
   m_ObjectHideFlags: 0
@@ -40156,6 +40382,7 @@ GameObject:
   - component: {fileID: 1093832566}
   - component: {fileID: 1093832565}
   - component: {fileID: 1093832564}
+  - component: {fileID: 1093832567}
   m_Layer: 0
   m_Name: Printer_Base
   m_TagString: Untagged
@@ -40314,6 +40541,22 @@ MonoBehaviour:
   serverOnly: 0
   visibility: 0
   hasSpawned: 0
+--- !u!114 &1093832567
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1093832559}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 1
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &1093934968
 GameObject:
   m_ObjectHideFlags: 0
@@ -41108,6 +41351,59 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1114464291}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1116323490
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1116323491}
+  - component: {fileID: 1116323492}
+  m_Layer: 0
+  m_Name: NPC_BaristaGreg
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1116323491
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1116323490}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: -0.00000004371139}
+  m_LocalPosition: {x: 0.2, y: 0, z: 8.85}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 243530889}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1116323492
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1116323490}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4c3de2989f31409a926b6df2abbae69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.AmbientOfficeNpc
+  npcName: Barista Greg
+  activity: 3
+  outfitColor: {r: 0.12, g: 0.44, b: 0.26, a: 1}
+  isSeated: 0
+  skinColor: {r: 0.86, g: 0.72, b: 0.6, a: 1}
+  pantsColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
+  hairColor: {r: 0.2, g: 0.14, b: 0.1, a: 1}
+  maxNameplateDistance: 16
+  billboardLerpSpeed: 16
 --- !u!1 &1117763629
 GameObject:
   m_ObjectHideFlags: 0
@@ -42456,6 +42752,105 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1145186437}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1145813585
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1145813590}
+  - component: {fileID: 1145813589}
+  - component: {fileID: 1145813588}
+  - component: {fileID: 1145813587}
+  - component: {fileID: 1145813586}
+  m_Layer: 0
+  m_Name: Milestone7Systems
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1145813586
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145813585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbbc632e24dd24048a4b177917e02405, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.EvidencePhotoManager
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  wallOcclusionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &1145813587
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145813585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67aa350b48bee42ee9148a523a5d6ba3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.SplashAndTitleScreenUI
+--- !u!114 &1145813588
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145813585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8433f008bc33548238ec056219f6f17f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.GameMusicManager
+  crossfadeDuration: 1.2
+  titleTrackGain: 0.85
+  workdayTrackGain: 0.58
+  boardroomTrackGain: 0.72
+--- !u!114 &1145813589
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145813585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b91ecbcc199f4492b9a91e820070131, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Mirror::Mirror.NetworkIdentity
+  sceneId: 2113195914
+  _assetId: 0
+  serverOnly: 0
+  visibility: 0
+  hasSpawned: 0
+--- !u!4 &1145813590
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1145813585}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1148787833
 GameObject:
   m_ObjectHideFlags: 0
@@ -46288,6 +46683,59 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 7c698e4e2f3214d0c98536e1563eaf66, type: 3}
   m_PrefabInstance: {fileID: 1248991477}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1249889733
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1249889734}
+  - component: {fileID: 1249889735}
+  m_Layer: 0
+  m_Name: NPC_Brenda
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1249889734
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1249889733}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -4.45, y: 0, z: 1.6}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 243530889}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1249889735
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1249889733}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4c3de2989f31409a926b6df2abbae69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.AmbientOfficeNpc
+  npcName: Brenda
+  activity: 2
+  outfitColor: {r: 0.18, g: 0.5, b: 0.52, a: 1}
+  isSeated: 1
+  skinColor: {r: 0.86, g: 0.72, b: 0.6, a: 1}
+  pantsColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
+  hairColor: {r: 0.2, g: 0.14, b: 0.1, a: 1}
+  maxNameplateDistance: 16
+  billboardLerpSpeed: 16
 --- !u!1 &1252451521
 GameObject:
   m_ObjectHideFlags: 0
@@ -46299,6 +46747,7 @@ GameObject:
   - component: {fileID: 1252451522}
   - component: {fileID: 1252451524}
   - component: {fileID: 1252451523}
+  - component: {fileID: 1252451525}
   m_Layer: 0
   m_Name: ServerRack_LED_1
   m_TagString: Untagged
@@ -46378,6 +46827,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1252451521}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1252451525
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1252451521}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 0
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &1253885239
 GameObject:
   m_ObjectHideFlags: 0
@@ -48780,6 +49245,7 @@ GameObject:
   - component: {fileID: 1314540862}
   - component: {fileID: 1314540861}
   - component: {fileID: 1314540860}
+  - component: {fileID: 1314540864}
   m_Layer: 0
   m_Name: Milestone5Secretary
   m_TagString: Untagged
@@ -48862,6 +49328,27 @@ Transform:
   - {fileID: 868332583}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1314540864
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1314540859}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4c3de2989f31409a926b6df2abbae69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.AmbientOfficeNpc
+  npcName: Secretary Pam
+  activity: 3
+  outfitColor: {r: 0.68, g: 0.3, b: 0.38, a: 1}
+  isSeated: 0
+  skinColor: {r: 0.86, g: 0.72, b: 0.6, a: 1}
+  pantsColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
+  hairColor: {r: 0.2, g: 0.14, b: 0.1, a: 1}
+  maxNameplateDistance: 16
+  billboardLerpSpeed: 16
 --- !u!1 &1316089910
 GameObject:
   m_ObjectHideFlags: 0
@@ -52592,6 +53079,59 @@ Transform:
   - {fileID: 717384047}
   m_Father: {fileID: 417333477}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1409249257
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1409249258}
+  - component: {fileID: 1409249259}
+  m_Layer: 0
+  m_Name: NPC_InternTimmy
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1409249258
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1409249257}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 4.45, y: 0, z: 4.4}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 243530889}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1409249259
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1409249257}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4c3de2989f31409a926b6df2abbae69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.AmbientOfficeNpc
+  npcName: Intern Timmy
+  activity: 0
+  outfitColor: {r: 0.62, g: 0.48, b: 0.22, a: 1}
+  isSeated: 1
+  skinColor: {r: 0.86, g: 0.72, b: 0.6, a: 1}
+  pantsColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
+  hairColor: {r: 0.2, g: 0.14, b: 0.1, a: 1}
+  maxNameplateDistance: 16
+  billboardLerpSpeed: 16
 --- !u!1 &1410214745
 GameObject:
   m_ObjectHideFlags: 0
@@ -58514,6 +59054,59 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1562280452}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1563985860
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1563985861}
+  - component: {fileID: 1563985862}
+  m_Layer: 0
+  m_Name: NPC_KarenFromHR
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1563985861
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1563985860}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -4.45, y: 0, z: 4.4}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 243530889}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1563985862
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1563985860}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4c3de2989f31409a926b6df2abbae69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.AmbientOfficeNpc
+  npcName: Karen from HR
+  activity: 1
+  outfitColor: {r: 0.54, g: 0.2, b: 0.34, a: 1}
+  isSeated: 1
+  skinColor: {r: 0.86, g: 0.72, b: 0.6, a: 1}
+  pantsColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
+  hairColor: {r: 0.2, g: 0.14, b: 0.1, a: 1}
+  maxNameplateDistance: 16
+  billboardLerpSpeed: 16
 --- !u!1 &1565990643
 GameObject:
   m_ObjectHideFlags: 0
@@ -65289,6 +65882,59 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1767488959}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1771927619
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1771927620}
+  - component: {fileID: 1771927621}
+  m_Layer: 0
+  m_Name: NPC_Chadwick
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1771927620
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1771927619}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -4.5, y: 0, z: -6.45}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 243530889}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1771927621
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1771927619}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4c3de2989f31409a926b6df2abbae69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.AmbientOfficeNpc
+  npcName: Chadwick
+  activity: 0
+  outfitColor: {r: 0.26, g: 0.36, b: 0.52, a: 1}
+  isSeated: 1
+  skinColor: {r: 0.86, g: 0.72, b: 0.6, a: 1}
+  pantsColor: {r: 0.16, g: 0.18, b: 0.22, a: 1}
+  hairColor: {r: 0.2, g: 0.14, b: 0.1, a: 1}
+  maxNameplateDistance: 16
+  billboardLerpSpeed: 16
 --- !u!1 &1772289042
 GameObject:
   m_ObjectHideFlags: 0
@@ -75977,6 +76623,7 @@ GameObject:
   - component: {fileID: 2043312449}
   - component: {fileID: 2043312451}
   - component: {fileID: 2043312450}
+  - component: {fileID: 2043312452}
   m_Layer: 0
   m_Name: ElevatorIndicator_1
   m_TagString: Untagged
@@ -76056,6 +76703,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2043312448}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &2043312452
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2043312448}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 3
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &2044943855
 GameObject:
   m_ObjectHideFlags: 0
@@ -76857,6 +77520,7 @@ GameObject:
   - component: {fileID: 2069559310}
   - component: {fileID: 2069559312}
   - component: {fileID: 2069559311}
+  - component: {fileID: 2069559313}
   m_Layer: 0
   m_Name: ElevatorIndicator_2
   m_TagString: Untagged
@@ -76936,6 +77600,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2069559309}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &2069559313
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2069559309}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 3
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &2077395701
 GameObject:
   m_ObjectHideFlags: 0
@@ -77099,6 +77779,7 @@ GameObject:
   - component: {fileID: 2078923002}
   - component: {fileID: 2078923004}
   - component: {fileID: 2078923003}
+  - component: {fileID: 2078923005}
   m_Layer: 0
   m_Name: ServerRack_LED_3
   m_TagString: Untagged
@@ -77178,6 +77859,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2078923001}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &2078923005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2078923001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 0
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &2086521068
 GameObject:
   m_ObjectHideFlags: 0
@@ -78097,6 +78794,7 @@ GameObject:
   - component: {fileID: 2103911694}
   - component: {fileID: 2103911696}
   - component: {fileID: 2103911695}
+  - component: {fileID: 2103911697}
   m_Layer: 0
   m_Name: ElevatorIndicator_3
   m_TagString: Untagged
@@ -78176,6 +78874,22 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2103911693}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &2103911697
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2103911693}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d29c257a06fe1444cbf21acbf245af1e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.WorldPropAnimator
+  mode: 3
+  steamOriginLocalOffset: {x: 0, y: 0.55, z: 0}
+  printerVibrateAmplitude: 0.008
+  printerVibrateRollDegrees: 0.85
 --- !u!1 &2106174635
 GameObject:
   m_ObjectHideFlags: 0
@@ -79806,3 +80520,5 @@ SceneRoots:
   - {fileID: 934532368}
   - {fileID: 468229486}
   - {fileID: 1151057558}
+  - {fileID: 243530889}
+  - {fileID: 1145813590}

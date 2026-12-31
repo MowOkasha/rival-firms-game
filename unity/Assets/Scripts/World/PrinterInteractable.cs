@@ -29,6 +29,11 @@ namespace RivalFirms
         private Light _fireLight;
         private Transform[] _flameCubes;
 
+        /// <summary>
+        /// Local client timestamp of the last successful print action (used by WorldPropAnimator.PrinterVibrate).
+        /// </summary>
+        public float LastUsedTime { get; private set; } = -999f;
+
         private void Start()
         {
             EnsureFireVisual();
@@ -248,6 +253,11 @@ namespace RivalFirms
                 }
             }
 
+            if (ok)
+            {
+                RpcNotifyPrinterUsed();
+            }
+
             if (player.connectionToClient != null)
             {
                 if (ok)
@@ -257,6 +267,12 @@ namespace RivalFirms
 
                 player.TargetTradeFeedback(player.connectionToClient, ok, feedback);
             }
+        }
+
+        [ClientRpc]
+        private void RpcNotifyPrinterUsed()
+        {
+            LastUsedTime = Time.time;
         }
 
         [TargetRpc]

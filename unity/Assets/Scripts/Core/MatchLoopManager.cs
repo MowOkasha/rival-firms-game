@@ -113,6 +113,11 @@ namespace RivalFirms
                 DemotionPoachingManager.Instance.ServerResetForNewMatch();
             }
 
+            if (EvidencePhotoManager.Instance != null)
+            {
+                EvidencePhotoManager.Instance.ServerResetForNewMatch();
+            }
+
             ServerResetWorldForNewMatch();
 
             if (SecretRoleManager.Instance != null)

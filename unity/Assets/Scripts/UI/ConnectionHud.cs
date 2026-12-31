@@ -139,6 +139,11 @@ namespace RivalFirms
 
         private void OnGUI()
         {
+            if (SplashAndTitleScreenUI.Instance != null && SplashAndTitleScreenUI.Instance.IsBlockingConnectionHud)
+            {
+                return;
+            }
+
             UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
@@ -166,7 +171,7 @@ namespace RivalFirms
         private void DrawDisconnectedPanel()
         {
             const float width = 300f;
-            const float height = 520f;
+            const float height = 548f;
             Rect panelRect = new Rect(16f, 16f, width, height);
 
             GUI.Box(panelRect, string.Empty);
@@ -280,7 +285,7 @@ namespace RivalFirms
             float height = showSteamControls ? 225f : 165f;
             if (showPauseControls)
             {
-                height += 110f;
+                height += 136f;
             }
             Rect panelRect = new Rect(16f, 16f, width, height);
 
@@ -374,21 +379,30 @@ namespace RivalFirms
         private void DrawAudioSettingsSection()
         {
             OfficeAmbienceAndFoleyManager audioMgr = OfficeAmbienceAndFoleyManager.EnsureInstance();
+            GameMusicManager musicMgr = GameMusicManager.EnsureInstance();
+
             float master = audioMgr.MasterVolume;
             float sfx = audioMgr.SfxVolume;
             float ambience = audioMgr.AmbienceVolume;
+            float music = musicMgr != null ? musicMgr.MusicVolume : GameMusicManager.DefaultMusicVolume;
 
             GUILayout.Label("Audio Volume", _tooltipStyle);
 
             float newMaster = DrawVolumeSliderRow("Master", master);
             float newSfx = DrawVolumeSliderRow("SFX", sfx);
             float newAmbience = DrawVolumeSliderRow("Ambience", ambience);
+            float newMusic = DrawVolumeSliderRow("Music", music);
 
             if (!Mathf.Approximately(newMaster, master)
                 || !Mathf.Approximately(newSfx, sfx)
                 || !Mathf.Approximately(newAmbience, ambience))
             {
                 audioMgr.SetVolumes(newMaster, newSfx, newAmbience);
+            }
+
+            if (musicMgr != null && !Mathf.Approximately(newMusic, music))
+            {
+                musicMgr.SetMusicVolume(newMusic);
             }
         }
 

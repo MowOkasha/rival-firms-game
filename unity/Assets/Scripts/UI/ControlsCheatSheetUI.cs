@@ -49,8 +49,8 @@ namespace RivalFirms
             ("E", "Interact (Doors, Desk PCs, Coffee, Printers, Secretary, Rescue)"),
             ("Q", "Swap Hand / Hidden Pocket"),
             ("G", "Drop Held Item"),
-            ("R", "Use Held Item (Drink Coffee / Disguise)"),
-            ("F / LMB", "Boss Slap / Bonk Mallet"),
+            ("R", "Use Held Item (Drink Coffee / Disguise / Spy Camera Snap)"),
+            ("F / LMB", "Boss Slap / Bonk Mallet / Spy Camera Snap"),
             ("B", "Burner Phone (Double Agent / Boss)"),
             ("Hold T", "Hand Signs Wheel (NYSE Buy/Sell/Hold + Comedy Gestures)"),
             ("M", "Mute / Unmute 3D Voice"),
@@ -233,6 +233,7 @@ namespace RivalFirms
                 FirmRole.Boss =>
                     "Lead your firm to the highest Net Worth by Day 4 (or execute a Hostile Takeover if the rival drops below $20k). " +
                     "Use [F / LMB] to Boss Slap (boosts loyal staff, knocks contraband out of hands, blows disguises), " +
+                    "issue Boss Spy Cameras & raise Evidence Photos in Stand-Up ($7.5k fine), " +
                     "buy Boardroom upgrades, assign a Saboteur, demote suspects, and poach rival Interns.",
                 FirmRole.ITHacker =>
                     "Scan flagged emails at the Server Terminal to expose Fake Tips, trace and kick rival hackers off your network, " +

@@ -59,6 +59,7 @@ namespace RivalFirms
 
         private NetworkedPlayerController _player;
         private PlayerInventory _inventory;
+        private PlayerProceduralAnimator _proceduralAnimator;
 
         private Transform _bodyTransform;
         private Vector3 _bodyRestLocalPos;
@@ -93,6 +94,7 @@ namespace RivalFirms
         {
             _player = GetComponent<NetworkedPlayerController>();
             _inventory = GetComponent<PlayerInventory>();
+            _proceduralAnimator = GetComponent<PlayerProceduralAnimator>();
             _propertyBlock = new MaterialPropertyBlock();
             CacheVisualReferences();
         }
@@ -160,6 +162,10 @@ namespace RivalFirms
             if (bonkPressed && Time.unscaledTime >= _localNextBonkTime)
             {
                 _localNextBonkTime = Time.unscaledTime + BonkCooldown;
+                if (_proceduralAnimator != null)
+                {
+                    _proceduralAnimator.TriggerActionSwing();
+                }
                 CmdAttemptBonk();
             }
         }
@@ -356,6 +362,11 @@ namespace RivalFirms
         [ClientRpc]
         private void RpcPlayBonkEffect(Vector3 bonkPosition)
         {
+            if (!isLocalPlayer && _proceduralAnimator != null)
+            {
+                _proceduralAnimator.TriggerActionSwing();
+            }
+
             PlayProceduralBonkSound(bonkPosition);
         }
 
