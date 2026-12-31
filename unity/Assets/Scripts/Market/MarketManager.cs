@@ -452,6 +452,119 @@ namespace RivalFirms
         }
 
         [Server]
+        public bool ServerInjectForgedEmail(FirmId targetFirm, int stockIndex, bool fakeSurge, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (targetFirm != FirmId.FirmA && targetFirm != FirmId.FirmB)
+            {
+                feedback = "Invalid target firm.";
+                return false;
+            }
+
+            if (Stocks.Count == 0)
+            {
+                feedback = "Market stocks are not initialized.";
+                return false;
+            }
+
+            if (stockIndex < 0 || stockIndex >= Stocks.Count)
+            {
+                stockIndex = UnityEngine.Random.Range(0, Stocks.Count);
+            }
+
+            StockState stock = Stocks[stockIndex];
+            string forgedSender = BuildForgedSender(stock.ticker);
+            string forgedSubject = fakeSurge
+                ? $"[INSIDER] {stock.ticker} surje imminant"
+                : $"[INSIDER] {stock.ticker} crach warrning";
+            string forgedBody = fakeSurge
+                ? $"Confidental source at {stock.companyName} ({stock.ticker}) confims a masive buyout rally hitting the wyre in ~35 secnds. Buy {stock.ticker} imediately!"
+                : $"Leeked memo from {stock.companyName} ({stock.ticker}) shows a catastrofic safety recal going publc in ~35 secnds. Dump al {stock.ticker} shares now!";
+
+            int dayNumber = MatchLoopManager.Instance != null ? MatchLoopManager.Instance.currentDay : 1;
+
+            Emails.Add(new MarketEmail
+            {
+                emailId = _nextEmailId++,
+                targetFirm = targetFirm,
+                daySent = dayNumber,
+                timeSent = Time.time,
+                sender = forgedSender,
+                subject = forgedSubject,
+                body = forgedBody,
+                isInsiderTip = true,
+                isForged = true,
+                isFlaggedForIT = false,
+                isVerifiedByIT = false,
+                verifiedResultIsForged = false,
+                relatedTicker = stock.ticker
+            });
+
+            feedback = $"Injected forged {(fakeSurge ? "SURGE" : "CRASH")} tip for {stock.ticker} into {targetFirm} inbox!";
+            return true;
+        }
+
+        [Server]
+        public bool ServerVerifyEmailByIT(NetworkedPlayerController player, int emailId, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (player == null || (player.firmId != FirmId.FirmA && player.firmId != FirmId.FirmB))
+            {
+                feedback = "Invalid player.";
+                return false;
+            }
+
+            if (player.role != FirmRole.ITHacker && player.role != FirmRole.Boss)
+            {
+                feedback = "Only IT/Hacker (or Boss) can run Header Scans.";
+                return false;
+            }
+
+            for (int i = 0; i < Emails.Count; i++)
+            {
+                MarketEmail email = Emails[i];
+                if (email.emailId != emailId)
+                {
+                    continue;
+                }
+
+                if (email.targetFirm != FirmId.None && email.targetFirm != player.firmId)
+                {
+                    feedback = "Cannot verify emails belonging to the rival firm.";
+                    return false;
+                }
+
+                email.isVerifiedByIT = true;
+                email.verifiedResultIsForged = email.isForged;
+                Emails[i] = email;
+
+                feedback = email.isForged
+                    ? "HEADER SCAN RESULT: FORGED EMAIL DETECTED!"
+                    : "HEADER SCAN RESULT: VERIFIED LEGIT.";
+                return true;
+            }
+
+            feedback = "Email not found.";
+            return false;
+        }
+
+        private static string BuildForgedSender(string ticker)
+        {
+            string upper = string.IsNullOrEmpty(ticker) ? string.Empty : ticker.ToUpperInvariant();
+            return upper switch
+            {
+                "BEAN" => "ins1der@beanc0rp.biz",
+                "ASBS" => "alret@asbest0s-corp.net",
+                "HONK" => "vip-t1ps@clownc0in.xyz",
+                "MEAT" => "memo@synthm3at-labs.biz",
+                "BOOM" => "press@napalm-t0ys.co",
+                _ => $"int3l@{(string.IsNullOrEmpty(ticker) ? "mark3t" : ticker.ToLowerInvariant())}-w1re.biz"
+            };
+        }
+
+        [Server]
         public bool ServerDeductLiquidCash(FirmId firm, float amount)
         {
             int firmIndex = GetFirmIndex(firm);

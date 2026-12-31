@@ -214,6 +214,7 @@ Transform:
   m_Children:
   - {fileID: 4715500538688404518}
   - {fileID: 6458810309972428945}
+  - {fileID: 2679226814383798903}
   m_Father: {fileID: 2364646893849853360}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!20 &7800318122601041304
@@ -512,6 +513,8 @@ GameObject:
   - component: {fileID: 1584264225902926809}
   - component: {fileID: 9207227615061819525}
   - component: {fileID: 1700364375862815261}
+  - component: {fileID: 1157626314862689044}
+  - component: {fileID: 7880370973525761866}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -631,6 +634,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   firmId: 0
+  role: 2
   displayName: Employee
   headTransform: {fileID: 8253626965187681823}
   playerCamera: {fileID: 7800318122601041304}
@@ -646,6 +650,11 @@ MonoBehaviour:
   standingHeadY: 1.6
   crouchHeadY: 0.95
   crouchLerpSpeed: 12
+  externalVelocityDrag: 6.5
+  speedMultiplier: 1
+  traumaDecay: 1.35
+  maxShakeAngle: 8.5
+  maxShakeOffset: 0.08
   mouseSensitivity: 0.14
   minPitch: -80
   maxPitch: 80
@@ -654,3 +663,80 @@ MonoBehaviour:
   interactLayerMask:
     serializedVersion: 2
     m_Bits: 4294967295
+--- !u!114 &1157626314862689044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ecb293747cd1d486091ac256bb599554, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.PlayerInventory
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  visibleHandItem: 0
+  disguisedAsFirm: 0
+  disguiseExpiresAt: 0
+  disguiseDuration: 20
+  handAnchor: {fileID: 2679226814383798903}
+  worldPickupPrefab: {fileID: 5775837805352013782, guid: ed5bc653f88514ec39abfd046582f188, type: 3}
+  dropForwardOffset: 0.95
+  dropHeightOffset: 0.85
+  dropGroundMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &7880370973525761866
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51ad0144f047c44f1baec0851373be4a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.SlapController
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  slapTargetMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!1 &7705763504844163333
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2679226814383798903}
+  m_Layer: 0
+  m_Name: HandAnchor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2679226814383798903
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7705763504844163333}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.34, y: -0.24, z: 0.55}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8253626965187681823}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}

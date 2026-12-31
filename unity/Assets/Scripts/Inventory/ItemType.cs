@@ -1,0 +1,94 @@
+using UnityEngine;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Physical items that can be carried in a player's Visible Hand, concealed in their
+    /// Hidden Pocket (small contraband only), or picked up in the office.
+    /// </summary>
+    public enum ItemType
+    {
+        None = 0,
+        WireCutters = 1,
+        FakeEmailUsb = 2,
+        Lighter = 3,
+        TempDisguiseBadge = 4,
+        FireExtinguisher = 5,
+        CoffeeCup = 6,
+        TradeReceipt = 7,
+        BurnerPhone = 8,
+        Broom = 9
+    }
+
+    /// <summary>
+    /// Static metadata for physical inventory items (display names, pocket eligibility, and placeholder visuals).
+    /// </summary>
+    public static class ItemMetadata
+    {
+        public static string GetDisplayName(ItemType item)
+        {
+            return item switch
+            {
+                ItemType.WireCutters => "Wire Cutters",
+                ItemType.FakeEmailUsb => "Fake-Email USB",
+                ItemType.Lighter => "Lighter",
+                ItemType.TempDisguiseBadge => "Temp Disguise Badge",
+                ItemType.FireExtinguisher => "Fire Extinguisher",
+                ItemType.CoffeeCup => "Coffee Cup",
+                ItemType.TradeReceipt => "Trade Receipt",
+                ItemType.BurnerPhone => "Burner Phone",
+                ItemType.Broom => "Broom",
+                _ => "Empty"
+            };
+        }
+
+        /// <summary>
+        /// Only small items can be concealed inside the private Hidden Pocket slot.
+        /// </summary>
+        public static bool FitsInHiddenPocket(ItemType item)
+        {
+            return item switch
+            {
+                ItemType.FakeEmailUsb => true,
+                ItemType.Lighter => true,
+                ItemType.TempDisguiseBadge => true,
+                ItemType.BurnerPhone => true,
+                _ => false
+            };
+        }
+
+        public static Color GetItemColor(ItemType item)
+        {
+            return item switch
+            {
+                ItemType.WireCutters => new Color(0.95f, 0.50f, 0.12f, 1f),
+                ItemType.FakeEmailUsb => new Color(0.62f, 0.28f, 0.92f, 1f),
+                ItemType.Lighter => new Color(0.96f, 0.26f, 0.14f, 1f),
+                ItemType.TempDisguiseBadge => new Color(0.18f, 0.78f, 0.72f, 1f),
+                ItemType.FireExtinguisher => new Color(0.84f, 0.12f, 0.12f, 1f),
+                ItemType.CoffeeCup => new Color(0.52f, 0.32f, 0.18f, 1f),
+                ItemType.TradeReceipt => new Color(0.94f, 0.92f, 0.84f, 1f),
+                ItemType.BurnerPhone => new Color(0.18f, 0.20f, 0.24f, 1f),
+                ItemType.Broom => new Color(0.76f, 0.62f, 0.34f, 1f),
+                _ => new Color(0.35f, 0.38f, 0.44f, 1f)
+            };
+        }
+
+        public static Vector3 GetVisualScale(ItemType item)
+        {
+            return item switch
+            {
+                ItemType.WireCutters => new Vector3(0.24f, 0.08f, 0.32f),
+                ItemType.FakeEmailUsb => new Vector3(0.08f, 0.04f, 0.16f),
+                ItemType.Lighter => new Vector3(0.07f, 0.13f, 0.05f),
+                ItemType.TempDisguiseBadge => new Vector3(0.14f, 0.18f, 0.03f),
+                ItemType.FireExtinguisher => new Vector3(0.22f, 0.52f, 0.22f),
+                ItemType.CoffeeCup => new Vector3(0.13f, 0.18f, 0.13f),
+                ItemType.TradeReceipt => new Vector3(0.18f, 0.02f, 0.24f),
+                ItemType.BurnerPhone => new Vector3(0.09f, 0.17f, 0.03f),
+                ItemType.Broom => new Vector3(0.12f, 0.95f, 0.12f),
+                _ => new Vector3(0.15f, 0.15f, 0.15f)
+            };
+        }
+    }
+}

@@ -22,6 +22,11 @@ namespace RivalFirms
                 return false;
             }
 
+            if (IsRivalWithFakeUsb(interactor))
+            {
+                return true;
+            }
+
             if (ownerFirm != FirmId.None && interactor.firmId != ownerFirm)
             {
                 return false;
@@ -37,6 +42,17 @@ namespace RivalFirms
 
         public string GetInteractionPrompt(NetworkedPlayerController interactor)
         {
+            bool powerCut = FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(ownerFirm);
+            if (powerCut)
+            {
+                return "PC Offline (Power Cut!)";
+            }
+
+            if (IsRivalWithFakeUsb(interactor))
+            {
+                return "Inject Fake-Email USB";
+            }
+
             if (interactor != null && ownerFirm != FirmId.None && interactor.firmId != ownerFirm)
             {
                 return "Rival Firm PC";
@@ -69,8 +85,55 @@ namespace RivalFirms
                 return;
             }
 
+            if (FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(ownerFirm))
+            {
+                interactor.TargetTradeFeedback(interactor.connectionToClient, false, "PC Offline (Power Cut!) — Repair the Breaker Panel.");
+                return;
+            }
+
+            if (IsRivalWithFakeUsb(interactor))
+            {
+                if (MarketManager.Instance == null || MarketManager.Instance.Stocks.Count == 0)
+                {
+                    interactor.TargetTradeFeedback(interactor.connectionToClient, false, "Market feed unavailable.");
+                    return;
+                }
+
+                int stockIndex = Random.Range(0, MarketManager.Instance.Stocks.Count);
+                bool fakeSurge = Random.value >= 0.5f;
+
+                bool injected = MarketManager.Instance.ServerInjectForgedEmail(
+                    ownerFirm,
+                    stockIndex,
+                    fakeSurge,
+                    out string feedback);
+
+                if (injected)
+                {
+                    PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
+                    if (inventory != null)
+                    {
+                        inventory.ServerConsumeVisibleHandItem(ItemType.FakeEmailUsb);
+                    }
+                }
+
+                interactor.TargetTradeFeedback(interactor.connectionToClient, injected, feedback);
+                return;
+            }
+
             FirmId resolvedFirm = ownerFirm != FirmId.None ? ownerFirm : interactor.firmId;
             TargetOpenTerminal(interactor.connectionToClient, isBossTerminal, resolvedFirm);
+        }
+
+        private bool IsRivalWithFakeUsb(NetworkedPlayerController interactor)
+        {
+            if (interactor == null || ownerFirm == FirmId.None || interactor.firmId == ownerFirm)
+            {
+                return false;
+            }
+
+            PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
+            return inventory != null && inventory.visibleHandItem == ItemType.FakeEmailUsb;
         }
 
         [TargetRpc]

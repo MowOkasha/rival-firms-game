@@ -95,7 +95,8 @@ namespace RivalFirms
 
             DrawTopHudBar(match);
 
-            bool terminalOpen = DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen;
+            bool terminalOpen = (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
+                || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen);
             if (match.currentPhase == MatchPhase.Boardroom && !terminalOpen)
             {
                 DrawBoardroomOverlay(match);
@@ -190,9 +191,9 @@ namespace RivalFirms
             FirmFinanceState firmA = market != null ? market.GetFirmFinance(FirmId.FirmA) : default;
             FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
 
-            float width = Mathf.Clamp(Screen.width * 0.62f, 560f, 760f);
-            float height = 430f;
-            Rect panelRect = new Rect((Screen.width - width) * 0.5f, 118f, width, height);
+            float width = Mathf.Clamp(Screen.width * 0.66f, 600f, 800f);
+            float height = 520f;
+            Rect panelRect = new Rect((Screen.width - width) * 0.5f, 114f, width, height);
 
             GUI.Box(panelRect, GUIContent.none, _panelStyle);
             GUILayout.BeginArea(new Rect(panelRect.x + 18f, panelRect.y + 14f, panelRect.width - 36f, panelRect.height - 28f));
@@ -234,10 +235,66 @@ namespace RivalFirms
             }
             GUILayout.EndVertical();
 
-            GUILayout.FlexibleSpace();
-            GUILayout.Label("Boardroom Shop upgrades (Espresso Machine, Firewall, Burner Phone, Shady Contacts) unlock in Milestone 3.", _noteStyle);
+            GUILayout.Space(10f);
+            DrawBoardroomShopSection();
 
             GUILayout.EndArea();
+        }
+
+        private void DrawBoardroomShopSection()
+        {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            FirmSystemsManager systems = FirmSystemsManager.Instance;
+            FirmId myFirm = local != null ? local.firmId : FirmId.None;
+            bool isBoss = local != null && local.role == FirmRole.Boss && (myFirm == FirmId.FirmA || myFirm == FirmId.FirmB);
+
+            GUILayout.Label("BOARDROOM SHOP UPGRADES", _sectionHeaderStyle);
+            GUILayout.BeginVertical(_cardStyle);
+
+            bool hasSaboteur = systems != null && systems.IsSaboteurAssigned(myFirm);
+            bool hasFirewall = systems != null && systems.HasFirewall(myFirm);
+            bool hasBackdoor = systems != null && systems.HasBackdoorAlarm(myFirm);
+            bool hasEspresso = systems != null && systems.HasEspresso(myFirm);
+
+            GUILayout.BeginHorizontal();
+            DrawShopUpgradeButton(local, isBoss, "saboteur_kit", "Saboteur Kit", "$5k", hasSaboteur);
+            GUILayout.Space(6f);
+            DrawShopUpgradeButton(local, isBoss, "firewall", "Firewall Upgrade", "$4k", hasFirewall);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(6f);
+
+            GUILayout.BeginHorizontal();
+            DrawShopUpgradeButton(local, isBoss, "backdoor_alarm", "Backdoor Alarm", "$3k", hasBackdoor);
+            GUILayout.Space(6f);
+            DrawShopUpgradeButton(local, isBoss, "espresso", "Premium Espresso", "$2k", hasEspresso);
+            GUILayout.EndHorizontal();
+
+            if (!isBoss)
+            {
+                GUILayout.Space(4f);
+                GUILayout.Label("Only the Firm Boss can purchase Boardroom Shop upgrades.", _noteStyle);
+            }
+
+            GUILayout.EndVertical();
+        }
+
+        private void DrawShopUpgradeButton(
+            NetworkedPlayerController local,
+            bool isBoss,
+            string upgradeId,
+            string title,
+            string priceTag,
+            bool owned)
+        {
+            string label = owned ? $"{title} [OWNED]" : $"{title} ({priceTag})";
+            bool prevEnabled = GUI.enabled;
+            GUI.enabled = isBoss && !owned;
+            if (GUILayout.Button(label, _hostBtnStyle, GUILayout.Height(30f)))
+            {
+                local.CmdPurchaseUpgrade(upgradeId);
+            }
+            GUI.enabled = prevEnabled;
         }
 
         private void DrawFirmDaySummaryCard(string title, FirmFinanceState finance, Color accentColor)

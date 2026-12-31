@@ -35,6 +35,9 @@ namespace RivalFirms
         [Tooltip("If enabled, players on the local +Z (inside) side of the door can unlock a locked door by interacting.")]
         [SerializeField] private bool unlockableFromInside = true;
 
+        [Tooltip("If set to FirmA or FirmB, opening this door pings that firm's Backdoor Alarm if purchased.")]
+        [SerializeField] public FirmId backdoorAlarmFirm = FirmId.None;
+
         private Vector3 _closedLocalPosition;
         private Quaternion _closedLocalRotation;
         private bool _cachedClosedPose;
@@ -122,12 +125,26 @@ namespace RivalFirms
                 {
                     isLocked = false;
                     isOpen = true;
+                    NotifyBackdoorAlarmIfNeeded();
                 }
 
                 return;
             }
 
             isOpen = !isOpen;
+            if (isOpen)
+            {
+                NotifyBackdoorAlarmIfNeeded();
+            }
+        }
+
+        [Server]
+        private void NotifyBackdoorAlarmIfNeeded()
+        {
+            if (backdoorAlarmFirm != FirmId.None && FirmSystemsManager.Instance != null)
+            {
+                FirmSystemsManager.Instance.ServerNotifyBackdoorOpened(backdoorAlarmFirm);
+            }
         }
 
         /// <summary>

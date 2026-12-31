@@ -1,0 +1,174 @@
+using Mirror;
+using UnityEngine;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Electrical Breaker Panel in each firm's Breaker Closet.
+    /// Saboteurs with Wire Cutters can cut power (killing lights and Desk PCs);
+    /// IT or loyal staff can repair it to restore power.
+    /// </summary>
+    public class BreakerPanelInteractable : NetworkBehaviour, IInteractable
+    {
+        [Header("Breaker Configuration")]
+        [SerializeField] public FirmId ownerFirm = FirmId.FirmA;
+        [SerializeField] public Light[] firmLights;
+
+        [Header("Synced State")]
+        [SyncVar(hook = nameof(OnPowerStateChanged))]
+        public bool isPowerCut;
+
+        private float[] _originalIntensities;
+        private bool _lightsResolved;
+
+        private void Start()
+        {
+            ResolveFirmLights();
+            ApplyLightState(isPowerCut);
+        }
+
+        public override void OnStartClient()
+        {
+            base.OnStartClient();
+            ResolveFirmLights();
+            ApplyLightState(isPowerCut);
+        }
+
+        public bool CanInteract(NetworkedPlayerController interactor)
+        {
+            if (interactor == null)
+            {
+                return false;
+            }
+
+            if (isPowerCut)
+            {
+                return true;
+            }
+
+            PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
+            return inventory != null && inventory.visibleHandItem == ItemType.WireCutters;
+        }
+
+        public string GetInteractionPrompt(NetworkedPlayerController interactor)
+        {
+            if (isPowerCut)
+            {
+                if (interactor != null && interactor.role == FirmRole.ITHacker)
+                {
+                    return "Repair Breaker Panel (IT Instant)";
+                }
+
+                return "Repair Breaker Panel";
+            }
+
+            PlayerInventory inventory = interactor != null ? interactor.GetComponent<PlayerInventory>() : null;
+            if (inventory != null && inventory.visibleHandItem == ItemType.WireCutters)
+            {
+                return "Cut Power (Wire Cutters)";
+            }
+
+            return "Breaker Panel (Need Wire Cutters)";
+        }
+
+        [Server]
+        public void ServerInteract(NetworkedPlayerController interactor)
+        {
+            if (interactor == null)
+            {
+                return;
+            }
+
+            if (!isPowerCut)
+            {
+                PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
+                if (inventory == null || inventory.visibleHandItem != ItemType.WireCutters)
+                {
+                    return;
+                }
+
+                isPowerCut = true;
+                if (FirmSystemsManager.Instance != null)
+                {
+                    FirmSystemsManager.Instance.ServerSetPowerCut(ownerFirm, true);
+                }
+
+                if (interactor.connectionToClient != null)
+                {
+                    interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Power cut for {ownerFirm}!");
+                }
+            }
+            else
+            {
+                isPowerCut = false;
+                if (FirmSystemsManager.Instance != null)
+                {
+                    FirmSystemsManager.Instance.ServerSetPowerCut(ownerFirm, false);
+                }
+
+                if (interactor.connectionToClient != null)
+                {
+                    interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Power restored for {ownerFirm}!");
+                }
+            }
+        }
+
+        private void OnPowerStateChanged(bool oldValue, bool newValue)
+        {
+            ResolveFirmLights();
+            ApplyLightState(newValue);
+        }
+
+        private void ResolveFirmLights()
+        {
+            if (_lightsResolved)
+            {
+                return;
+            }
+
+            if (firmLights == null || firmLights.Length == 0)
+            {
+                string groupName = ownerFirm == FirmId.FirmB ? "FirmB_Lights" : "FirmA_Lights";
+                GameObject lightsRoot = GameObject.Find($"Lighting/{groupName}") ?? GameObject.Find(groupName);
+                if (lightsRoot != null)
+                {
+                    firmLights = lightsRoot.GetComponentsInChildren<Light>(true);
+                }
+            }
+
+            if (firmLights != null && firmLights.Length > 0)
+            {
+                _originalIntensities = new float[firmLights.Length];
+                for (int i = 0; i < firmLights.Length; i++)
+                {
+                    _originalIntensities[i] = firmLights[i] != null ? firmLights[i].intensity : 1f;
+                }
+            }
+
+            _lightsResolved = true;
+        }
+
+        private void ApplyLightState(bool powerCut)
+        {
+            if (firmLights == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < firmLights.Length; i++)
+            {
+                Light lightComp = firmLights[i];
+                if (lightComp == null)
+                {
+                    continue;
+                }
+
+                lightComp.enabled = !powerCut;
+                if (!powerCut && _originalIntensities != null && i < _originalIntensities.Length)
+                {
+                    lightComp.intensity = _originalIntensities[i];
+                }
+            }
+        }
+    }
+}

@@ -23,10 +23,16 @@ namespace RivalFirms
 
         public static NetworkedPlayerController LocalPlayer { get; private set; }
 
+        /// <summary>
+        /// Set by modal UI overlays (such as ITHackerUI or BoardroomShopUI) to pause FPS look/movement.
+        /// </summary>
+        public static bool IsAnyUiModalOpen { get; set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             LocalPlayer = null;
+            IsAnyUiModalOpen = false;
         }
 
         [Header("Networked Identity")]
@@ -60,6 +66,17 @@ namespace RivalFirms
         [SerializeField] private float standingHeadY = 1.6f;
         [SerializeField] private float crouchHeadY = 0.95f;
         [SerializeField] private float crouchLerpSpeed = 12f;
+        [SerializeField] private float externalVelocityDrag = 6.5f;
+
+        /// <summary>
+        /// Runtime movement speed multiplier used by Boss Slap Productivity Boost and Premium Espresso buffs.
+        /// </summary>
+        public float speedMultiplier = 1f;
+
+        [Header("Camera Trauma Shake")]
+        [SerializeField] private float traumaDecay = 1.35f;
+        [SerializeField] private float maxShakeAngle = 8.5f;
+        [SerializeField] private float maxShakeOffset = 0.08f;
 
         [Header("Look")]
         [SerializeField] private float mouseSensitivity = 0.14f;
@@ -83,6 +100,13 @@ namespace RivalFirms
 
         private float _pitch;
         private float _verticalVelocity;
+        private Vector3 _externalVelocity;
+        private float _cameraTrauma;
+        private float _shakeTime;
+        private Vector3 _cameraRestLocalPos;
+        private Vector3 _cameraRestLocalEuler;
+        private bool _cameraRestCached;
+        private FirmId _disguiseFirmOverride = FirmId.None;
         private bool _cursorLocked;
         private bool _inputsInitialized;
 
@@ -103,6 +127,48 @@ namespace RivalFirms
 
         public bool IsCursorLocked => _cursorLocked;
 
+        /// <summary>
+        /// True when the local player has FPS control (cursor locked and no modal UI open).
+        /// </summary>
+        public bool CanControlCharacter =>
+            _cursorLocked &&
+            !IsAnyUiModalOpen &&
+            (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen);
+
+        /// <summary>
+        /// Applies an external knockback velocity impulse (e.g. from Boss Slap) blended smoothly into movement.
+        /// </summary>
+        public void ApplyExternalImpulse(Vector3 velocityImpulse)
+        {
+            _externalVelocity += new Vector3(velocityImpulse.x, 0f, velocityImpulse.z);
+            if (velocityImpulse.y > 0f)
+            {
+                _verticalVelocity = Mathf.Max(_verticalVelocity, velocityImpulse.y);
+            }
+            else if (velocityImpulse.y < 0f)
+            {
+                _verticalVelocity += velocityImpulse.y;
+            }
+        }
+
+        /// <summary>
+        /// Adds quadratic-falloff trauma to the local FPS camera (decays in unscaled time).
+        /// </summary>
+        public void AddCameraTrauma(float amount)
+        {
+            _cameraTrauma = Mathf.Clamp01(_cameraTrauma + Mathf.Max(0f, amount));
+        }
+
+        /// <summary>
+        /// Overrides the visible torso/badge firm color while a Temp Disguise Badge is active.
+        /// Pass FirmId.None to restore the player's actual firm color.
+        /// </summary>
+        public void SetDisguiseOverride(FirmId disguisedFirm)
+        {
+            _disguiseFirmOverride = disguisedFirm;
+            ApplyEffectiveFirmVisualColor();
+        }
+
         private void Awake()
         {
             _characterController = GetComponent<CharacterController>();
@@ -113,7 +179,7 @@ namespace RivalFirms
 
         private void Start()
         {
-            ApplyFirmVisualColor(firmId);
+            ApplyEffectiveFirmVisualColor();
 
             if (!isLocalPlayer)
             {
@@ -124,7 +190,7 @@ namespace RivalFirms
         public override void OnStartClient()
         {
             base.OnStartClient();
-            ApplyFirmVisualColor(firmId);
+            ApplyEffectiveFirmVisualColor();
 
             if (!isLocalPlayer)
             {
@@ -140,7 +206,7 @@ namespace RivalFirms
             SetLocalRigActive(true);
             InitializeInputActions();
             SetCursorLocked(true);
-            ApplyFirmVisualColor(firmId);
+            ApplyEffectiveFirmVisualColor();
         }
 
         public override void OnStopLocalPlayer()
@@ -175,7 +241,7 @@ namespace RivalFirms
 
             HandleCursorToggle();
 
-            if (_cursorLocked)
+            if (CanControlCharacter)
             {
                 HandleLook();
                 HandleMovement();
@@ -188,6 +254,8 @@ namespace RivalFirms
                 HoveredInteractable = null;
                 HoveredPrompt = string.Empty;
             }
+
+            UpdateCameraTraumaShake();
         }
 
         private void ResolveOptionalReferences()
@@ -195,6 +263,13 @@ namespace RivalFirms
             if (playerCamera == null)
             {
                 playerCamera = GetComponentInChildren<Camera>(true);
+            }
+
+            if (playerCamera != null && !_cameraRestCached)
+            {
+                _cameraRestLocalPos = playerCamera.transform.localPosition;
+                _cameraRestLocalEuler = playerCamera.transform.localEulerAngles;
+                _cameraRestCached = true;
             }
 
             if (audioListener == null)
@@ -245,12 +320,18 @@ namespace RivalFirms
                 audioListener.enabled = active;
             }
 
-            // Hide own head/visor meshes in first-person so they never clip into the camera.
+            // Hide own head/visor meshes in first-person so they never clip into the camera,
+            // while keeping the player's held item visual under HandAnchor visible.
             Transform head = HeadTransform;
             if (head != null && head != transform)
             {
                 foreach (Renderer r in head.GetComponentsInChildren<Renderer>(true))
                 {
+                    if (IsHandVisualTransform(r.transform))
+                    {
+                        continue;
+                    }
+
                     r.enabled = !active;
                 }
             }
@@ -394,7 +475,7 @@ namespace RivalFirms
                 headTransform.localPosition = headLocalPos;
             }
 
-            float speed = isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed);
+            float speed = (isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed)) * Mathf.Max(0.1f, speedMultiplier);
             Vector3 moveDir = transform.right * moveInput.x + transform.forward * moveInput.y;
             if (moveDir.sqrMagnitude > 1f)
             {
@@ -408,9 +489,11 @@ namespace RivalFirms
 
             _verticalVelocity += gravity * Time.deltaTime;
 
-            Vector3 velocity = moveDir * speed;
+            Vector3 velocity = moveDir * speed + _externalVelocity;
             velocity.y = _verticalVelocity;
             _characterController.Move(velocity * Time.deltaTime);
+
+            DecayExternalVelocity();
         }
 
         private void ApplyGravityOnly()
@@ -421,7 +504,90 @@ namespace RivalFirms
             }
 
             _verticalVelocity += gravity * Time.deltaTime;
-            _characterController.Move(new Vector3(0f, _verticalVelocity, 0f) * Time.deltaTime);
+            Vector3 velocity = _externalVelocity;
+            velocity.y = _verticalVelocity;
+            _characterController.Move(velocity * Time.deltaTime);
+
+            DecayExternalVelocity();
+        }
+
+        private void DecayExternalVelocity()
+        {
+            if (_externalVelocity.sqrMagnitude <= 0.0001f)
+            {
+                _externalVelocity = Vector3.zero;
+                return;
+            }
+
+            _externalVelocity = Vector3.Lerp(_externalVelocity, Vector3.zero, Time.deltaTime * externalVelocityDrag);
+            if (_externalVelocity.sqrMagnitude < 0.01f)
+            {
+                _externalVelocity = Vector3.zero;
+            }
+        }
+
+        private void UpdateCameraTraumaShake()
+        {
+            if (playerCamera == null)
+            {
+                return;
+            }
+
+            bool separateCameraTransform = headTransform != null && playerCamera.transform != headTransform;
+
+            if (_cameraTrauma <= 0f)
+            {
+                if (separateCameraTransform && _cameraRestCached)
+                {
+                    playerCamera.transform.localPosition = _cameraRestLocalPos;
+                    playerCamera.transform.localEulerAngles = _cameraRestLocalEuler;
+                }
+                else if (headTransform != null && headTransform != transform)
+                {
+                    Vector3 euler = headTransform.localEulerAngles;
+                    euler.x = _pitch;
+                    euler.z = 0f;
+                    headTransform.localEulerAngles = euler;
+                }
+                return;
+            }
+
+            float dt = Time.unscaledDeltaTime;
+            _cameraTrauma = Mathf.Max(0f, _cameraTrauma - traumaDecay * dt);
+            float shake = _cameraTrauma * _cameraTrauma;
+            _shakeTime += dt * 32f;
+
+            float pitchShake = Mathf.Sin(_shakeTime * 1.7f) * maxShakeAngle * shake;
+            float yawShake = Mathf.Sin(_shakeTime * 2.3f) * maxShakeAngle * 0.65f * shake;
+            float rollShake = Mathf.Sin(_shakeTime * 1.3f) * maxShakeAngle * 0.9f * shake;
+
+            if (separateCameraTransform && _cameraRestCached)
+            {
+                Vector3 posOffset = new Vector3(
+                    Mathf.Sin(_shakeTime * 2.1f),
+                    Mathf.Sin(_shakeTime * 2.9f),
+                    0f) * (maxShakeOffset * shake);
+                playerCamera.transform.localPosition = _cameraRestLocalPos + posOffset;
+                playerCamera.transform.localEulerAngles = _cameraRestLocalEuler + new Vector3(pitchShake, yawShake, rollShake);
+            }
+            else if (headTransform != null && headTransform != transform)
+            {
+                headTransform.localEulerAngles = new Vector3(_pitch + pitchShake, yawShake, rollShake);
+            }
+        }
+
+        private static bool IsHandVisualTransform(Transform t)
+        {
+            Transform current = t;
+            while (current != null)
+            {
+                if (current.name == "HandAnchor" || current.name == "HandItemVisual")
+                {
+                    return true;
+                }
+                current = current.parent;
+            }
+            return false;
         }
 
         private void UpdateHoveredInteractable()
@@ -553,6 +719,93 @@ namespace RivalFirms
             TargetTradeFeedback(connectionToClient, success, feedback);
         }
 
+        [Command]
+        public void CmdVerifyEmail(int emailId)
+        {
+            if (MarketManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Market system is not available.");
+                return;
+            }
+
+            bool success = MarketManager.Instance.ServerVerifyEmailByIT(this, emailId, out string feedback);
+            TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [Command]
+        public void CmdPurchaseUpgrade(string upgradeId)
+        {
+            if (FirmSystemsManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Firm systems manager is not available.");
+                return;
+            }
+
+            bool success = FirmSystemsManager.Instance.ServerPurchaseUpgrade(this, upgradeId, out string feedback);
+            if (success && string.Equals(upgradeId?.Trim(), "saboteur_kit", StringComparison.OrdinalIgnoreCase))
+            {
+                PlayerInventory inventory = GetComponent<PlayerInventory>();
+                if (inventory != null)
+                {
+                    inventory.ServerGrantSaboteurKit();
+                }
+            }
+
+            TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [Command]
+        public void CmdReportHackIntrusion(FirmId victimFirm)
+        {
+            if (FirmSystemsManager.Instance == null)
+            {
+                return;
+            }
+
+            if (victimFirm != FirmId.FirmA && victimFirm != FirmId.FirmB)
+            {
+                return;
+            }
+
+            FirmSystemsManager.Instance.ServerTriggerIntrusionAlert(victimFirm, netId);
+        }
+
+        [Command]
+        public void CmdTraceAndKickHacker()
+        {
+            if (FirmSystemsManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Firm systems manager is not available.");
+                return;
+            }
+
+            if (role != FirmRole.ITHacker && role != FirmRole.Boss)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Only IT/Hacker (or Boss) can trace and kick intruders.");
+                return;
+            }
+
+            FirmSystemsManager.Instance.ServerTraceAndKickHacker(firmId);
+            TargetTradeFeedback(connectionToClient, true, "Intruder traced and kicked from firm network!");
+        }
+
+        [TargetRpc]
+        public void TargetKickedFromHack(NetworkConnectionToClient target)
+        {
+            if (ITHackerUI.Instance != null)
+            {
+                ITHackerUI.Instance.ForceKickFromHack();
+            }
+
+            OnTradeFeedback?.Invoke(false, "You were traced and kicked out of the rival network!");
+        }
+
+        [TargetRpc]
+        public void TargetSetSpeedMultiplier(NetworkConnectionToClient target, float multiplier)
+        {
+            speedMultiplier = multiplier;
+        }
+
         [TargetRpc]
         public void TargetTradeFeedback(NetworkConnectionToClient target, bool success, string message)
         {
@@ -561,7 +814,13 @@ namespace RivalFirms
 
         private void OnFirmChanged(FirmId oldFirm, FirmId newFirm)
         {
-            ApplyFirmVisualColor(newFirm);
+            ApplyEffectiveFirmVisualColor();
+        }
+
+        private void ApplyEffectiveFirmVisualColor()
+        {
+            FirmId effectiveFirm = _disguiseFirmOverride != FirmId.None ? _disguiseFirmOverride : firmId;
+            ApplyFirmVisualColor(effectiveFirm);
         }
 
         private void ApplyFirmVisualColor(FirmId firm)

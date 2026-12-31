@@ -1,0 +1,382 @@
+using Mirror;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Comedic Boss Slap controller with game-feel knockback, trauma-based camera shake,
+    /// Slap Drop Rule enforcement, same-firm Productivity Boost, and procedural audio/VFX.
+    /// </summary>
+    [RequireComponent(typeof(NetworkedPlayerController))]
+    public class SlapController : NetworkBehaviour
+    {
+        private const float SlapCooldown = 1.5f;
+        private const float SlapRange = 2.5f;
+        private const float SlapRadius = 0.45f;
+        private const float KnockbackHorizontal = 7.5f;
+        private const float KnockbackUp = 2.5f;
+        private const float SlapCameraTrauma = 0.45f;
+        private const float ProductivityBoostDuration = 10f;
+        private const float ProductivityBoostMultiplier = 1.25f;
+        private const float ImpactFlashDuration = 0.22f;
+
+        private static AudioClip _proceduralSlapClip;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            if (_proceduralSlapClip != null)
+            {
+                Destroy(_proceduralSlapClip);
+                _proceduralSlapClip = null;
+            }
+        }
+
+        [SerializeField] private LayerMask slapTargetMask = ~0;
+
+        private NetworkedPlayerController _playerController;
+        private double _serverNextSlapTime;
+        private float _localNextSlapTime;
+
+        private float _productivityBoostRemaining;
+        private float _flashTimer;
+        private bool _flashWasSameFirm;
+        private Texture2D _flashTexture;
+
+        /// <summary>
+        /// Remaining seconds of the Boss Slap Productivity Boost on the local player.
+        /// </summary>
+        public float ProductivityBoostRemaining => Mathf.Max(0f, _productivityBoostRemaining);
+
+        private void Awake()
+        {
+            _playerController = GetComponent<NetworkedPlayerController>();
+        }
+
+        private void OnDestroy()
+        {
+            if (_flashTexture != null)
+            {
+                Destroy(_flashTexture);
+                _flashTexture = null;
+            }
+        }
+
+        private void Update()
+        {
+            if (!isLocalPlayer)
+            {
+                return;
+            }
+
+            // Decay impact flash using unscaled delta so juice never freezes.
+            if (_flashTimer > 0f)
+            {
+                _flashTimer = Mathf.Max(0f, _flashTimer - Time.unscaledDeltaTime);
+            }
+
+            // Update Productivity Boost speed multiplier.
+            if (_productivityBoostRemaining > 0f)
+            {
+                _productivityBoostRemaining = Mathf.Max(0f, _productivityBoostRemaining - Time.deltaTime);
+                if (_playerController != null)
+                {
+                    _playerController.speedMultiplier = _productivityBoostRemaining > 0f
+                        ? ProductivityBoostMultiplier
+                        : 1f;
+                }
+            }
+
+            if (_playerController == null || !_playerController.CanControlCharacter)
+            {
+                return;
+            }
+
+            if (_playerController.role != FirmRole.Boss)
+            {
+                return;
+            }
+
+            bool slapPressed =
+                (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame) ||
+                (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+
+            if (slapPressed && Time.unscaledTime >= _localNextSlapTime)
+            {
+                _localNextSlapTime = Time.unscaledTime + SlapCooldown;
+                CmdAttemptSlap();
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (!isLocalPlayer || _flashTimer <= 0.001f)
+            {
+                return;
+            }
+
+            if (_flashTexture == null)
+            {
+                _flashTexture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+                _flashTexture.SetPixel(0, 0, Color.white);
+                _flashTexture.Apply();
+            }
+
+            // Smooth single-pulse fade-out tint (stays well under WCAG 2.3.1 flash limits).
+            float t = _flashTimer / ImpactFlashDuration;
+            float alpha = t * t * 0.34f;
+            Color prevColor = GUI.color;
+            GUI.color = _flashWasSameFirm
+                ? new Color(1f, 0.94f, 0.78f, alpha)
+                : new Color(1f, 0.28f, 0.22f, alpha);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _flashTexture);
+            GUI.color = prevColor;
+        }
+
+        [Command]
+        private void CmdAttemptSlap()
+        {
+            if (_playerController == null || _playerController.role != FirmRole.Boss)
+            {
+                return;
+            }
+
+            if (NetworkTime.time < _serverNextSlapTime)
+            {
+                return;
+            }
+
+            _serverNextSlapTime = NetworkTime.time + SlapCooldown;
+
+            Transform head = _playerController.HeadTransform;
+            Ray ray = new Ray(head.position, head.forward);
+            RaycastHit[] hits = Physics.SphereCastAll(
+                ray,
+                SlapRadius,
+                SlapRange,
+                slapTargetMask,
+                QueryTriggerInteraction.Ignore);
+
+            NetworkedPlayerController closestTarget = null;
+            Vector3 hitPoint = head.position + head.forward * 1.2f;
+            float closestDist = float.MaxValue;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit hit = hits[i];
+                if (hit.collider == null)
+                {
+                    continue;
+                }
+
+                NetworkedPlayerController candidate = hit.collider.GetComponentInParent<NetworkedPlayerController>();
+                if (candidate == null || candidate == _playerController)
+                {
+                    continue;
+                }
+
+                if (hit.distance < closestDist)
+                {
+                    closestDist = hit.distance;
+                    closestTarget = candidate;
+                    hitPoint = hit.point != Vector3.zero ? hit.point : candidate.HeadTransform.position;
+                }
+            }
+
+            if (closestTarget == null)
+            {
+                return;
+            }
+
+            Vector3 slapDir = closestTarget.transform.position - transform.position;
+            slapDir.y = 0f;
+            if (slapDir.sqrMagnitude < 0.001f)
+            {
+                slapDir = head.forward;
+                slapDir.y = 0f;
+            }
+            slapDir.Normalize();
+
+            // Slap Drop Rule: knock whatever is in the target's Visible Hand onto the floor.
+            if (closestTarget.TryGetComponent(out PlayerInventory targetInventory))
+            {
+                targetInventory.ServerForceDropVisibleHand(slapDir);
+            }
+
+            bool isSameFirm = _playerController.firmId != FirmId.None
+                && _playerController.firmId == closestTarget.firmId;
+
+            Vector3 knockbackImpulse = slapDir * KnockbackHorizontal + Vector3.up * KnockbackUp;
+            if (closestTarget.TryGetComponent(out SlapController targetSlap) && closestTarget.connectionToClient != null)
+            {
+                targetSlap.TargetReceiveSlap(closestTarget.connectionToClient, knockbackImpulse, isSameFirm);
+            }
+
+            RpcPlaySlapEffect(hitPoint);
+        }
+
+        [TargetRpc]
+        public void TargetReceiveSlap(NetworkConnectionToClient target, Vector3 knockbackImpulse, bool isSameFirm)
+        {
+            if (_playerController == null)
+            {
+                _playerController = GetComponent<NetworkedPlayerController>();
+            }
+
+            if (_playerController != null)
+            {
+                _playerController.ApplyExternalImpulse(knockbackImpulse);
+                _playerController.AddCameraTrauma(SlapCameraTrauma);
+            }
+
+            _flashWasSameFirm = isSameFirm;
+            _flashTimer = ImpactFlashDuration;
+
+            if (isSameFirm)
+            {
+                _productivityBoostRemaining = ProductivityBoostDuration;
+                if (_playerController != null)
+                {
+                    _playerController.speedMultiplier = ProductivityBoostMultiplier;
+                }
+            }
+        }
+
+        [ClientRpc]
+        private void RpcPlaySlapEffect(Vector3 hitPosition)
+        {
+            PlayProceduralSlapSound(hitPosition);
+            SpawnSlapPopBurst(hitPosition);
+        }
+
+        private static void PlayProceduralSlapSound(Vector3 position)
+        {
+            AudioClip clip = GetOrCreateSlapClip();
+            if (clip == null)
+            {
+                return;
+            }
+
+            GameObject audioObj = new GameObject("SlapSFX");
+            audioObj.transform.position = position;
+            AudioSource source = audioObj.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.spatialBlend = 1f;
+            source.minDistance = 2f;
+            source.maxDistance = 18f;
+            source.volume = 0.85f;
+            source.pitch = Random.Range(0.92f, 1.08f);
+            source.Play();
+            Destroy(audioObj, clip.length + 0.05f);
+        }
+
+        private static AudioClip GetOrCreateSlapClip()
+        {
+            if (_proceduralSlapClip != null)
+            {
+                return _proceduralSlapClip;
+            }
+
+            const int sampleRate = 22050;
+            const float duration = 0.13f;
+            int sampleCount = Mathf.CeilToInt(sampleRate * duration);
+            float[] samples = new float[sampleCount];
+
+            // Deterministic pseudo-random crisp slap transient + low comedic thump.
+            uint state = 0x51A9C11Fu;
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float t = i / (float)sampleRate;
+                float env = Mathf.Exp(-t * 36f);
+                float snapEnv = Mathf.Exp(-t * 75f);
+
+                state = state * 1664525u + 1013904223u;
+                float noise = ((state & 0xFFFFu) / 32767.5f) - 1f;
+
+                float thump = Mathf.Sin(2f * Mathf.PI * 165f * t) * env * 0.45f;
+                float crack = noise * snapEnv * 0.95f;
+                samples[i] = Mathf.Clamp(thump + crack, -1f, 1f);
+            }
+
+            _proceduralSlapClip = AudioClip.Create("ProceduralBossSlap", sampleCount, 1, sampleRate, false);
+            _proceduralSlapClip.SetData(samples, 0);
+            return _proceduralSlapClip;
+        }
+
+        private static void SpawnSlapPopBurst(Vector3 hitPosition)
+        {
+            GameObject burstRoot = new GameObject("SlapPopBurst");
+            burstRoot.transform.position = hitPosition;
+            SlapPopVfx vfx = burstRoot.AddComponent<SlapPopVfx>();
+            vfx.Initialize();
+        }
+
+        /// <summary>
+        /// Lightweight visual-only comic impact burst that expands and self-destructs in 0.25s.
+        /// </summary>
+        private sealed class SlapPopVfx : MonoBehaviour
+        {
+            private const int SparkCount = 6;
+            private const float Lifetime = 0.25f;
+
+            private Transform[] _sparks;
+            private Vector3[] _directions;
+            private float _elapsed;
+
+            public void Initialize()
+            {
+                _sparks = new Transform[SparkCount];
+                _directions = new Vector3[SparkCount];
+
+                for (int i = 0; i < SparkCount; i++)
+                {
+                    GameObject spark = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    spark.name = "SlapSpark";
+                    if (spark.TryGetComponent(out Collider col))
+                    {
+                        Destroy(col);
+                    }
+
+                    spark.transform.SetParent(transform, false);
+                    spark.transform.localScale = Vector3.one * 0.08f;
+
+                    float angle = (i / (float)SparkCount) * Mathf.PI * 2f;
+                    _directions[i] = new Vector3(
+                        Mathf.Cos(angle),
+                        Random.Range(0.15f, 0.75f),
+                        Mathf.Sin(angle)).normalized;
+                    _sparks[i] = spark.transform;
+                }
+            }
+
+            private void Update()
+            {
+                _elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(_elapsed / Lifetime);
+                float easeOut = 1f - (1f - t) * (1f - t);
+                float scale = Mathf.Lerp(0.09f, 0.001f, t);
+
+                if (_sparks != null)
+                {
+                    for (int i = 0; i < _sparks.Length; i++)
+                    {
+                        if (_sparks[i] == null)
+                        {
+                            continue;
+                        }
+
+                        _sparks[i].localPosition = _directions[i] * (easeOut * 0.55f);
+                        _sparks[i].localScale = Vector3.one * scale;
+                        _sparks[i].Rotate(Vector3.one, 360f * Time.unscaledDeltaTime);
+                    }
+                }
+
+                if (_elapsed >= Lifetime)
+                {
+                    Destroy(gameObject);
+                }
+            }
+        }
+    }
+}
