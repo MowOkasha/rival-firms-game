@@ -55,6 +55,9 @@ namespace RivalFirms
         [SyncVar(hook = nameof(OnVivoxIdChanged))]
         public string vivoxPlayerId = string.Empty;
 
+        [SyncVar(hook = nameof(OnSeatedChanged))]
+        public bool isSeatedAtDesk;
+
         /// <summary>
         /// Fired on the owning client when the server responds to a trade, email flag, or takeover request.
         /// </summary>
@@ -95,6 +98,14 @@ namespace RivalFirms
         [SerializeField] private float minPitch = -80f;
         [SerializeField] private float maxPitch = 80f;
 
+        [Header("Seated Computer Mode")]
+        [SerializeField] private float seatedHeadY = 1.18f;
+        [SerializeField] private float seatedFov = 52f;
+        [SerializeField] private float standingFov = 70f;
+        [SerializeField] private float seatedMaxYaw = 75f;
+        [SerializeField] private float seatedMaxPitch = 38f;
+        [SerializeField] private float remoteSeatedVisualDropY = -0.35f;
+
         [Header("Interaction")]
         [SerializeField] private float interactRange = 3.5f;
         [SerializeField] private float serverMaxInteractDistance = 3.5f;
@@ -124,6 +135,29 @@ namespace RivalFirms
         private bool _cursorLocked;
         private bool _inputsInitialized;
         private Coroutine _vivoxIdSyncCoroutine;
+
+        // Seated computer mode state (local player)
+        private Vector3 _preSeatPosition;
+        private Quaternion _preSeatRotation;
+        private Vector3 _seatTargetPosition;
+        private Quaternion _seatTargetRotation;
+        private Vector3 _seatMonitorWorldPos;
+        private Action _onStandUpCallback;
+        private float _seatedLookYawOffset;
+        private float _seatedLookPitchOffset;
+        private bool _isReturningFromSeat;
+        private float _standUpElapsed;
+        private int _seatExitFrame = -1;
+
+        // Cached rest local positions for remote seated visual drop
+        private Vector3 _firmAVisualRestLocalPos;
+        private Vector3 _firmBVisualRestLocalPos;
+        private bool _visualRestCached;
+
+        /// <summary>
+        /// True while the local player is physically seated at a desk or server terminal.
+        /// </summary>
+        public bool IsSeatedLocally { get; private set; }
 
         /// <summary>
         /// Head/camera pivot transform used for Vivox 3D voice positioning and occlusion raycasts.
@@ -179,16 +213,102 @@ namespace RivalFirms
         }
 
         /// <summary>
-        /// True when the local player has FPS control (cursor locked, not knocked out, and no modal UI open).
+        /// True when the local player has FPS control (cursor locked, not seated, not knocked out, and no modal UI open).
         /// </summary>
         public bool CanControlCharacter =>
             _cursorLocked &&
+            !IsSeatedLocally &&
+            !_isReturningFromSeat &&
             !IsAnyUiModalOpen &&
             (_bonkController == null || !_bonkController.isKnockedOut) &&
             (MatchHud.Instance == null || !MatchHud.Instance.IsBoardroomPanelOpen) &&
             (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen) &&
             (PoachOfferUI.Instance == null || !PoachOfferUI.Instance.IsOpen) &&
             (BurnerPhoneUI.Instance == null || !BurnerPhoneUI.Instance.IsOpen);
+
+        /// <summary>
+        /// Transitions the local player into Seated Computer Mode at a desk or server terminal.
+        /// </summary>
+        public void EnterSeatedComputerMode(
+            Vector3 seatPos,
+            Quaternion seatRot,
+            Vector3 monitorWorldPos,
+            Action onStandUpCallback)
+        {
+            if (!isLocalPlayer)
+            {
+                return;
+            }
+
+            if (!IsSeatedLocally && !_isReturningFromSeat)
+            {
+                _preSeatPosition = transform.position;
+                _preSeatRotation = transform.rotation;
+            }
+
+            _seatTargetPosition = seatPos;
+            _seatTargetRotation = seatRot;
+            _seatMonitorWorldPos = monitorWorldPos;
+            _onStandUpCallback = onStandUpCallback;
+            _seatedLookYawOffset = 0f;
+            _seatedLookPitchOffset = 0f;
+            _isReturningFromSeat = false;
+            _standUpElapsed = 0f;
+            IsSeatedLocally = true;
+
+            _verticalVelocity = 0f;
+            _externalVelocity = Vector3.zero;
+            HoveredInteractable = null;
+            HoveredPrompt = string.Empty;
+
+            if (_characterController != null)
+            {
+                _characterController.enabled = false;
+            }
+
+            SetCursorLocked(false);
+
+            if (NetworkClient.active)
+            {
+                CmdSetSeatedAtDesk(true);
+            }
+        }
+
+        /// <summary>
+        /// Smoothly stands the local player back up from Seated Computer Mode, restores FOV/head height,
+        /// invokes any stand-up UI close callback, and re-locks the cursor.
+        /// </summary>
+        public void ExitSeatedComputerMode()
+        {
+            if (!isLocalPlayer || !IsSeatedLocally)
+            {
+                return;
+            }
+
+            IsSeatedLocally = false;
+            _seatExitFrame = Time.frameCount;
+            _isReturningFromSeat = true;
+            _standUpElapsed = 0f;
+            _seatedLookYawOffset = 0f;
+            _seatedLookPitchOffset = 0f;
+
+            Action callback = _onStandUpCallback;
+            _onStandUpCallback = null;
+
+            if (NetworkClient.active)
+            {
+                CmdSetSeatedAtDesk(false);
+            }
+
+            SetCursorLocked(true);
+            callback?.Invoke();
+        }
+
+        [Command]
+        public void CmdSetSeatedAtDesk(bool seated)
+        {
+            isSeatedAtDesk = seated;
+        }
 
         /// <summary>
         /// Applies an external knockback velocity impulse (e.g. from Boss Slap) blended smoothly into movement.
@@ -240,6 +360,7 @@ namespace RivalFirms
             _propertyBlock = new MaterialPropertyBlock();
 
             ResolveOptionalReferences();
+            CacheVisualRestPositions();
         }
 
         private void Start()
@@ -260,6 +381,7 @@ namespace RivalFirms
             if (!isLocalPlayer)
             {
                 SetLocalRigActive(false);
+                ApplyRemoteSeatedVisual(isSeatedAtDesk);
 
                 if (!string.IsNullOrEmpty(vivoxPlayerId))
                 {
@@ -308,6 +430,17 @@ namespace RivalFirms
                 LocalPlayer = null;
             }
 
+            if (IsSeatedLocally || _isReturningFromSeat)
+            {
+                IsSeatedLocally = false;
+                _isReturningFromSeat = false;
+                _onStandUpCallback = null;
+                if (_characterController != null)
+                {
+                    _characterController.enabled = true;
+                }
+            }
+
             if (_vivoxIdSyncCoroutine != null)
             {
                 StopCoroutine(_vivoxIdSyncCoroutine);
@@ -329,6 +462,17 @@ namespace RivalFirms
             if (LocalPlayer == this)
             {
                 LocalPlayer = null;
+            }
+
+            if (IsSeatedLocally || _isReturningFromSeat)
+            {
+                IsSeatedLocally = false;
+                _isReturningFromSeat = false;
+                _onStandUpCallback = null;
+                if (_characterController != null)
+                {
+                    _characterController.enabled = true;
+                }
             }
 
             if (_vivoxIdSyncCoroutine != null)
@@ -363,18 +507,28 @@ namespace RivalFirms
 
             HandleCursorToggle();
 
-            if (CanControlCharacter)
+            if (IsSeatedLocally)
+            {
+                UpdateSeatedComputerMode();
+            }
+            else if (_isReturningFromSeat)
+            {
+                UpdateStandUpTransition();
+            }
+            else if (CanControlCharacter)
             {
                 HandleLook();
                 HandleMovement();
                 UpdateHoveredInteractable();
                 HandleInteractInput();
+                RestoreStandingCameraFov();
             }
             else
             {
                 ApplyGravityOnly();
                 HoveredInteractable = null;
                 HoveredPrompt = string.Empty;
+                RestoreStandingCameraFov();
             }
 
             UpdateCameraTraumaShake();
@@ -568,9 +722,149 @@ namespace RivalFirms
 
         private void HandleCursorToggle()
         {
-            if (_escapeAction != null && _escapeAction.WasPressedThisFrame())
+            if (_escapeAction == null || !_escapeAction.WasPressedThisFrame())
             {
-                SetCursorLocked(!_cursorLocked);
+                return;
+            }
+
+            if (Time.frameCount == _seatExitFrame)
+            {
+                return;
+            }
+
+            if (IsSeatedLocally)
+            {
+                ExitSeatedComputerMode();
+                return;
+            }
+
+            SetCursorLocked(!_cursorLocked);
+        }
+
+        private void UpdateSeatedComputerMode()
+        {
+            float dt = Time.deltaTime;
+            float moveT = 1f - Mathf.Exp(-10f * dt);
+            float lookT = 1f - Mathf.Exp(-14f * dt);
+            float fovT = 1f - Mathf.Exp(-8f * dt);
+
+            transform.position = Vector3.Lerp(transform.position, _seatTargetPosition, moveT);
+            transform.rotation = Quaternion.Slerp(transform.rotation, _seatTargetRotation, moveT);
+
+            if (headTransform != null && headTransform != transform)
+            {
+                Vector3 headLocalPos = headTransform.localPosition;
+                headLocalPos.y = Mathf.Lerp(headLocalPos.y, seatedHeadY, moveT);
+                headTransform.localPosition = headLocalPos;
+            }
+
+            if (playerCamera != null)
+            {
+                playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, seatedFov, fovT);
+            }
+
+            // Compute base monitor aim direction relative to seated player transform
+            Vector3 eyeWorldPos = headTransform != null
+                ? headTransform.position
+                : transform.position + Vector3.up * seatedHeadY;
+            Vector3 toMonitor = _seatMonitorWorldPos - eyeWorldPos;
+
+            float baseYaw = 0f;
+            float basePitch = 0f;
+            if (toMonitor.sqrMagnitude > 0.0001f)
+            {
+                Vector3 localDir = transform.InverseTransformDirection(toMonitor.normalized);
+                baseYaw = Mathf.Clamp(Mathf.Atan2(localDir.x, localDir.z) * Mathf.Rad2Deg, -45f, 45f);
+                basePitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(localDir.y, -1f, 1f)) * Mathf.Rad2Deg, -35f, 35f);
+            }
+
+            // Hold Right Mouse Button to freely look around the office while seated
+            bool isFreeLooking = Mouse.current != null && Mouse.current.rightButton.isPressed;
+            if (isFreeLooking)
+            {
+                Vector2 lookDelta = _lookAction != null
+                    ? _lookAction.ReadValue<Vector2>() * mouseSensitivity
+                    : Mouse.current.delta.ReadValue() * mouseSensitivity;
+
+                _seatedLookYawOffset = Mathf.Clamp(_seatedLookYawOffset + lookDelta.x, -seatedMaxYaw, seatedMaxYaw);
+                _seatedLookPitchOffset = Mathf.Clamp(_seatedLookPitchOffset - lookDelta.y, -seatedMaxPitch, seatedMaxPitch);
+            }
+            else
+            {
+                float relaxT = 1f - Mathf.Exp(-6f * dt);
+                _seatedLookYawOffset = Mathf.Lerp(_seatedLookYawOffset, 0f, relaxT);
+                _seatedLookPitchOffset = Mathf.Lerp(_seatedLookPitchOffset, 0f, relaxT);
+            }
+
+            float finalPitch = Mathf.Clamp(basePitch + _seatedLookPitchOffset, minPitch, maxPitch);
+            float finalYaw = baseYaw + _seatedLookYawOffset;
+            _pitch = finalPitch;
+
+            if (headTransform != null && headTransform != transform)
+            {
+                Quaternion targetLocalRot = Quaternion.Euler(finalPitch, finalYaw, 0f);
+                headTransform.localRotation = Quaternion.Slerp(headTransform.localRotation, targetLocalRot, lookT);
+            }
+        }
+
+        private void UpdateStandUpTransition()
+        {
+            float dt = Time.deltaTime;
+            _standUpElapsed += dt;
+            float t = 1f - Mathf.Exp(-14f * dt);
+
+            transform.position = Vector3.Lerp(transform.position, _preSeatPosition, t);
+            transform.rotation = Quaternion.Slerp(transform.rotation, _preSeatRotation, t);
+
+            if (headTransform != null && headTransform != transform)
+            {
+                Vector3 headLocalPos = headTransform.localPosition;
+                headLocalPos.y = Mathf.Lerp(headLocalPos.y, standingHeadY, t);
+                headTransform.localPosition = headLocalPos;
+                headTransform.localRotation = Quaternion.Slerp(headTransform.localRotation, Quaternion.identity, t);
+            }
+
+            if (playerCamera != null)
+            {
+                playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, standingFov, t);
+            }
+
+            bool closeEnough =
+                (transform.position - _preSeatPosition).sqrMagnitude < 0.0004f &&
+                Quaternion.Angle(transform.rotation, _preSeatRotation) < 0.5f;
+
+            if (closeEnough || _standUpElapsed >= 0.28f)
+            {
+                transform.SetPositionAndRotation(_preSeatPosition, _preSeatRotation);
+                if (headTransform != null && headTransform != transform)
+                {
+                    Vector3 headLocalPos = headTransform.localPosition;
+                    headLocalPos.y = standingHeadY;
+                    headTransform.localPosition = headLocalPos;
+                    headTransform.localRotation = Quaternion.identity;
+                }
+                _pitch = 0f;
+
+                if (_characterController != null)
+                {
+                    _characterController.enabled = true;
+                }
+
+                _isReturningFromSeat = false;
+            }
+        }
+
+        private void RestoreStandingCameraFov()
+        {
+            if (playerCamera == null || Mathf.Approximately(playerCamera.fieldOfView, standingFov))
+            {
+                return;
+            }
+
+            playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, standingFov, 1f - Mathf.Exp(-10f * Time.deltaTime));
+            if (Mathf.Abs(playerCamera.fieldOfView - standingFov) < 0.05f)
+            {
+                playerCamera.fieldOfView = standingFov;
             }
         }
 
@@ -689,7 +983,7 @@ namespace RivalFirms
                     playerCamera.transform.localPosition = _cameraRestLocalPos;
                     playerCamera.transform.localEulerAngles = _cameraRestLocalEuler;
                 }
-                else if (headTransform != null && headTransform != transform)
+                else if (!IsSeatedLocally && !_isReturningFromSeat && headTransform != null && headTransform != transform)
                 {
                     Vector3 euler = headTransform.localEulerAngles;
                     euler.x = _pitch;
@@ -1385,6 +1679,52 @@ namespace RivalFirms
             if (!string.IsNullOrEmpty(newId))
             {
                 occlusion.RegisterRemotePlayer(newId, HeadTransform);
+            }
+        }
+
+        private void OnSeatedChanged(bool oldVal, bool newVal)
+        {
+            ApplyRemoteSeatedVisual(newVal);
+        }
+
+        private void CacheVisualRestPositions()
+        {
+            if (_visualRestCached)
+            {
+                return;
+            }
+
+            if (firmAVisualRoot != null)
+            {
+                _firmAVisualRestLocalPos = firmAVisualRoot.transform.localPosition;
+            }
+
+            if (firmBVisualRoot != null)
+            {
+                _firmBVisualRestLocalPos = firmBVisualRoot.transform.localPosition;
+            }
+
+            _visualRestCached = true;
+        }
+
+        private void ApplyRemoteSeatedVisual(bool seated)
+        {
+            if (isLocalPlayer)
+            {
+                return;
+            }
+
+            CacheVisualRestPositions();
+            Vector3 offset = seated ? new Vector3(0f, remoteSeatedVisualDropY, 0f) : Vector3.zero;
+
+            if (firmAVisualRoot != null)
+            {
+                firmAVisualRoot.transform.localPosition = _firmAVisualRestLocalPos + offset;
+            }
+
+            if (firmBVisualRoot != null)
+            {
+                firmBVisualRoot.transform.localPosition = _firmBVisualRestLocalPos + offset;
             }
         }
 

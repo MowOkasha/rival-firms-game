@@ -28,6 +28,8 @@ namespace RivalFirms
         [SerializeField] private Collider blockingCollider;
         [SerializeField] private DoorMotionMode motionMode = DoorMotionMode.Rotate;
         [SerializeField] private Vector3 openEulerOffset = new Vector3(0f, 90f, 0f);
+        [Tooltip("When true, negates openEulerOffset.y so the door swings in the opposite direction around its hinge pivot.")]
+        [SerializeField] public bool flipSwingDirection;
         [SerializeField] private Vector3 openPositionOffset = new Vector3(1.1f, 0f, 0f);
         [SerializeField] private float motionSpeed = 8f;
 
@@ -87,7 +89,7 @@ namespace RivalFirms
             if (motionMode == DoorMotionMode.Rotate)
             {
                 Quaternion targetRot = isOpen
-                    ? _closedLocalRotation * Quaternion.Euler(openEulerOffset)
+                    ? _closedLocalRotation * Quaternion.Euler(GetEffectiveOpenEulerOffset())
                     : _closedLocalRotation;
                 doorPanel.localRotation = Quaternion.Slerp(doorPanel.localRotation, targetRot, t);
             }
@@ -344,7 +346,7 @@ namespace RivalFirms
             if (motionMode == DoorMotionMode.Rotate)
             {
                 doorPanel.localRotation = isOpen
-                    ? _closedLocalRotation * Quaternion.Euler(openEulerOffset)
+                    ? _closedLocalRotation * Quaternion.Euler(GetEffectiveOpenEulerOffset())
                     : _closedLocalRotation;
             }
             else
@@ -353,6 +355,13 @@ namespace RivalFirms
                     ? _closedLocalPosition + openPositionOffset
                     : _closedLocalPosition;
             }
+        }
+
+        private Vector3 GetEffectiveOpenEulerOffset()
+        {
+            return flipSwingDirection
+                ? new Vector3(openEulerOffset.x, -openEulerOffset.y, openEulerOffset.z)
+                : openEulerOffset;
         }
     }
 }

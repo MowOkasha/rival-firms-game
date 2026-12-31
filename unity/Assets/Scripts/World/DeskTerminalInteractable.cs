@@ -15,6 +15,51 @@ namespace RivalFirms
         [SerializeField] public bool isBossTerminal;
         [SerializeField] public string terminalLabel = "Analyst Desk PC";
 
+        [Header("Seated Mode Targets (Optional)")]
+        [SerializeField] public Transform seatPoint;
+        [SerializeField] public Transform monitorLookTarget;
+
+        /// <summary>
+        /// Computes the chair seat position, facing rotation, and monitor look target for Seated Computer Mode.
+        /// Uses seatPoint/monitorLookTarget if assigned, otherwise computes a clean chair pose 0.78m in front of the desk.
+        /// </summary>
+        public void GetSeatPose(out Vector3 seatPos, out Quaternion seatRot, out Vector3 monitorPos)
+        {
+            monitorPos = monitorLookTarget != null
+                ? monitorLookTarget.position
+                : transform.position + Vector3.up * (transform.position.y < 0.5f ? 1.15f : 0.2f);
+
+            if (seatPoint != null)
+            {
+                seatPos = seatPoint.position;
+                seatRot = seatPoint.rotation;
+                return;
+            }
+
+            Vector3 flatForward = transform.forward;
+            flatForward.y = 0f;
+            if (flatForward.sqrMagnitude < 0.0001f)
+            {
+                flatForward = Vector3.forward;
+            }
+            flatForward.Normalize();
+
+            float floorY = NetworkedPlayerController.LocalPlayer != null
+                ? NetworkedPlayerController.LocalPlayer.transform.position.y
+                : transform.position.y;
+
+            seatPos = new Vector3(
+                transform.position.x + flatForward.x * 0.78f,
+                floorY,
+                transform.position.z + flatForward.z * 0.78f);
+
+            Vector3 lookDir = monitorPos - seatPos;
+            lookDir.y = 0f;
+            seatRot = lookDir.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(lookDir.normalized, Vector3.up)
+                : Quaternion.LookRotation(-flatForward, Vector3.up);
+        }
+
         public bool CanInteract(NetworkedPlayerController interactor)
         {
             if (interactor == null)
@@ -149,6 +194,19 @@ namespace RivalFirms
         [TargetRpc]
         private void TargetOpenTerminal(NetworkConnectionToClient target, bool bossTerminal, FirmId firm)
         {
+            NetworkedPlayerController localPlayer = NetworkedPlayerController.LocalPlayer;
+            if (localPlayer != null)
+            {
+                GetSeatPose(out Vector3 seatPos, out Quaternion seatRot, out Vector3 monitorPos);
+                localPlayer.EnterSeatedComputerMode(seatPos, seatRot, monitorPos, () =>
+                {
+                    if (DeskTerminalUI.Instance != null)
+                    {
+                        DeskTerminalUI.Instance.Close(false);
+                    }
+                });
+            }
+
             if (DeskTerminalUI.Instance != null)
             {
                 DeskTerminalUI.Instance.Open(bossTerminal, firm);

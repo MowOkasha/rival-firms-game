@@ -71,7 +71,8 @@ namespace RivalFirms
 
         // Cached IMGUI styles & textures
         private bool _stylesInitialized;
-        private Texture2D _backdropTex;
+        private Texture2D _bezelTex;
+        private Texture2D _hintBgTex;
         private Texture2D _windowBgTex;
         private Texture2D _headerBgTex;
         private Texture2D _cardBgTex;
@@ -102,6 +103,7 @@ namespace RivalFirms
         private GUIStyle _feedbackOkStyle;
         private GUIStyle _feedbackErrStyle;
         private GUIStyle _hexPromptStyle;
+        private GUIStyle _hintBarStyle;
 
         private void Awake()
         {
@@ -123,7 +125,8 @@ namespace RivalFirms
                 Instance = null;
             }
 
-            DestroyTexture(ref _backdropTex);
+            DestroyTexture(ref _bezelTex);
+            DestroyTexture(ref _hintBgTex);
             DestroyTexture(ref _windowBgTex);
             DestroyTexture(ref _headerBgTex);
             DestroyTexture(ref _cardBgTex);
@@ -190,7 +193,14 @@ namespace RivalFirms
                 NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
                 if (local != null)
                 {
-                    local.SetCursorLocked(true);
+                    if (local.IsSeatedLocally)
+                    {
+                        local.ExitSeatedComputerMode();
+                    }
+                    else
+                    {
+                        local.SetCursorLocked(true);
+                    }
                 }
             }
         }
@@ -369,24 +379,29 @@ namespace RivalFirms
             UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
+            // Compact monitor-framed overlay centered slightly lower-center so the 3D office remains visible.
+            float width = Mathf.Min(620f, Screen.width - 36f);
+            float height = Mathf.Min(440f, Screen.height - 70f);
+            float x = (Screen.width - width) * 0.5f;
+            float y = Mathf.Clamp((Screen.height - height) * 0.56f, 20f, Screen.height - height - 36f);
+            Rect windowRect = new Rect(x, y, width, height);
 
-            float width = Mathf.Clamp(Screen.width * 0.80f, 780f, 1040f);
-            float height = Mathf.Clamp(Screen.height * 0.80f, 540f, 740f);
-            Rect windowRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+            const float bezel = 4f;
+            Rect bezelRect = new Rect(windowRect.x - bezel, windowRect.y - bezel, windowRect.width + bezel * 2f, windowRect.height + bezel * 2f);
+            GUI.DrawTexture(bezelRect, _bezelTex);
 
             GUI.Box(windowRect, GUIContent.none, _windowStyle);
 
-            GUILayout.BeginArea(new Rect(windowRect.x + 14f, windowRect.y + 12f, windowRect.width - 28f, windowRect.height - 24f));
+            GUILayout.BeginArea(new Rect(windowRect.x + 10f, windowRect.y + 8f, windowRect.width - 20f, windowRect.height - 16f));
             DrawHeader();
-            GUILayout.Space(8f);
+            GUILayout.Space(6f);
             DrawTabBar();
-            GUILayout.Space(8f);
+            GUILayout.Space(6f);
 
             if (!string.IsNullOrEmpty(_feedbackMessage) && Time.unscaledTime < _feedbackExpiresAt)
             {
-                GUILayout.Label(_feedbackMessage, _feedbackSuccess ? _feedbackOkStyle : _feedbackErrStyle, GUILayout.Height(28f));
-                GUILayout.Space(6f);
+                GUILayout.Label(_feedbackMessage, _feedbackSuccess ? _feedbackOkStyle : _feedbackErrStyle, GUILayout.Height(24f));
+                GUILayout.Space(4f);
             }
 
             if (_activeTab == TerminalTab.NetworkDefense)
@@ -399,6 +414,9 @@ namespace RivalFirms
             }
 
             GUILayout.EndArea();
+
+            Rect hintRect = new Rect(bezelRect.x, bezelRect.yMax + 4f, bezelRect.width, 24f);
+            GUI.Label(hintRect, "Hold [Right-Click] to look around the office  |  [ESC] Stand Up", _hintBarStyle);
         }
 
         private void DrawHeader()
@@ -407,9 +425,9 @@ namespace RivalFirms
 
             GUILayout.BeginVertical(_headerBarStyle);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"{firmLabel} — SERVER ROOM IT / HACKER TERMINAL", _titleStyle);
+            GUILayout.Label($"{firmLabel} — IT / HACKER TERMINAL", _titleStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close [ESC]", GUILayout.Width(100f), GUILayout.Height(28f)))
+            if (GUILayout.Button("Stand Up [ESC]", GUILayout.Width(112f), GUILayout.Height(24f)))
             {
                 _pendingClose = true;
             }
@@ -423,10 +441,10 @@ namespace RivalFirms
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(
-                    $"Network Defense & Scans ({flaggedCount})",
+                    $"Network Defense ({flaggedCount})",
                     _activeTab == TerminalTab.NetworkDefense ? _tabActiveStyle : _tabInactiveStyle,
-                    GUILayout.Height(32f),
-                    GUILayout.Width(250f)))
+                    GUILayout.Height(28f),
+                    GUILayout.Width(185f)))
             {
                 _pendingTab = TerminalTab.NetworkDefense;
             }
@@ -434,16 +452,16 @@ namespace RivalFirms
             GUILayout.Space(6f);
 
             if (GUILayout.Button(
-                    "Rival Network Hack (Offense)",
+                    "Rival Network Hack",
                     _activeTab == TerminalTab.RivalHack ? _tabActiveStyle : _tabInactiveStyle,
-                    GUILayout.Height(32f),
-                    GUILayout.Width(230f)))
+                    GUILayout.Height(28f),
+                    GUILayout.Width(175f)))
             {
                 _pendingTab = TerminalTab.RivalHack;
             }
 
             GUILayout.FlexibleSpace();
-            GUILayout.Label("NETSEC OS v4.2 // ROOT ACCESS", _subHeaderStyle);
+            GUILayout.Label("NETSEC OS v4.2", _subHeaderStyle);
             GUILayout.EndHorizontal();
         }
 
@@ -646,7 +664,7 @@ namespace RivalFirms
                 DrawBadge($"STEALTH WINDOW: {_connectedTimeRemaining:0.0}s BEFORE AUTO-ALERT", new Color(0.95f, 0.78f, 0.25f, 1f));
             }
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("AUDIT BOOKS FOR SCANDAL", _dangerBtnStyle, GUILayout.Width(220f), GUILayout.Height(28f)))
+            if (GUILayout.Button("AUDIT BOOKS", _dangerBtnStyle, GUILayout.Width(130f), GUILayout.Height(26f)))
             {
                 NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
                 if (local != null)
@@ -654,8 +672,8 @@ namespace RivalFirms
                     local.CmdAuditRivalBooks(rivalFirm);
                 }
             }
-            GUILayout.Space(8f);
-            if (GUILayout.Button("DISCONNECT", _dangerBtnStyle, GUILayout.Width(130f), GUILayout.Height(28f)))
+            GUILayout.Space(6f);
+            if (GUILayout.Button("DISCONNECT", _dangerBtnStyle, GUILayout.Width(105f), GUILayout.Height(26f)))
             {
                 ResetHackSession();
                 ShowFeedback(true, "Disconnected from rival network.");
@@ -834,8 +852,9 @@ namespace RivalFirms
                 return;
             }
 
-            _backdropTex = MakeSolidTexture(new Color(0.01f, 0.03f, 0.04f, 0.78f));
-            _windowBgTex = MakeSolidTexture(new Color(0.07f, 0.10f, 0.12f, 0.98f));
+            _bezelTex = MakeSolidTexture(new Color(0.14f, 0.24f, 0.26f, 0.96f));
+            _hintBgTex = MakeSolidTexture(new Color(0.04f, 0.08f, 0.09f, 0.86f));
+            _windowBgTex = MakeSolidTexture(new Color(0.07f, 0.10f, 0.12f, 0.94f));
             _headerBgTex = MakeSolidTexture(new Color(0.10f, 0.17f, 0.20f, 1f));
             _cardBgTex = MakeSolidTexture(new Color(0.12f, 0.16f, 0.19f, 1f));
             _tabActiveTex = MakeSolidTexture(new Color(0.14f, 0.48f, 0.52f, 1f));
@@ -854,7 +873,7 @@ namespace RivalFirms
             _headerBarStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 10, 10) };
             _headerBarStyle.normal.background = _headerBgTex;
 
-            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Normal };
+            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Normal };
             _titleStyle.normal.textColor = new Color(0.75f, 0.98f, 0.92f, 1f);
             UiTheme.ApplyDisplayFont(_titleStyle);
 
@@ -902,12 +921,21 @@ namespace RivalFirms
 
             _hexPromptStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 16,
+                fontSize = 15,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
             _hexPromptStyle.normal.textColor = new Color(0.98f, 0.88f, 0.38f, 1f);
             UiTheme.ApplyMonoFont(_hexPromptStyle);
+
+            _hintBarStyle = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _hintBarStyle.normal.background = _hintBgTex;
+            _hintBarStyle.normal.textColor = new Color(0.75f, 0.95f, 0.92f, 1f);
 
             _stylesInitialized = true;
         }

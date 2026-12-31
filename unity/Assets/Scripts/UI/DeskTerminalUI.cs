@@ -44,7 +44,8 @@ namespace RivalFirms
 
         // Cached IMGUI styles and textures (created lazily on first OnGUI, destroyed in OnDestroy).
         private bool _stylesInitialized;
-        private Texture2D _backdropTex;
+        private Texture2D _bezelTex;
+        private Texture2D _hintBgTex;
         private Texture2D _windowBgTex;
         private Texture2D _headerBgTex;
         private Texture2D _cardBgTex;
@@ -80,6 +81,7 @@ namespace RivalFirms
         private GUIStyle _emailMetaStyle;
         private GUIStyle _emailBodyStyle;
         private GUIStyle _badgeStyle;
+        private GUIStyle _hintBarStyle;
 
         private void Awake()
         {
@@ -101,7 +103,8 @@ namespace RivalFirms
                 Instance = null;
             }
 
-            DestroyTexture(ref _backdropTex);
+            DestroyTexture(ref _bezelTex);
+            DestroyTexture(ref _hintBgTex);
             DestroyTexture(ref _windowBgTex);
             DestroyTexture(ref _headerBgTex);
             DestroyTexture(ref _cardBgTex);
@@ -159,7 +162,8 @@ namespace RivalFirms
         }
 
         /// <summary>
-        /// Closes the terminal window and optionally re-locks the mouse cursor for FPS control.
+        /// Closes the terminal window, stands up from Seated Computer Mode if seated,
+        /// and optionally re-locks the mouse cursor for FPS control.
         /// </summary>
         public void Close(bool relockCursor = true)
         {
@@ -171,7 +175,14 @@ namespace RivalFirms
                 NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
                 if (local != null)
                 {
-                    local.SetCursorLocked(true);
+                    if (local.IsSeatedLocally)
+                    {
+                        local.ExitSeatedComputerMode();
+                    }
+                    else
+                    {
+                        local.SetCursorLocked(true);
+                    }
                 }
             }
         }
@@ -236,27 +247,32 @@ namespace RivalFirms
             UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
-            // Dimmed full-screen backdrop.
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
+            // Compact monitor-framed overlay centered slightly lower-center so the 3D office remains visible.
+            float width = Mathf.Min(620f, Screen.width - 36f);
+            float height = Mathf.Min(440f, Screen.height - 70f);
+            float x = (Screen.width - width) * 0.5f;
+            float y = Mathf.Clamp((Screen.height - height) * 0.56f, 20f, Screen.height - height - 36f);
+            Rect windowRect = new Rect(x, y, width, height);
 
-            float width = Mathf.Clamp(Screen.width * 0.78f, 760f, 1020f);
-            float height = Mathf.Clamp(Screen.height * 0.78f, 520f, 720f);
-            Rect windowRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+            // Thin monitor bezel around the compact screen.
+            const float bezel = 4f;
+            Rect bezelRect = new Rect(windowRect.x - bezel, windowRect.y - bezel, windowRect.width + bezel * 2f, windowRect.height + bezel * 2f);
+            GUI.DrawTexture(bezelRect, _bezelTex);
 
             GUI.Box(windowRect, GUIContent.none, _windowStyle);
 
-            GUILayout.BeginArea(new Rect(windowRect.x + 14f, windowRect.y + 12f, windowRect.width - 28f, windowRect.height - 24f));
+            GUILayout.BeginArea(new Rect(windowRect.x + 10f, windowRect.y + 8f, windowRect.width - 20f, windowRect.height - 16f));
             DrawHeader();
-            GUILayout.Space(8f);
+            GUILayout.Space(6f);
             DrawTabBar();
-            GUILayout.Space(8f);
+            GUILayout.Space(6f);
 
             // Live trade / inbox feedback banner.
             bool hasFeedback = !string.IsNullOrEmpty(_feedbackMessage) && Time.unscaledTime < _feedbackExpiresAt;
             if (hasFeedback)
             {
-                GUILayout.Label(_feedbackMessage, _feedbackSuccess ? _feedbackOkStyle : _feedbackErrStyle, GUILayout.Height(28f));
-                GUILayout.Space(6f);
+                GUILayout.Label(_feedbackMessage, _feedbackSuccess ? _feedbackOkStyle : _feedbackErrStyle, GUILayout.Height(24f));
+                GUILayout.Space(4f);
             }
 
             if (_activeTab == TerminalTab.MarketTrading)
@@ -269,6 +285,10 @@ namespace RivalFirms
             }
 
             GUILayout.EndArea();
+
+            // Seated controls hint strip right beneath the monitor bezel.
+            Rect hintRect = new Rect(bezelRect.x, bezelRect.yMax + 4f, bezelRect.width, 24f);
+            GUI.Label(hintRect, "Hold [Right-Click] to look around the office  |  [ESC] Stand Up", _hintBarStyle);
         }
 
         private void DrawHeader()
@@ -284,18 +304,18 @@ namespace RivalFirms
             GUILayout.BeginHorizontal();
             GUILayout.Label($"{firmLabel} — {modeLabel}", _titleStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close [ESC]", GUILayout.Width(100f), GUILayout.Height(28f)))
+            if (GUILayout.Button("Stand Up [ESC]", GUILayout.Width(112f), GUILayout.Height(24f)))
             {
                 _pendingClose = true;
             }
             GUILayout.EndHorizontal();
 
-            GUILayout.Space(4f);
+            GUILayout.Space(2f);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"LIQUID CASH: ${finance.liquidCash:N0}", _financeValueStyle, GUILayout.Width(220f));
-            GUILayout.Label($"STOCK PORTFOLIO: ${finance.stockValuation:N0}", _financeValueStyle, GUILayout.Width(250f));
-            GUILayout.Label($"NET WORTH: ${finance.netWorth:N0}", _financeValueStyle);
+            GUILayout.Label($"CASH: ${finance.liquidCash:N0}", _financeValueStyle, GUILayout.Width(175f));
+            GUILayout.Label($"STOCKS: ${finance.stockValuation:N0}", _financeValueStyle, GUILayout.Width(185f));
+            GUILayout.Label($"NET: ${finance.netWorth:N0}", _financeValueStyle);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
 
@@ -310,8 +330,8 @@ namespace RivalFirms
             if (GUILayout.Button(
                     "Market Trading",
                     _activeTab == TerminalTab.MarketTrading ? _tabActiveStyle : _tabInactiveStyle,
-                    GUILayout.Height(32f),
-                    GUILayout.Width(180f)))
+                    GUILayout.Height(28f),
+                    GUILayout.Width(145f)))
             {
                 _pendingTab = TerminalTab.MarketTrading;
             }
@@ -321,8 +341,8 @@ namespace RivalFirms
             if (GUILayout.Button(
                     $"Firm Inbox ({unreadOrTotalEmails})",
                     _activeTab == TerminalTab.FirmInbox ? _tabActiveStyle : _tabInactiveStyle,
-                    GUILayout.Height(32f),
-                    GUILayout.Width(180f)))
+                    GUILayout.Height(28f),
+                    GUILayout.Width(145f)))
             {
                 _pendingTab = TerminalTab.FirmInbox;
             }
@@ -370,13 +390,13 @@ namespace RivalFirms
                 GUILayout.BeginHorizontal();
 
                 // Left: Ticker + Company Name
-                GUILayout.BeginVertical(GUILayout.Width(175f));
+                GUILayout.BeginVertical(GUILayout.Width(122f));
                 GUILayout.Label(stock.ticker ?? "----", _tickerStyle);
                 GUILayout.Label(stock.companyName ?? string.Empty, _companyStyle);
                 GUILayout.EndVertical();
 
                 // Center: Price + % Change + Held Shares
-                GUILayout.BeginVertical(GUILayout.Width(165f));
+                GUILayout.BeginVertical(GUILayout.Width(112f));
                 GUILayout.Label($"${stock.currentPrice:0.00}", _priceStyle);
 
                 Color prevDeltaColor = _deltaStyle.normal.textColor;
@@ -396,20 +416,20 @@ namespace RivalFirms
                 // Right: Order Buttons
                 GUILayout.BeginVertical();
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Buy $1k", _buyButtonStyle, GUILayout.Width(82f), GUILayout.Height(30f)))
+                if (GUILayout.Button("Buy $1k", _buyButtonStyle, GUILayout.Width(68f), GUILayout.Height(26f)))
                 {
                     RequestTrade(local, i, true, 1000f, false);
                 }
-                if (GUILayout.Button("Buy $5k", _buyButtonStyle, GUILayout.Width(82f), GUILayout.Height(30f)))
+                if (GUILayout.Button("Buy $5k", _buyButtonStyle, GUILayout.Width(68f), GUILayout.Height(26f)))
                 {
                     RequestTrade(local, i, true, 5000f, false);
                 }
-                GUILayout.Space(8f);
-                if (GUILayout.Button("Sell $1k", _sellButtonStyle, GUILayout.Width(82f), GUILayout.Height(30f)))
+                GUILayout.Space(4f);
+                if (GUILayout.Button("Sell $1k", _sellButtonStyle, GUILayout.Width(68f), GUILayout.Height(26f)))
                 {
                     RequestTrade(local, i, false, 1000f, false);
                 }
-                if (GUILayout.Button("Sell $5k", _sellButtonStyle, GUILayout.Width(82f), GUILayout.Height(30f)))
+                if (GUILayout.Button("Sell $5k", _sellButtonStyle, GUILayout.Width(68f), GUILayout.Height(26f)))
                 {
                     RequestTrade(local, i, false, 5000f, false);
                 }
@@ -417,14 +437,14 @@ namespace RivalFirms
 
                 if (_isBossTerminal)
                 {
-                    GUILayout.Space(6f);
+                    GUILayout.Space(4f);
                     GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("MEGA-BUY $25k", _megaBuyButtonStyle, GUILayout.Width(170f), GUILayout.Height(32f)))
+                    if (GUILayout.Button("MEGA-BUY $25k", _megaBuyButtonStyle, GUILayout.Width(138f), GUILayout.Height(28f)))
                     {
                         RequestTrade(local, i, true, 25000f, true);
                     }
-                    GUILayout.Space(8f);
-                    if (GUILayout.Button("MEGA-SELL $25k", _megaSellButtonStyle, GUILayout.Width(170f), GUILayout.Height(32f)))
+                    GUILayout.Space(4f);
+                    if (GUILayout.Button("MEGA-SELL $25k", _megaSellButtonStyle, GUILayout.Width(138f), GUILayout.Height(28f)))
                     {
                         RequestTrade(local, i, false, 25000f, true);
                     }
@@ -583,8 +603,9 @@ namespace RivalFirms
                 return;
             }
 
-            _backdropTex = MakeSolidTexture(new Color(0.02f, 0.03f, 0.05f, 0.72f));
-            _windowBgTex = MakeSolidTexture(new Color(0.09f, 0.11f, 0.15f, 0.98f));
+            _bezelTex = MakeSolidTexture(new Color(0.18f, 0.22f, 0.28f, 0.96f));
+            _hintBgTex = MakeSolidTexture(new Color(0.05f, 0.07f, 0.10f, 0.86f));
+            _windowBgTex = MakeSolidTexture(new Color(0.09f, 0.11f, 0.15f, 0.94f));
             _headerBgTex = MakeSolidTexture(new Color(0.13f, 0.17f, 0.23f, 1f));
             _cardBgTex = MakeSolidTexture(new Color(0.14f, 0.17f, 0.22f, 1f));
             _tabActiveTex = MakeSolidTexture(new Color(0.20f, 0.45f, 0.75f, 1f));
@@ -607,7 +628,7 @@ namespace RivalFirms
 
             _titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 22,
+                fontSize = 17,
                 fontStyle = FontStyle.Normal
             };
             _titleStyle.normal.textColor = Color.white;
@@ -637,7 +658,7 @@ namespace RivalFirms
 
             _tickerStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 21,
+                fontSize = 17,
                 fontStyle = FontStyle.Normal
             };
             _tickerStyle.normal.textColor = Color.white;
@@ -717,6 +738,15 @@ namespace RivalFirms
                 fontSize = 11,
                 fontStyle = FontStyle.Bold
             };
+
+            _hintBarStyle = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _hintBarStyle.normal.background = _hintBgTex;
+            _hintBarStyle.normal.textColor = new Color(0.84f, 0.90f, 0.98f, 1f);
 
             _stylesInitialized = true;
         }
