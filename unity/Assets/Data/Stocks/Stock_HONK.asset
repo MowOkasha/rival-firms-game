@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c832cac18c3542c4ac04b8fd29fd15e, type: 3}
+  m_Name: Stock_HONK
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.StockDefinition
+  ticker: HONK
+  companyName: ClownCoin
+  tagline: Highly volatile circus cryptocurrency
+  accentColor: {r: 1, g: 0.30980393, b: 0.6392157, a: 1}
+  basePrice: 40
+  volatility: 0.14
+  positiveTipTemplates:
+  - A billionaire just tweeted a single balloon-animal emoji. ClownCoin retail volume is going parabolic.
+  - ClownCoin's new 'Proof-of-Honk' consensus algorithm was endorsed by three unicycling hedge fund managers.
+  - Major fast-food chain rumored to accept ClownCoin at the drive-thru by Friday. Moon mission imminent.
+  - ClownCoin devs burned 10 million tokens inside a tiny car. Scarcity rally incoming!
+  negativeTipTemplates:
+  - ClownCoin's lead developer just vanished into a suspiciously small sedan with the liquidity pool.
+  - ClownCoin's blockchain halted for 4 hours because someone forgot to wind the server crank.
+  - Regulators classified ClownCoin as 'legally a prank.' Prepare for a vertical nosedive.
+  - A rogue trading bot accidentally dumped 80% of ClownCoin supply while trying to buy rubber chickens.

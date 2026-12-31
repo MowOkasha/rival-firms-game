@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c832cac18c3542c4ac04b8fd29fd15e, type: 3}
+  m_Name: Stock_BOOM
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.StockDefinition
+  ticker: BOOM
+  companyName: NapalmToys
+  tagline: Slightly hazardous children's entertainment
+  accentColor: {r: 0.9490196, g: 0.54901963, b: 0.15686275, a: 1}
+  basePrice: 150
+  volatility: 0.09
+  positiveTipTemplates:
+  - NapalmToys' 'Lil' Foundry Molten Playset' just sold out for the holidays in 11 minutes flat.
+  - Defense contractors are bulk-ordering NapalmToys' 'Super Soaker Thermite Edition.' Huge quarter ahead.
+  - NapalmToys dodged another safety ban by rebranding its lawn darts as 'aerodynamic garden pegs.'
+  - Viral unboxing video of NapalmToys' 'Pocket Volcano' hit 50M views (eyebrows grew back). Rally incoming!
+  negativeTipTemplates:
+  - Consumer Safety Board raided NapalmToys after the 'Easy-Bake Plasma Oven' melted through a suburb.
+  - "NapalmToys' annual shareholder picnic ended early when the pi\xF1ata turned out to be a prototype."
+  - Insurance companies just blacklisted every store carrying NapalmToys' 'Sparkler Plushies.' Sell fast.
+  - NapalmToys recalled 200,000 'Bouncy Grenades' after discovering they only bounced once.

@@ -1,0 +1,571 @@
+using System;
+using System.Collections.Generic;
+using Mirror;
+using UnityEngine;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Top-center Match Loop HUD bar, Hostile Takeover alert button,
+    /// Boardroom day-summary overlay, and Match Over scoreboard overlay.
+    /// </summary>
+    public class MatchHud : MonoBehaviour
+    {
+        private const float HostileTakeoverThreshold = 20000f;
+        private const int MaxBoardroomTopTrades = 5;
+
+        private readonly List<TradeRecord> _dayTradesBuffer = new List<TradeRecord>(32);
+        private MatchPhase _lastObservedPhase = MatchPhase.Lobby;
+
+        private bool _stylesInitialized;
+        private Texture2D _barBgTex;
+        private Texture2D _overlayBackdropTex;
+        private Texture2D _panelBgTex;
+        private Texture2D _cardBgTex;
+        private Texture2D _hostBtnTex;
+        private Texture2D _takeoverBrightTex;
+        private Texture2D _takeoverDarkTex;
+
+        private GUIStyle _barStyle;
+        private GUIStyle _phaseStyle;
+        private GUIStyle _timerStyle;
+        private GUIStyle _firmAStyle;
+        private GUIStyle _firmBStyle;
+        private GUIStyle _roleStyle;
+        private GUIStyle _hostBtnStyle;
+        private GUIStyle _takeoverBrightStyle;
+        private GUIStyle _takeoverDarkStyle;
+        private GUIStyle _panelStyle;
+        private GUIStyle _cardStyle;
+        private GUIStyle _overlayTitleStyle;
+        private GUIStyle _overlaySubtitleStyle;
+        private GUIStyle _sectionHeaderStyle;
+        private GUIStyle _bodyStyle;
+        private GUIStyle _noteStyle;
+
+        private void OnDestroy()
+        {
+            DestroyTexture(ref _barBgTex);
+            DestroyTexture(ref _overlayBackdropTex);
+            DestroyTexture(ref _panelBgTex);
+            DestroyTexture(ref _cardBgTex);
+            DestroyTexture(ref _hostBtnTex);
+            DestroyTexture(ref _takeoverBrightTex);
+            DestroyTexture(ref _takeoverDarkTex);
+        }
+
+        private void Update()
+        {
+            MatchLoopManager match = MatchLoopManager.Instance;
+            if (match == null)
+            {
+                return;
+            }
+
+            // Unlock cursor automatically when MatchOver starts so players/Host can interact with the scoreboard.
+            if (match.currentPhase != _lastObservedPhase)
+            {
+                _lastObservedPhase = match.currentPhase;
+                if (match.currentPhase == MatchPhase.MatchOver)
+                {
+                    NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+                    if (local != null)
+                    {
+                        local.SetCursorLocked(false);
+                    }
+                }
+            }
+        }
+
+        private void OnGUI()
+        {
+            bool isConnected = NetworkClient.isConnected || NetworkServer.active;
+            if (!isConnected)
+            {
+                return;
+            }
+
+            MatchLoopManager match = MatchLoopManager.Instance;
+            if (match == null)
+            {
+                return;
+            }
+
+            EnsureStyles();
+
+            DrawTopHudBar(match);
+
+            bool terminalOpen = DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen;
+            if (match.currentPhase == MatchPhase.Boardroom && !terminalOpen)
+            {
+                DrawBoardroomOverlay(match);
+            }
+            else if (match.currentPhase == MatchPhase.MatchOver)
+            {
+                DrawMatchOverOverlay(match);
+            }
+        }
+
+        private void DrawTopHudBar(MatchLoopManager match)
+        {
+            MarketManager market = MarketManager.Instance;
+            FirmFinanceState firmA = market != null ? market.GetFirmFinance(FirmId.FirmA) : default;
+            FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+
+            const float barWidth = 640f;
+            float barHeight = 82f;
+            bool canTakeover = CanExecuteHostileTakeover(match, market, local, firmA, firmB);
+            bool showLobbyStart = NetworkServer.active && match.currentPhase == MatchPhase.Lobby;
+
+            if (canTakeover || showLobbyStart)
+            {
+                barHeight += 38f;
+            }
+
+            Rect barRect = new Rect((Screen.width - barWidth) * 0.5f, 12f, barWidth, barHeight);
+            GUI.Box(barRect, GUIContent.none, _barStyle);
+
+            GUILayout.BeginArea(new Rect(barRect.x + 12f, barRect.y + 8f, barRect.width - 24f, barRect.height - 16f));
+
+            // Row 1: Day / Phase / Timer / Host Next Phase
+            GUILayout.BeginHorizontal();
+            int displayDay = Mathf.Max(1, match.currentDay);
+            int totalDays = Mathf.Max(1, match.totalDays);
+            string phaseText = FormatPhaseLabel(match.currentPhase);
+            string timerText = FormatTimer(match.phaseTimeRemaining);
+
+            GUILayout.Label($"DAY {displayDay} / {totalDays}  ·  {phaseText}", _phaseStyle);
+            GUILayout.Space(12f);
+            GUILayout.Label(timerText, _timerStyle);
+            GUILayout.FlexibleSpace();
+
+            if (NetworkServer.active && (match.currentPhase == MatchPhase.Workday || match.currentPhase == MatchPhase.Boardroom))
+            {
+                if (GUILayout.Button("[Host] Next Phase >>", _hostBtnStyle, GUILayout.Width(148f), GUILayout.Height(24f)))
+                {
+                    match.ServerAdvancePhaseNow();
+                }
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(4f);
+
+            // Row 2: Firm A Net Worth vs Firm B Net Worth + Local Role
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"FIRM A: ${firmA.netWorth:N0}", _firmAStyle, GUILayout.Width(195f));
+            GUILayout.Label($"FIRM B: ${firmB.netWorth:N0}", _firmBStyle, GUILayout.Width(195f));
+            GUILayout.FlexibleSpace();
+
+            string roleLabel = local != null ? FormatRoleLabel(local.role) : "Spectator";
+            GUILayout.Label($"Role: {roleLabel}", _roleStyle);
+            GUILayout.EndHorizontal();
+
+            // Row 3 (Conditional): Host Start Button or Flashing Hostile Takeover Button
+            if (showLobbyStart)
+            {
+                GUILayout.Space(6f);
+                if (GUILayout.Button("Start Fiscal Quarter (Day 1)", _hostBtnStyle, GUILayout.Height(30f)))
+                {
+                    match.ServerStartMatch();
+                }
+            }
+            else if (canTakeover && local != null)
+            {
+                GUILayout.Space(6f);
+                bool flashOn = Mathf.Repeat(Time.unscaledTime * 3.5f, 1f) > 0.5f;
+                GUIStyle takeoverStyle = flashOn ? _takeoverBrightStyle : _takeoverDarkStyle;
+                if (GUILayout.Button("EXECUTE HOSTILE TAKEOVER!", takeoverStyle, GUILayout.Height(30f)))
+                {
+                    local.CmdAttemptHostileTakeover();
+                }
+            }
+
+            GUILayout.EndArea();
+        }
+
+        private void DrawBoardroomOverlay(MatchLoopManager match)
+        {
+            MarketManager market = MarketManager.Instance;
+            FirmFinanceState firmA = market != null ? market.GetFirmFinance(FirmId.FirmA) : default;
+            FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
+
+            float width = Mathf.Clamp(Screen.width * 0.62f, 560f, 760f);
+            float height = 430f;
+            Rect panelRect = new Rect((Screen.width - width) * 0.5f, 118f, width, height);
+
+            GUI.Box(panelRect, GUIContent.none, _panelStyle);
+            GUILayout.BeginArea(new Rect(panelRect.x + 18f, panelRect.y + 14f, panelRect.width - 36f, panelRect.height - 28f));
+
+            GUILayout.Label($"BOARDROOM — DAY {match.currentDay} CLOSING SUMMARY", _overlayTitleStyle);
+            GUILayout.Label($"Next workday begins in {FormatTimer(match.phaseTimeRemaining)}", _overlaySubtitleStyle);
+            GUILayout.Space(10f);
+
+            // Firm A & Firm B P/L cards side-by-side
+            GUILayout.BeginHorizontal();
+            DrawFirmDaySummaryCard("FIRM A", firmA, new Color(0.45f, 0.72f, 1f, 1f));
+            GUILayout.Space(12f);
+            DrawFirmDaySummaryCard("FIRM B", firmB, new Color(1f, 0.45f, 0.45f, 1f));
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(12f);
+
+            // Top Trades of the Day
+            GUILayout.Label($"TOP TRADES OF DAY {match.currentDay}", _sectionHeaderStyle);
+            GUILayout.BeginVertical(_cardStyle);
+            PopulateTopTradesForDay(market, match.currentDay);
+            if (_dayTradesBuffer.Count == 0)
+            {
+                GUILayout.Label("No trades were executed today.", _bodyStyle);
+            }
+            else
+            {
+                int count = Mathf.Min(MaxBoardroomTopTrades, _dayTradesBuffer.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    TradeRecord t = _dayTradesBuffer[i];
+                    string firmTag = t.firmId == FirmId.FirmA ? "Firm A" : (t.firmId == FirmId.FirmB ? "Firm B" : "Firm");
+                    string action = t.isBuy ? "BUY" : "SELL";
+                    string mega = t.isMegaBet ? " [MEGA]" : string.Empty;
+                    GUILayout.Label(
+                        $"{i + 1}. [{firmTag}] {t.playerName} — {action} {t.ticker} ${t.dollarAmount:N0}{mega}",
+                        _bodyStyle);
+                }
+            }
+            GUILayout.EndVertical();
+
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("Boardroom Shop upgrades (Espresso Machine, Firewall, Burner Phone, Shady Contacts) unlock in Milestone 3.", _noteStyle);
+
+            GUILayout.EndArea();
+        }
+
+        private void DrawFirmDaySummaryCard(string title, FirmFinanceState finance, Color accentColor)
+        {
+            float dayDelta = finance.netWorth - finance.dayStartNetWorth;
+            string deltaSign = dayDelta >= 0f ? "+" : "-";
+            Color deltaColor = dayDelta >= 0f
+                ? new Color(0.32f, 0.90f, 0.48f, 1f)
+                : new Color(1f, 0.38f, 0.38f, 1f);
+
+            GUILayout.BeginVertical(_cardStyle);
+
+            Color prevHeader = _sectionHeaderStyle.normal.textColor;
+            _sectionHeaderStyle.normal.textColor = accentColor;
+            GUILayout.Label(title, _sectionHeaderStyle);
+            _sectionHeaderStyle.normal.textColor = prevHeader;
+
+            GUILayout.Label($"Net Worth: ${finance.netWorth:N0}", _bodyStyle);
+            GUILayout.Label($"Liquid Cash: ${finance.liquidCash:N0}", _bodyStyle);
+
+            Color prevBody = _bodyStyle.normal.textColor;
+            _bodyStyle.normal.textColor = deltaColor;
+            GUILayout.Label($"Day P/L: {deltaSign}${Mathf.Abs(dayDelta):N0}", _bodyStyle);
+            _bodyStyle.normal.textColor = prevBody;
+
+            GUILayout.EndVertical();
+        }
+
+        private void DrawMatchOverOverlay(MatchLoopManager match)
+        {
+            MarketManager market = MarketManager.Instance;
+            FirmFinanceState firmA = market != null ? market.GetFirmFinance(FirmId.FirmA) : default;
+            FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
+
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _overlayBackdropTex);
+
+            float width = Mathf.Clamp(Screen.width * 0.62f, 560f, 740f);
+            float height = 400f;
+            Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+
+            GUI.Box(panelRect, GUIContent.none, _panelStyle);
+            GUILayout.BeginArea(new Rect(panelRect.x + 20f, panelRect.y + 18f, panelRect.width - 40f, panelRect.height - 36f));
+
+            string winnerHeadline = match.winningFirm switch
+            {
+                FirmId.FirmA => "FIRM A WINS THE FISCAL QUARTER!",
+                FirmId.FirmB => "FIRM B WINS THE FISCAL QUARTER!",
+                _ => "FISCAL QUARTER ENDED IN A TIE!"
+            };
+
+            GUILayout.Label(winnerHeadline, _overlayTitleStyle);
+            GUILayout.Label($"Victory Condition: {FormatWinReason(match.winReason)}", _overlaySubtitleStyle);
+            GUILayout.Space(14f);
+
+            GUILayout.BeginHorizontal();
+            DrawFinalBreakdownCard("FIRM A", firmA, new Color(0.45f, 0.72f, 1f, 1f));
+            GUILayout.Space(12f);
+            DrawFinalBreakdownCard("FIRM B", firmB, new Color(1f, 0.45f, 0.45f, 1f));
+            GUILayout.EndHorizontal();
+
+            GUILayout.FlexibleSpace();
+
+            if (NetworkServer.active)
+            {
+                if (GUILayout.Button("Play Again", _hostBtnStyle, GUILayout.Height(36f)))
+                {
+                    match.ServerStartMatch();
+                }
+            }
+            else
+            {
+                GUILayout.Label("Waiting for the Host to start a new Fiscal Quarter...", _noteStyle);
+            }
+
+            GUILayout.EndArea();
+        }
+
+        private void DrawFinalBreakdownCard(string title, FirmFinanceState finance, Color accentColor)
+        {
+            GUILayout.BeginVertical(_cardStyle);
+
+            Color prevHeader = _sectionHeaderStyle.normal.textColor;
+            _sectionHeaderStyle.normal.textColor = accentColor;
+            GUILayout.Label(title, _sectionHeaderStyle);
+            _sectionHeaderStyle.normal.textColor = prevHeader;
+
+            GUILayout.Label($"Base Equity:      ${finance.baseEquity:N0}", _bodyStyle);
+            GUILayout.Label($"Liquid Cash:      ${finance.liquidCash:N0}", _bodyStyle);
+            GUILayout.Label($"Stock Valuation:  ${finance.stockValuation:N0}", _bodyStyle);
+            GUILayout.Space(4f);
+            GUILayout.Label($"FINAL NET WORTH:  ${finance.netWorth:N0}", _sectionHeaderStyle);
+
+            GUILayout.EndVertical();
+        }
+
+        private void PopulateTopTradesForDay(MarketManager market, int dayNumber)
+        {
+            _dayTradesBuffer.Clear();
+            if (market == null || market.TradeLog == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < market.TradeLog.Count; i++)
+            {
+                TradeRecord record = market.TradeLog[i];
+                if (record.dayNumber == dayNumber)
+                {
+                    _dayTradesBuffer.Add(record);
+                }
+            }
+
+            _dayTradesBuffer.Sort((a, b) => b.dollarAmount.CompareTo(a.dollarAmount));
+        }
+
+        private static bool CanExecuteHostileTakeover(
+            MatchLoopManager match,
+            MarketManager market,
+            NetworkedPlayerController local,
+            FirmFinanceState firmA,
+            FirmFinanceState firmB)
+        {
+            if (match == null || market == null || local == null)
+            {
+                return false;
+            }
+
+            if (match.currentPhase != MatchPhase.Workday && match.currentPhase != MatchPhase.Boardroom)
+            {
+                return false;
+            }
+
+            if (local.firmId == FirmId.FirmA)
+            {
+                return firmB.netWorth < HostileTakeoverThreshold && firmA.liquidCash >= firmB.netWorth;
+            }
+
+            if (local.firmId == FirmId.FirmB)
+            {
+                return firmA.netWorth < HostileTakeoverThreshold && firmB.liquidCash >= firmA.netWorth;
+            }
+
+            return false;
+        }
+
+        private static string FormatPhaseLabel(MatchPhase phase)
+        {
+            return phase switch
+            {
+                MatchPhase.Lobby => "LOBBY",
+                MatchPhase.Workday => "WORKDAY",
+                MatchPhase.Boardroom => "BOARDROOM",
+                MatchPhase.MatchOver => "MATCH OVER",
+                _ => phase.ToString().ToUpperInvariant()
+            };
+        }
+
+        private static string FormatRoleLabel(FirmRole role)
+        {
+            return role switch
+            {
+                FirmRole.Boss => "Boss",
+                FirmRole.ITHacker => "IT/Hacker",
+                FirmRole.Analyst => "Analyst",
+                FirmRole.Intern => "Intern",
+                _ => "Unassigned"
+            };
+        }
+
+        private static string FormatWinReason(WinReason reason)
+        {
+            return reason switch
+            {
+                WinReason.ClosingBell => "Closing Bell (Highest Net Worth)",
+                WinReason.HostileTakeover => "Hostile Takeover",
+                WinReason.Bankruptcy => "Rival Bankruptcy",
+                _ => "Fiscal Quarter Complete"
+            };
+        }
+
+        private static string FormatTimer(float seconds)
+        {
+            int clamped = Mathf.Max(0, Mathf.CeilToInt(seconds));
+            int mins = clamped / 60;
+            int secs = clamped % 60;
+            return $"{mins:00}:{secs:00}";
+        }
+
+        private void EnsureStyles()
+        {
+            if (_stylesInitialized)
+            {
+                return;
+            }
+
+            _barBgTex = MakeSolidTexture(new Color(0.08f, 0.10f, 0.14f, 0.90f));
+            _overlayBackdropTex = MakeSolidTexture(new Color(0.02f, 0.03f, 0.05f, 0.72f));
+            _panelBgTex = MakeSolidTexture(new Color(0.09f, 0.11f, 0.15f, 0.96f));
+            _cardBgTex = MakeSolidTexture(new Color(0.14f, 0.17f, 0.22f, 1f));
+            _hostBtnTex = MakeSolidTexture(new Color(0.20f, 0.45f, 0.75f, 1f));
+            _takeoverBrightTex = MakeSolidTexture(new Color(0.88f, 0.18f, 0.12f, 1f));
+            _takeoverDarkTex = MakeSolidTexture(new Color(0.55f, 0.10f, 0.08f, 1f));
+
+            _barStyle = new GUIStyle(GUI.skin.box);
+            _barStyle.normal.background = _barBgTex;
+
+            _phaseStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 14,
+                fontStyle = FontStyle.Bold
+            };
+            _phaseStyle.normal.textColor = Color.white;
+
+            _timerStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 15,
+                fontStyle = FontStyle.Bold
+            };
+            _timerStyle.normal.textColor = new Color(0.98f, 0.86f, 0.36f, 1f);
+
+            _firmAStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold
+            };
+            _firmAStyle.normal.textColor = new Color(0.45f, 0.72f, 1f, 1f);
+
+            _firmBStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold
+            };
+            _firmBStyle.normal.textColor = new Color(1f, 0.45f, 0.45f, 1f);
+
+            _roleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleRight
+            };
+            _roleStyle.normal.textColor = new Color(0.88f, 0.92f, 0.96f, 1f);
+
+            _hostBtnStyle = CreateButtonStyle(_hostBtnTex, 12, FontStyle.Bold);
+            _takeoverBrightStyle = CreateButtonStyle(_takeoverBrightTex, 14, FontStyle.Bold);
+            _takeoverDarkStyle = CreateButtonStyle(_takeoverDarkTex, 14, FontStyle.Bold);
+
+            _panelStyle = new GUIStyle(GUI.skin.box);
+            _panelStyle.normal.background = _panelBgTex;
+
+            _cardStyle = new GUIStyle(GUI.skin.box)
+            {
+                padding = new RectOffset(12, 12, 10, 10)
+            };
+            _cardStyle.normal.background = _cardBgTex;
+
+            _overlayTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 20,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _overlayTitleStyle.normal.textColor = Color.white;
+
+            _overlaySubtitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _overlaySubtitleStyle.normal.textColor = new Color(0.78f, 0.84f, 0.92f, 1f);
+
+            _sectionHeaderStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold
+            };
+            _sectionHeaderStyle.normal.textColor = new Color(0.90f, 0.93f, 0.98f, 1f);
+
+            _bodyStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                wordWrap = true
+            };
+            _bodyStyle.normal.textColor = new Color(0.92f, 0.94f, 0.97f, 1f);
+
+            _noteStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Italic,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = true
+            };
+            _noteStyle.normal.textColor = new Color(0.72f, 0.78f, 0.86f, 1f);
+
+            _stylesInitialized = true;
+        }
+
+        private static GUIStyle CreateButtonStyle(Texture2D background, int fontSize, FontStyle fontStyle)
+        {
+            var style = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = fontSize,
+                fontStyle = fontStyle,
+                alignment = TextAnchor.MiddleCenter
+            };
+            style.normal.background = background;
+            style.hover.background = background;
+            style.active.background = background;
+            style.normal.textColor = Color.white;
+            style.hover.textColor = Color.white;
+            style.active.textColor = new Color(0.9f, 0.9f, 0.9f, 1f);
+            return style;
+        }
+
+        private static Texture2D MakeSolidTexture(Color color)
+        {
+            Texture2D tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            tex.SetPixel(0, 0, color);
+            tex.Apply();
+            return tex;
+        }
+
+        private static void DestroyTexture(ref Texture2D tex)
+        {
+            if (tex != null)
+            {
+                Destroy(tex);
+                tex = null;
+            }
+        }
+    }
+}

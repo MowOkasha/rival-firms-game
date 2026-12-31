@@ -36,3 +36,12 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Context / Doc Reference:** `unity/Assets/Scripts/World/OfficeDoor.cs`, `docs/04-office-layout.md`.
 - **Proposed Default:** Pressing `E` from the inside unlocks and opens a locked backdoor, and normal `E` toggles open/closed when unlocked; keep manual re-locking behind `[Server] SetLocked(bool)` until Milestone 2/3 role abilities define who can lock doors.
 - **Owner Decision:**
+
+### [Q-003] Real Insider Tip Delivery: Shared vs. Firm-Exclusive Intel
+- **Status:** Open
+- **Milestone / System:** Milestone 2 — Stock Market & Insider Email System (`MarketManager`)
+- **Blocking:** No (`MarketManager` currently delivers each scheduled real insider tip to both Firm A and Firm B so both teams have active trading opportunities and solo-host testing always sees live tips)
+- **Question:** Should real scheduled Insider Market Tips be delivered to **both firms** simultaneously (making speed + execution + fake-email disruption the differentiator), or should some/all real tips go to **only one firm** (creating stronger incentive for IT/Hackers to breach the rival inbox to steal tips)?
+- **Context / Doc Reference:** `unity/Assets/Scripts/Market/MarketManager.cs`, `docs/05-market-and-intel.md`.
+- **Proposed Default:** Deliver tips to both firms during Milestone 2 (trading MVP), then consider making a percentage of tips firm-exclusive once IT Hacking / Rival Inbox Breach is implemented in Milestone 3.
+- **Owner Decision:**

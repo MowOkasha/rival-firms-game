@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c832cac18c3542c4ac04b8fd29fd15e, type: 3}
+  m_Name: Stock_BEAN
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.StockDefinition
+  ticker: BEAN
+  companyName: BeanCorp
+  tagline: Industrial coffee & questionable legumes
+  accentColor: {r: 0.7764706, g: 0.54509807, b: 0.23529412, a: 1}
+  basePrice: 100
+  volatility: 0.06
+  positiveTipTemplates:
+  - BeanCorp's new 'Triple-Shiver' espresso passed FDA taste tests after the inspector stopped blinking for 14 hours.
+  - 'Rumor: BeanCorp just secured an exclusive legume-slurry contract for every airport lounge on the East Coast.'
+  - 'Leaked memo: BeanCorp''s dark roast accidentally yields 300% more caffeine per bean. Analysts expect a buying frenzy.'
+  - "BeanCorp CFO caught ordering a solid-gold French press \u2014 quarterly earnings are about to explode."
+  negativeTipTemplates:
+  - Health inspectors found a BeanCorp silo filled 40% with roasted gravel. Recall imminent.
+  - BeanCorp's 'Decaf Supreme' tested positive for jet fuel and zero coffee. Dump before the bell.
+  - A viral video shows BeanCorp's mascot fainting from their own cold brew. Expect a sharp selloff.
+  - BeanCorp's main bean barge just got impounded for smuggling suspiciously loud lentils.

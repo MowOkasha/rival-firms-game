@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c832cac18c3542c4ac04b8fd29fd15e, type: 3}
+  m_Name: Stock_ASBS
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.StockDefinition
+  ticker: ASBS
+  companyName: AsbestosOS
+  tagline: Retro enterprise operating systems
+  accentColor: {r: 0.35686275, g: 0.49803922, b: 0.6509804, a: 1}
+  basePrice: 85
+  volatility: 0.05
+  positiveTipTemplates:
+  - AsbestosOS 98 just won a 20-year government contract because nobody else still supports floppy disks.
+  - 'Insider word: Three major banks are migrating BACK to AsbestosOS after their cloud servers caught fire.'
+  - AsbestosOS's new 'Zero-Update Guarantee' is trending among furious sysadmins. Demand is surging.
+  - 'Leaked benchmark: AsbestosOS boots in 0.4 seconds because it completely ignores modern security checks.'
+  negativeTipTemplates:
+  - AsbestosOS's Y2K26 patch accidentally turned 40,000 enterprise spreadsheets into Minesweeper.
+  - Whistleblower reveals AsbestosOS's 'firewall' is literally a JPEG of a brick wall. Crash incoming.
+  - AsbestosOS headquarters lost its own source code on a magnetized Zip disk. Expect panic selling.
+  - Class-action suit filed after AsbestosOS's screensaver permanently burned Clippy's cousin into 10,000 monitors.

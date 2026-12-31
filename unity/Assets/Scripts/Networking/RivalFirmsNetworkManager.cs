@@ -142,17 +142,19 @@ namespace RivalFirms
             DiscoverSpawnPointsIfEmpty();
 
             FirmId assignedFirm = PickBalancedFirm();
+            FirmRole assignedRole = PickRoleForFirm(assignedFirm);
             Transform spawnPoint = GetNextSpawnPoint(assignedFirm);
 
             Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : Vector3.zero;
             Quaternion spawnRot = spawnPoint != null ? spawnPoint.rotation : Quaternion.identity;
 
             GameObject playerObj = Instantiate(playerPrefab, spawnPos, spawnRot);
-            playerObj.name = $"{playerPrefab.name} [connId={conn.connectionId}, {assignedFirm}]";
+            playerObj.name = $"{playerPrefab.name} [connId={conn.connectionId}, {assignedFirm}, {assignedRole}]";
 
             if (playerObj.TryGetComponent(out NetworkedPlayerController controller))
             {
                 controller.firmId = assignedFirm;
+                controller.role = assignedRole;
                 controller.displayName = $"Employee {conn.connectionId}";
             }
             else
@@ -191,6 +193,36 @@ namespace RivalFirms
             }
 
             return firmACount <= firmBCount ? FirmId.FirmA : FirmId.FirmB;
+        }
+
+        private FirmRole PickRoleForFirm(FirmId firm)
+        {
+            int existingCount = 0;
+
+            foreach (NetworkConnectionToClient connection in NetworkServer.connections.Values)
+            {
+                if (connection == null || connection.identity == null)
+                {
+                    continue;
+                }
+
+                if (!connection.identity.TryGetComponent(out NetworkedPlayerController player))
+                {
+                    continue;
+                }
+
+                if (player.firmId == firm)
+                {
+                    existingCount++;
+                }
+            }
+
+            return existingCount switch
+            {
+                0 => FirmRole.Boss,
+                1 => FirmRole.ITHacker,
+                _ => FirmRole.Analyst
+            };
         }
 
         private Transform GetNextSpawnPoint(FirmId firm)

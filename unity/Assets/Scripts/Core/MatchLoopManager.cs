@@ -1,0 +1,253 @@
+using System;
+using Mirror;
+using UnityEngine;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Server-authoritative 4-Day Fiscal Quarter match loop manager.
+    /// Drives Lobby -> Workday -> Boardroom -> ... -> MatchOver transitions and win conditions.
+    /// </summary>
+    public class MatchLoopManager : NetworkBehaviour
+    {
+        public static MatchLoopManager Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+        }
+
+        [Header("Phase Durations (Seconds)")]
+        public float workdayDuration = 180f;
+        public float boardroomDuration = 45f;
+
+        [Header("Synced Match State")]
+        [SyncVar(hook = nameof(OnPhaseChanged))]
+        public MatchPhase currentPhase = MatchPhase.Lobby;
+
+        [SyncVar(hook = nameof(OnDayChanged))]
+        public int currentDay = 1;
+
+        [SyncVar]
+        public int totalDays = 4;
+
+        [SyncVar]
+        public float phaseTimeRemaining;
+
+        [SyncVar]
+        public FirmId winningFirm = FirmId.None;
+
+        [SyncVar]
+        public WinReason winReason = WinReason.None;
+
+        public event Action<MatchPhase> OnMatchPhaseChanged;
+        public event Action<int> OnMatchDayChanged;
+        public event Action<FirmId, WinReason> OnMatchEnded;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning("[MatchLoopManager] Multiple MatchLoopManager instances detected; keeping latest.", this);
+            }
+
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        private void Update()
+        {
+            if (!isServer)
+            {
+                return;
+            }
+
+            if (currentPhase != MatchPhase.Workday && currentPhase != MatchPhase.Boardroom)
+            {
+                return;
+            }
+
+            phaseTimeRemaining -= Time.deltaTime;
+            if (phaseTimeRemaining <= 0f)
+            {
+                phaseTimeRemaining = 0f;
+                ServerAdvancePhaseNow();
+            }
+        }
+
+        [Server]
+        public void ServerStartMatch()
+        {
+            winningFirm = FirmId.None;
+            winReason = WinReason.None;
+            currentDay = 1;
+            currentPhase = MatchPhase.Workday;
+            phaseTimeRemaining = workdayDuration;
+
+            if (MarketManager.Instance != null)
+            {
+                MarketManager.Instance.ServerResetMarketForNewMatch();
+                MarketManager.Instance.ServerScheduleInitialTip(5f);
+            }
+        }
+
+        [Server]
+        public void ServerAdvancePhaseNow()
+        {
+            switch (currentPhase)
+            {
+                case MatchPhase.Lobby:
+                    ServerStartMatch();
+                    break;
+
+                case MatchPhase.Workday:
+                    if (currentDay >= totalDays)
+                    {
+                        ServerEndByClosingBell();
+                    }
+                    else
+                    {
+                        currentPhase = MatchPhase.Boardroom;
+                        phaseTimeRemaining = boardroomDuration;
+                    }
+                    break;
+
+                case MatchPhase.Boardroom:
+                    currentDay++;
+                    if (MarketManager.Instance != null)
+                    {
+                        MarketManager.Instance.SendDailyDigest(currentDay);
+                        MarketManager.Instance.ServerSnapshotDayStartNetWorth();
+                        MarketManager.Instance.ServerScheduleInitialTip(8f);
+                    }
+
+                    currentPhase = MatchPhase.Workday;
+                    phaseTimeRemaining = workdayDuration;
+                    break;
+
+                case MatchPhase.MatchOver:
+                    break;
+            }
+        }
+
+        [Server]
+        public void ServerTriggerEarlyEnd(FirmId winner, WinReason reason)
+        {
+            if (currentPhase == MatchPhase.MatchOver)
+            {
+                return;
+            }
+
+            winningFirm = winner;
+            winReason = reason;
+            phaseTimeRemaining = 0f;
+            currentPhase = MatchPhase.MatchOver;
+        }
+
+        [Server]
+        public void ServerAttemptHostileTakeover(FirmId buyerFirm)
+        {
+            ServerTryHostileTakeover(buyerFirm, out _);
+        }
+
+        [Server]
+        public bool ServerTryHostileTakeover(FirmId buyerFirm, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (currentPhase != MatchPhase.Workday && currentPhase != MatchPhase.Boardroom)
+            {
+                feedback = "Hostile Takeover is only available during an active match.";
+                return false;
+            }
+
+            if (buyerFirm != FirmId.FirmA && buyerFirm != FirmId.FirmB)
+            {
+                feedback = "Invalid buyer firm.";
+                return false;
+            }
+
+            if (MarketManager.Instance == null)
+            {
+                feedback = "MarketManager is unavailable.";
+                return false;
+            }
+
+            FirmId rivalFirm = buyerFirm == FirmId.FirmA ? FirmId.FirmB : FirmId.FirmA;
+            FirmFinanceState buyerFinance = MarketManager.Instance.GetFirmFinance(buyerFirm);
+            FirmFinanceState rivalFinance = MarketManager.Instance.GetFirmFinance(rivalFirm);
+
+            if (rivalFinance.netWorth >= MarketManager.HostileTakeoverNetWorthThreshold)
+            {
+                feedback = $"Rival Net Worth must be below ${MarketManager.HostileTakeoverNetWorthThreshold:N0} for a Hostile Takeover.";
+                return false;
+            }
+
+            float buyoutCost = Mathf.Max(0f, rivalFinance.netWorth);
+            if (buyerFinance.liquidCash < buyoutCost)
+            {
+                feedback = $"Insufficient liquid cash for buyout (need ${buyoutCost:N0}, have ${buyerFinance.liquidCash:N0}).";
+                return false;
+            }
+
+            if (!MarketManager.Instance.ServerDeductLiquidCash(buyerFirm, buyoutCost))
+            {
+                feedback = "Failed to process buyout funds.";
+                return false;
+            }
+
+            ServerTriggerEarlyEnd(buyerFirm, WinReason.HostileTakeover);
+            feedback = $"Hostile Takeover succeeded for ${buyoutCost:N0}!";
+            return true;
+        }
+
+        [Server]
+        private void ServerEndByClosingBell()
+        {
+            FirmId winner = FirmId.None;
+
+            if (MarketManager.Instance != null)
+            {
+                FirmFinanceState firmA = MarketManager.Instance.GetFirmFinance(FirmId.FirmA);
+                FirmFinanceState firmB = MarketManager.Instance.GetFirmFinance(FirmId.FirmB);
+
+                if (firmA.netWorth > firmB.netWorth)
+                {
+                    winner = FirmId.FirmA;
+                }
+                else if (firmB.netWorth > firmA.netWorth)
+                {
+                    winner = FirmId.FirmB;
+                }
+            }
+
+            winningFirm = winner;
+            winReason = WinReason.ClosingBell;
+            phaseTimeRemaining = 0f;
+            currentPhase = MatchPhase.MatchOver;
+        }
+
+        private void OnPhaseChanged(MatchPhase oldPhase, MatchPhase newPhase)
+        {
+            OnMatchPhaseChanged?.Invoke(newPhase);
+
+            if (newPhase == MatchPhase.MatchOver)
+            {
+                OnMatchEnded?.Invoke(winningFirm, winReason);
+            }
+        }
+
+        private void OnDayChanged(int oldDay, int newDay)
+        {
+            OnMatchDayChanged?.Invoke(newDay);
+        }
+    }
+}

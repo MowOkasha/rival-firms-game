@@ -1,3 +1,4 @@
+using System;
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -33,7 +34,15 @@ namespace RivalFirms
         public FirmId firmId = FirmId.None;
 
         [SyncVar]
+        public FirmRole role = FirmRole.Analyst;
+
+        [SyncVar]
         public string displayName = "Employee";
+
+        /// <summary>
+        /// Fired on the owning client when the server responds to a trade, email flag, or takeover request.
+        /// </summary>
+        public event Action<bool, string> OnTradeFeedback;
 
         [Header("References")]
         [SerializeField] private Transform headTransform;
@@ -486,6 +495,68 @@ namespace RivalFirms
             }
 
             interactable.ServerInteract(this);
+        }
+
+        [Command]
+        public void CmdRequestTrade(int stockIndex, bool isBuy, float dollarAmount, bool isMegaBet)
+        {
+            if (MarketManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Market system is not available.");
+                return;
+            }
+
+            bool success = MarketManager.Instance.ServerExecuteTrade(
+                this,
+                stockIndex,
+                isBuy,
+                dollarAmount,
+                isMegaBet,
+                out string feedback);
+
+            TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [Command]
+        public void CmdFlagEmail(int emailId)
+        {
+            if (MarketManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Market system is not available.");
+                return;
+            }
+
+            bool success = MarketManager.Instance.ServerFlagEmailForIT(this, emailId);
+            string feedback = success
+                ? "Email flagged for IT Header Scan."
+                : "Unable to flag email.";
+
+            TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [Command]
+        public void CmdAttemptHostileTakeover()
+        {
+            if (MatchLoopManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Match loop is not available.");
+                return;
+            }
+
+            if (role != FirmRole.Boss)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Only the Boss can initiate a Hostile Takeover.");
+                return;
+            }
+
+            bool success = MatchLoopManager.Instance.ServerTryHostileTakeover(firmId, out string feedback);
+            TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [TargetRpc]
+        public void TargetTradeFeedback(NetworkConnectionToClient target, bool success, string message)
+        {
+            OnTradeFeedback?.Invoke(success, message);
         }
 
         private void OnFirmChanged(FirmId oldFirm, FirmId newFirm)
