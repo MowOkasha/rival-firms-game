@@ -621,6 +621,7 @@ GameObject:
   - component: {fileID: 7880370973525761866}
   - component: {fileID: 5854384116180018422}
   - component: {fileID: 693799850960779445}
+  - component: {fileID: 3720774519067755795}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -860,6 +861,24 @@ MonoBehaviour:
   localOffset: {x: 0, y: 2.15, z: 0}
   maxVisibleDistance: 18
   billboardLerpSpeed: 16
+--- !u!114 &3720774519067755795
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d786bfab7e28412096e9a55d70df80c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.HandEmoteController
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  activeEmote: 0
+  emoteEndsAt: 0
 --- !u!1 &7705763504844163333
 GameObject:
   m_ObjectHideFlags: 0

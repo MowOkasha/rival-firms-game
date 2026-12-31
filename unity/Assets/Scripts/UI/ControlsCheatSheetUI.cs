@@ -52,6 +52,7 @@ namespace RivalFirms
             ("R", "Use Held Item (Drink Coffee / Disguise)"),
             ("F / LMB", "Boss Slap / Bonk Mallet"),
             ("B", "Burner Phone (Double Agent / Boss)"),
+            ("Hold T", "Hand Signs Wheel (NYSE Buy/Sell/Hold + Comedy Gestures)"),
             ("M", "Mute / Unmute 3D Voice"),
             ("Esc", "Unlock / Lock Cursor"),
             ("Tab / F1", "Toggle Controls & Role Guide")
@@ -124,7 +125,7 @@ namespace RivalFirms
             bool hasSecretRole = secret != null && (secret.LocalIsDoubleAgent || secret.LocalIsDoubleDoubleAgent);
 
             float width = Mathf.Clamp(Screen.width * 0.62f, 560f, 740f);
-            float height = hasSecretRole ? 600f : 500f;
+            float height = hasSecretRole ? 624f : 524f;
             height = Mathf.Min(height, Screen.height - 40f);
 
             Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);

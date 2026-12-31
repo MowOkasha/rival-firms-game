@@ -20776,6 +20776,7 @@ GameObject:
   m_Component:
   - component: {fileID: 934532368}
   - component: {fileID: 934532367}
+  - component: {fileID: 934532369}
   m_Layer: 0
   m_Name: StepBSystems
   m_TagString: Untagged
@@ -20810,6 +20811,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &934532369
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 934532366}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5d137b26d04d4191817a8ff91225a7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.EmoteWheelUI
 --- !u!1 &940322452
 GameObject:
   m_ObjectHideFlags: 0

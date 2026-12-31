@@ -711,7 +711,7 @@ namespace RivalFirms
             Transform current = t;
             while (current != null)
             {
-                if (current.name == "HandAnchor" || current.name == "HandItemVisual")
+                if (current.name == "HandAnchor" || current.name == "HandItemVisual" || current.name == HandEmoteController.RigObjectName)
                 {
                     return true;
                 }
