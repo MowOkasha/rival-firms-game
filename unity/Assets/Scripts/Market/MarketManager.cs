@@ -77,6 +77,8 @@ namespace RivalFirms
         private int _demotionsToday;
         private int _poachesToday;
         private int _scandalsToday;
+        private int _bribesToday;
+        private int _bailoutsToday;
 
         private void Awake()
         {
@@ -270,6 +272,9 @@ namespace RivalFirms
                 }
 
                 string firmLabel = finance.firmId == FirmId.FirmA ? "Firm A" : "Firm B";
+                string bribeGossip = _bribesToday > 0
+                    ? $"\nLobby Gossip: Anonymous whispers say the Lobby Secretary pocketed {_bribesToday} under-the-table bribe(s) for temporary Visitor Keycards yesterday!"
+                    : string.Empty;
                 string body =
                     $"Good morning {firmLabel}!\n" +
                     $"Yesterday (Day {previousDay}) Net Worth Change: {deltaSign}${Mathf.Abs(delta):N0} (Current Net Worth: ${finance.netWorth:N0}).\n" +
@@ -277,7 +282,8 @@ namespace RivalFirms
                     $"Activity Recap: {firmTrades} trades executed ({megaBets} Boss Mega-Bets).\n" +
                     $"Office Drama Recap: {_breakerCutsToday} breaker cut(s), {_firesToday} breakroom fire(s), " +
                     $"{_cookedBooksToday} suspicious printed receipt(s), {_demotionsToday} demotion(s), " +
-                    $"{_poachesToday} rival poach(es), {_scandalsToday} market scandal(s). Stay sharp on the floor!";
+                    $"{_poachesToday} rival poach(es), {_scandalsToday} market scandal(s), " +
+                    $"{_bailoutsToday} caught Saboteur bailout(s). Stay sharp on the floor!{bribeGossip}";
 
                 Emails.Add(new MarketEmail
                 {
@@ -328,6 +334,12 @@ namespace RivalFirms
                 case "scandal":
                     _scandalsToday++;
                     break;
+                case "bribe":
+                    _bribesToday++;
+                    break;
+                case "bailout":
+                    _bailoutsToday++;
+                    break;
             }
         }
 
@@ -342,7 +354,8 @@ namespace RivalFirms
                 return false;
             }
 
-            if (player.firmId != FirmId.FirmA && player.firmId != FirmId.FirmB)
+            FirmId actingFirm = player.EffectiveFirm;
+            if (actingFirm != FirmId.FirmA && actingFirm != FirmId.FirmB)
             {
                 feedback = "You must belong to Firm A or Firm B to print trade receipts.";
                 return false;
@@ -364,13 +377,14 @@ namespace RivalFirms
             StockState stock = Stocks[stockIndex];
             int fakeShares = Mathf.Max(1, Mathf.FloorToInt(CookedBooksFakeAmount / Mathf.Max(MinStockPrice, stock.currentPrice)));
             int dayNumber = MatchLoopManager.Instance != null ? MatchLoopManager.Instance.currentDay : 1;
+            string actorName = string.IsNullOrWhiteSpace(player.EffectiveDisplayName) ? "Employee" : player.EffectiveDisplayName;
 
             // Forged trade adds $0 real cash to the firm, but inflates the Performance Board and leaves a scandal trail!
             TradeLog.Add(new TradeRecord
             {
                 recordId = _nextTradeRecordId++,
-                firmId = player.firmId,
-                playerName = string.IsNullOrWhiteSpace(player.displayName) ? "Employee" : player.displayName,
+                firmId = actingFirm,
+                playerName = actorName,
                 ticker = stock.ticker,
                 isBuy = true,
                 dollarAmount = CookedBooksFakeAmount,
@@ -436,6 +450,43 @@ namespace RivalFirms
             return true;
         }
 
+        [Server]
+        public void ServerChargeBailoutFine(FirmId offenderFirm, float amount, string offenderName)
+        {
+            int firmIndex = GetFirmIndex(offenderFirm);
+            if (firmIndex < 0 || firmIndex >= FirmFinances.Count || amount <= 0f)
+            {
+                return;
+            }
+
+            FirmFinanceState finance = FirmFinances[firmIndex];
+            float fromCash = Mathf.Min(finance.liquidCash, amount);
+            finance.liquidCash -= fromCash;
+            float remainder = amount - fromCash;
+            if (remainder > 0f)
+            {
+                finance.baseEquity -= remainder;
+            }
+
+            RecalculateFirmTotals(ref finance);
+            FirmFinances[firmIndex] = finance;
+
+            ServerRecordDailyStat("bailout");
+
+            string firmLabel = offenderFirm == FirmId.FirmA ? "FIRM A" : (offenderFirm == FirmId.FirmB ? "FIRM B" : "CORPORATE");
+            string offenderLabel = string.IsNullOrWhiteSpace(offenderName) ? "THEIR SABOTEUR" : offenderName.ToUpperInvariant();
+            RpcAnnounceHeadline($"CAUGHT RED-HANDED! {firmLabel} PAID ${amount:N0} BAILOUT FOR {offenderLabel}!");
+
+            ServerCheckEarlyWinConditions();
+        }
+
+        [ClientRpc]
+        private void RpcAnnounceHeadline(string headline)
+        {
+            LastScandalHeadline = headline;
+            ScandalBannerUntil = Time.time + ScandalBannerDurationSeconds;
+        }
+
         [ClientRpc]
         private void RpcAnnounceScandal(FirmId targetFirm, float equityDelta)
         {
@@ -454,6 +505,8 @@ namespace RivalFirms
             _demotionsToday = 0;
             _poachesToday = 0;
             _scandalsToday = 0;
+            _bribesToday = 0;
+            _bailoutsToday = 0;
         }
 
         [Server]
@@ -479,7 +532,12 @@ namespace RivalFirms
                 return false;
             }
 
-            int firmIndex = GetFirmIndex(player.firmId);
+            FirmId actingFirm = isMegaBet ? player.firmId : player.EffectiveFirm;
+            string actorName = isMegaBet
+                ? (string.IsNullOrEmpty(player.displayName) ? "Employee" : player.displayName)
+                : (string.IsNullOrEmpty(player.EffectiveDisplayName) ? "Employee" : player.EffectiveDisplayName);
+
+            int firmIndex = GetFirmIndex(actingFirm);
             if (firmIndex < 0 || firmIndex >= FirmFinances.Count)
             {
                 feedback = "You must belong to Firm A or Firm B to trade.";
@@ -576,8 +634,8 @@ namespace RivalFirms
             TradeLog.Add(new TradeRecord
             {
                 recordId = _nextTradeRecordId++,
-                firmId = player.firmId,
-                playerName = string.IsNullOrEmpty(player.displayName) ? "Employee" : player.displayName,
+                firmId = actingFirm,
+                playerName = actorName,
                 ticker = stock.ticker,
                 isBuy = isBuy,
                 dollarAmount = actualAmount,

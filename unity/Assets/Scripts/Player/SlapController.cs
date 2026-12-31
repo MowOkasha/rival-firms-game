@@ -36,6 +36,7 @@ namespace RivalFirms
         [SerializeField] private LayerMask slapTargetMask = ~0;
 
         private NetworkedPlayerController _playerController;
+        private PlayerInventory _inventory;
         private double _serverNextSlapTime;
         private float _localNextSlapTime;
 
@@ -52,6 +53,7 @@ namespace RivalFirms
         private void Awake()
         {
             _playerController = GetComponent<NetworkedPlayerController>();
+            _inventory = GetComponent<PlayerInventory>();
         }
 
         private void OnDestroy()
@@ -98,6 +100,12 @@ namespace RivalFirms
                 return;
             }
 
+            // If holding a Bonk Mallet, let BonkIdentityController handle F / LMB instead.
+            if (_inventory != null && _inventory.visibleHandItem == ItemType.BonkMallet)
+            {
+                return;
+            }
+
             bool slapPressed =
                 (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame) ||
                 (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
@@ -138,6 +146,11 @@ namespace RivalFirms
         private void CmdAttemptSlap()
         {
             if (_playerController == null || _playerController.role != FirmRole.Boss)
+            {
+                return;
+            }
+
+            if (_inventory != null && _inventory.visibleHandItem == ItemType.BonkMallet)
             {
                 return;
             }
@@ -202,6 +215,37 @@ namespace RivalFirms
             if (closestTarget.TryGetComponent(out PlayerInventory targetInventory))
             {
                 targetInventory.ServerForceDropVisibleHand(slapDir);
+
+                // Boss Slap blows any active disguise (including stolen identities) and restores the victim's suit.
+                if (targetInventory.disguisedAsFirm != FirmId.None)
+                {
+                    uint victimNetId = targetInventory.disguisedVictimNetId;
+                    targetInventory.ServerBlowDisguise();
+
+                    if (victimNetId != 0
+                        && NetworkServer.spawned.TryGetValue(victimNetId, out NetworkIdentity victimIdentity)
+                        && victimIdentity != null
+                        && victimIdentity.TryGetComponent(out BonkIdentityController victimBonk))
+                    {
+                        victimBonk.hasSuitStolen = false;
+                    }
+
+                    if (connectionToClient != null)
+                    {
+                        _playerController.TargetTradeFeedback(
+                            connectionToClient,
+                            true,
+                            $"You slapped the disguise right off {closestTarget.displayName}! Saboteur exposed!");
+                    }
+
+                    if (closestTarget.connectionToClient != null)
+                    {
+                        closestTarget.TargetTradeFeedback(
+                            closestTarget.connectionToClient,
+                            false,
+                            "Your disguise was slapped off by the Boss! Your cover is blown!");
+                    }
+                }
             }
 
             bool isSameFirm = _playerController.firmId != FirmId.None

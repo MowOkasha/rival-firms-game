@@ -515,6 +515,7 @@ GameObject:
   - component: {fileID: 1700364375862815261}
   - component: {fileID: 1157626314862689044}
   - component: {fileID: 7880370973525761866}
+  - component: {fileID: 5854384116180018422}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -682,7 +683,11 @@ MonoBehaviour:
   visibleHandItem: 0
   disguisedAsFirm: 0
   disguiseExpiresAt: 0
+  disguisedDisplayName: 
+  disguisedVictimNetId: 0
   disguiseDuration: 20
+  visitorPassFirm: 0
+  visitorPassExpiresAt: 0
   handAnchor: {fileID: 2679226814383798903}
   worldPickupPrefab: {fileID: 5775837805352013782, guid: ed5bc653f88514ec39abfd046582f188, type: 3}
   dropForwardOffset: 0.95
@@ -707,6 +712,29 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   slapTargetMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &5854384116180018422
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7639b1ef905a3454e8e35660df157837, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.BonkIdentityController
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  isKnockedOut: 0
+  knockoutEndsAt: 0
+  hasSuitStolen: 0
+  bonkerNetId: 0
+  bonkTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295
 --- !u!1 &7705763504844163333

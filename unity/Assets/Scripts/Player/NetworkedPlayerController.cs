@@ -90,6 +90,8 @@ namespace RivalFirms
         [SerializeField] private LayerMask interactLayerMask = ~0;
 
         private CharacterController _characterController;
+        private PlayerInventory _inventory;
+        private BonkIdentityController _bonkController;
         private MaterialPropertyBlock _propertyBlock;
 
         private InputAction _moveAction;
@@ -129,11 +131,48 @@ namespace RivalFirms
         public bool IsCursorLocked => _cursorLocked;
 
         /// <summary>
-        /// True when the local player has FPS control (cursor locked and no modal UI open).
+        /// Effective firm identity shown to doors/scanners/UI: disguised firm when active, otherwise real firmId.
+        /// </summary>
+        public FirmId EffectiveFirm
+        {
+            get
+            {
+                if (_inventory == null)
+                {
+                    _inventory = GetComponent<PlayerInventory>();
+                }
+
+                return _inventory != null && _inventory.disguisedAsFirm != FirmId.None
+                    ? _inventory.disguisedAsFirm
+                    : firmId;
+            }
+        }
+
+        /// <summary>
+        /// Effective display name shown to UI/boards: stolen identity name when active, otherwise real displayName.
+        /// </summary>
+        public string EffectiveDisplayName
+        {
+            get
+            {
+                if (_inventory == null)
+                {
+                    _inventory = GetComponent<PlayerInventory>();
+                }
+
+                return _inventory != null && !string.IsNullOrEmpty(_inventory.disguisedDisplayName)
+                    ? _inventory.disguisedDisplayName
+                    : displayName;
+            }
+        }
+
+        /// <summary>
+        /// True when the local player has FPS control (cursor locked, not knocked out, and no modal UI open).
         /// </summary>
         public bool CanControlCharacter =>
             _cursorLocked &&
             !IsAnyUiModalOpen &&
+            (_bonkController == null || !_bonkController.isKnockedOut) &&
             (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen) &&
             (PoachOfferUI.Instance == null || !PoachOfferUI.Instance.IsOpen) &&
             (BurnerPhoneUI.Instance == null || !BurnerPhoneUI.Instance.IsOpen);
@@ -172,9 +211,19 @@ namespace RivalFirms
             ApplyEffectiveFirmVisualColor();
         }
 
+        /// <summary>
+        /// Re-applies the player's effective firm torso/badge color (unless overridden by a stolen-suit undershirt).
+        /// </summary>
+        public void RefreshFirmVisualColor()
+        {
+            ApplyEffectiveFirmVisualColor();
+        }
+
         private void Awake()
         {
             _characterController = GetComponent<CharacterController>();
+            _inventory = GetComponent<PlayerInventory>();
+            _bonkController = GetComponent<BonkIdentityController>();
             _propertyBlock = new MaterialPropertyBlock();
 
             ResolveOptionalReferences();
@@ -997,6 +1046,16 @@ namespace RivalFirms
 
         private void ApplyEffectiveFirmVisualColor()
         {
+            if (_bonkController == null)
+            {
+                _bonkController = GetComponent<BonkIdentityController>();
+            }
+
+            if (_bonkController != null && _bonkController.hasSuitStolen)
+            {
+                return;
+            }
+
             FirmId effectiveFirm = _disguiseFirmOverride != FirmId.None ? _disguiseFirmOverride : firmId;
             ApplyFirmVisualColor(effectiveFirm);
         }

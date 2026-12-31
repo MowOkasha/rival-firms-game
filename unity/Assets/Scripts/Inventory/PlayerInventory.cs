@@ -20,14 +20,27 @@ namespace RivalFirms
         [SyncVar(hook = nameof(OnVisibleHandChanged))]
         public ItemType visibleHandItem = ItemType.None;
 
-        [Header("Temp Disguise Badge")]
+        [Header("Disguise & Stolen Identity")]
         [SyncVar(hook = nameof(OnDisguiseChanged))]
         public FirmId disguisedAsFirm = FirmId.None;
 
         [SyncVar]
         public double disguiseExpiresAt;
 
+        [SyncVar]
+        public string disguisedDisplayName = string.Empty;
+
+        [SyncVar]
+        public uint disguisedVictimNetId;
+
         [SerializeField] private float disguiseDuration = 20f;
+
+        [Header("Visitor Pass")]
+        [SyncVar]
+        public FirmId visitorPassFirm = FirmId.None;
+
+        [SyncVar]
+        public double visitorPassExpiresAt;
 
         [Header("References")]
         [SerializeField] public Transform handAnchor;
@@ -53,12 +66,37 @@ namespace RivalFirms
         public ItemType LocalHiddenPocketItem { get; private set; } = ItemType.None;
 
         /// <summary>
-        /// Remaining seconds on the active Temp Disguise Badge, or 0 if not disguised.
+        /// Remaining seconds on a timed Temp Disguise Badge, or 0 if not on a timed disguise
+        /// (persistent stolen identities have disguiseExpiresAt == 0 until blown).
         /// </summary>
         public float DisguiseTimeRemaining =>
-            disguisedAsFirm != FirmId.None
+            disguisedAsFirm != FirmId.None && disguiseExpiresAt > 0d
                 ? Mathf.Max(0f, (float)(disguiseExpiresAt - NetworkTime.time))
                 : 0f;
+
+        /// <summary>
+        /// True when the player is wearing a persistent stolen-identity suit/keycard (Option A).
+        /// </summary>
+        public bool HasPersistentStolenIdentity =>
+            disguisedAsFirm != FirmId.None && disguiseExpiresAt <= 0d;
+
+        /// <summary>
+        /// Remaining seconds on an active Visitor Pass, or 0 if none/expired.
+        /// </summary>
+        public float VisitorPassTimeRemaining =>
+            visitorPassFirm != FirmId.None
+                ? Mathf.Max(0f, (float)(visitorPassExpiresAt - NetworkTime.time))
+                : 0f;
+
+        /// <summary>
+        /// Returns true if this player holds an unexpired Visitor Pass granting access to <paramref name="firm"/>.
+        /// </summary>
+        public bool HasValidVisitorPassFor(FirmId firm)
+        {
+            return firm != FirmId.None
+                && visitorPassFirm == firm
+                && visitorPassExpiresAt > NetworkTime.time;
+        }
 
         private void Awake()
         {
@@ -91,11 +129,21 @@ namespace RivalFirms
 
         private void Update()
         {
-            if (isServer && disguisedAsFirm != FirmId.None && NetworkTime.time >= _serverDisguiseEndTime)
+            if (isServer)
             {
-                disguisedAsFirm = FirmId.None;
-                disguiseExpiresAt = 0d;
-                _serverDisguiseEndTime = 0d;
+                // Only auto-expire timed badges (disguiseExpiresAt > 0).
+                // Persistent stolen identities (disguiseExpiresAt <= 0) remain active until blown.
+                if (disguisedAsFirm != FirmId.None && disguiseExpiresAt > 0d && NetworkTime.time >= _serverDisguiseEndTime)
+                {
+                    ServerBlowDisguise();
+                }
+
+                // Auto-clear expired Visitor Pass on server.
+                if (visitorPassFirm != FirmId.None && NetworkTime.time >= visitorPassExpiresAt)
+                {
+                    visitorPassFirm = FirmId.None;
+                    visitorPassExpiresAt = 0d;
+                }
             }
 
             if (!isLocalPlayer)
@@ -190,6 +238,8 @@ namespace RivalFirms
                 visibleHandItem = ItemType.None;
                 _serverDisguiseEndTime = NetworkTime.time + disguiseDuration;
                 disguiseExpiresAt = _serverDisguiseEndTime;
+                disguisedDisplayName = string.Empty;
+                disguisedVictimNetId = 0;
                 disguisedAsFirm = rivalFirm;
             }
         }
@@ -286,8 +336,71 @@ namespace RivalFirms
         }
 
         /// <summary>
+        /// Grants a timed Visitor Pass allowing access to <paramref name="targetFirm"/>'s office doors.
+        /// </summary>
+        [Server]
+        public void ServerGrantVisitorPass(FirmId targetFirm, float durationSeconds = 60f)
+        {
+            if (targetFirm == FirmId.None)
+            {
+                visitorPassFirm = FirmId.None;
+                visitorPassExpiresAt = 0d;
+                return;
+            }
+
+            visitorPassFirm = targetFirm;
+            visitorPassExpiresAt = NetworkTime.time + Mathf.Max(1f, durationSeconds);
+        }
+
+        /// <summary>
+        /// Applies a persistent stolen-identity disguise (Option A: no auto-expiry; stays active
+        /// until blown by a Boss slap, early colleague rescue, or Workday end).
+        /// </summary>
+        [Server]
+        public void ServerApplyStolenIdentity(FirmId stolenFirm, string stolenName, uint victimNetId)
+        {
+            if (stolenFirm == FirmId.None)
+            {
+                ServerBlowDisguise();
+                return;
+            }
+
+            disguisedDisplayName = stolenName ?? string.Empty;
+            disguisedVictimNetId = victimNetId;
+            disguiseExpiresAt = 0d;
+            _serverDisguiseEndTime = 0d;
+            disguisedAsFirm = stolenFirm;
+            ApplyDisguiseVisual(stolenFirm);
+        }
+
+        /// <summary>
+        /// Immediately blows any active disguise (timed or stolen identity) and restores normal firm visuals.
+        /// </summary>
+        [Server]
+        public void ServerBlowDisguise()
+        {
+            uint victimId = disguisedVictimNetId;
+
+            disguisedAsFirm = FirmId.None;
+            disguisedDisplayName = string.Empty;
+            disguisedVictimNetId = 0;
+            disguiseExpiresAt = 0d;
+            _serverDisguiseEndTime = 0d;
+            ApplyDisguiseVisual(FirmId.None);
+
+            // Restore the original victim's suit visual if they are still in the scene.
+            if (victimId != 0 && NetworkServer.spawned.TryGetValue(victimId, out NetworkIdentity victimIdentity) && victimIdentity != null)
+            {
+                if (victimIdentity.TryGetComponent(out BonkIdentityController victimBonk))
+                {
+                    victimBonk.hasSuitStolen = false;
+                }
+            }
+        }
+
+        /// <summary>
         /// Grants the 4-piece Saboteur Kit: equips Wire Cutters in Visible Hand and Fake-Email USB
-        /// in Hidden Pocket, and spawns Lighter + Temp Disguise Badge cleanly in front so nothing is lost.
+        /// in Hidden Pocket, and spawns Lighter + Bonk Mallet cleanly in front so nothing is lost.
         /// </summary>
         [Server]
         public void ServerGrantSaboteurKit()
@@ -321,11 +434,11 @@ namespace RivalFirms
 
             Vector3 lighterPos = ComputeGroundedDropPosition(
                 transform.position + forward * 1.05f - right * 0.42f + Vector3.up * dropHeightOffset);
-            Vector3 badgePos = ComputeGroundedDropPosition(
+            Vector3 malletPos = ComputeGroundedDropPosition(
                 transform.position + forward * 1.05f + right * 0.42f + Vector3.up * dropHeightOffset);
 
             ServerSpawnWorldPickup(ItemType.Lighter, lighterPos);
-            ServerSpawnWorldPickup(ItemType.TempDisguiseBadge, badgePos);
+            ServerSpawnWorldPickup(ItemType.BonkMallet, malletPos);
         }
 
         [Server]

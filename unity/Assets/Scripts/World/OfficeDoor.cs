@@ -38,6 +38,10 @@ namespace RivalFirms
         [Tooltip("If set to FirmA or FirmB, opening this door pings that firm's Backdoor Alarm if purchased.")]
         [SerializeField] public FirmId backdoorAlarmFirm = FirmId.None;
 
+        [Header("ID Keycard Access")]
+        [Tooltip("If set to FirmA or FirmB, opening this door requires that firm's ID keycard (employee, stolen identity disguise, or Secretary Visitor Pass).")]
+        [SerializeField] public FirmId requiredKeycardFirm = FirmId.None;
+
         private Vector3 _closedLocalPosition;
         private Quaternion _closedLocalRotation;
         private bool _cachedClosedPose;
@@ -96,6 +100,37 @@ namespace RivalFirms
             }
         }
 
+        public bool HasAccess(NetworkedPlayerController player)
+        {
+            if (requiredKeycardFirm == FirmId.None)
+            {
+                return true;
+            }
+
+            if (isOpen)
+            {
+                return true;
+            }
+
+            if (player == null)
+            {
+                return false;
+            }
+
+            if (player.EffectiveFirm == requiredKeycardFirm)
+            {
+                return true;
+            }
+
+            PlayerInventory inventory = player.GetComponent<PlayerInventory>();
+            if (inventory != null && inventory.HasValidVisitorPassFor(requiredKeycardFirm))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
         public bool CanInteract(NetworkedPlayerController interactor)
         {
             return interactor != null;
@@ -113,12 +148,22 @@ namespace RivalFirms
                 return "Locked";
             }
 
+            if (!HasAccess(interactor))
+            {
+                return $"ID Keycard Required ({requiredKeycardFirm} ID or Secretary Visitor Pass)";
+            }
+
             return isOpen ? "Close Door" : "Open Door";
         }
 
         [Server]
         public void ServerInteract(NetworkedPlayerController interactor)
         {
+            if (interactor == null)
+            {
+                return;
+            }
+
             if (isLocked)
             {
                 if (unlockableFromInside && IsOnInsideSide(interactor))
@@ -128,6 +173,18 @@ namespace RivalFirms
                     NotifyBackdoorAlarmIfNeeded();
                 }
 
+                return;
+            }
+
+            if (!isOpen && !HasAccess(interactor))
+            {
+                if (interactor.connectionToClient != null)
+                {
+                    interactor.TargetTradeFeedback(
+                        interactor.connectionToClient,
+                        false,
+                        $"ID Keycard Required ({requiredKeycardFirm} ID or Secretary Visitor Pass).");
+                }
                 return;
             }
 

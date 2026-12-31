@@ -27,12 +27,17 @@ namespace RivalFirms
                 return true;
             }
 
-            if (ownerFirm != FirmId.None && interactor.firmId != ownerFirm)
+            if (isBossTerminal)
             {
-                return false;
+                if (ownerFirm != FirmId.None && interactor.firmId != ownerFirm)
+                {
+                    return false;
+                }
+
+                return interactor.role == FirmRole.Boss;
             }
 
-            if (isBossTerminal && interactor.role != FirmRole.Boss)
+            if (ownerFirm != FirmId.None && interactor.EffectiveFirm != ownerFirm)
             {
                 return false;
             }
@@ -53,19 +58,24 @@ namespace RivalFirms
                 return "Inject Fake-Email USB";
             }
 
-            if (interactor != null && ownerFirm != FirmId.None && interactor.firmId != ownerFirm)
-            {
-                return "Rival Firm PC";
-            }
-
             if (isBossTerminal)
             {
+                if (interactor != null && ownerFirm != FirmId.None && interactor.firmId != ownerFirm)
+                {
+                    return "Rival Boss Terminal";
+                }
+
                 if (interactor == null || interactor.role != FirmRole.Boss)
                 {
                     return "Boss Terminal (Boss Only)";
                 }
 
                 return "Use Boss Main Terminal";
+            }
+
+            if (interactor != null && ownerFirm != FirmId.None && interactor.EffectiveFirm != ownerFirm)
+            {
+                return "Rival Firm PC";
             }
 
             string label = string.IsNullOrWhiteSpace(terminalLabel) ? "Analyst Desk PC" : terminalLabel.Trim();
@@ -121,7 +131,7 @@ namespace RivalFirms
                 return;
             }
 
-            FirmId resolvedFirm = ownerFirm != FirmId.None ? ownerFirm : interactor.firmId;
+            FirmId resolvedFirm = ownerFirm != FirmId.None ? ownerFirm : interactor.EffectiveFirm;
             TargetOpenTerminal(interactor.connectionToClient, isBossTerminal, resolvedFirm);
         }
 

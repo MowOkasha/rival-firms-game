@@ -47,5 +47,7 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
   - **Wire Cutters:** Cut power at the rival's Breaker Closet (kills lights + trading PCs until IT repairs it).
   - **Fake-Email USB:** Plug into a rival PC or mail terminal to inject a bogus market tip into their inbox.
   - **Lighter / Rigged Toaster:** Start a comedic fire in the rival's Breakroom or Printer Corner (triggers alarms and forces chaos).
-  - **Temp Disguise Badge:** Short-duration rival uniform/badge to blend into the enemy office.
-- **Counterplay:** Must physically cross into the rival office. If caught red-handed by the rival Boss or IT, they can be slapped (dropping their kit) and kicked out.
+  - **Bonk Mallet (Identity Theft):** Bonk an isolated rival employee on the head to knock them out for **60 seconds** (dizzy in their undershirt) and steal their **suit, nametag, and office keycard**.
+    - *Inside the Rival Office:* While disguised as the victim, the Saboteur can pass through ID-locked front doors, place **bad trades (up to \$5k)** on the rival's Analyst Desk PCs, **Cook the Books** at their Printer *framed under the victim's name*, and run regular sabotage in plain sight.
+    - *Option A Recovery & Exposure:* After 60s, the victim wakes up on their own (in their undershirt, able to warn teammates), while the Saboteur **keeps the disguise** until slapped by the rival Boss. However, if a **colleague finds and frees (`[E]`) the bonked victim before they wake up**, the victim is freed immediately, the Saboteur's disguise is blown, and the Saboteur's firm pays a **\$6,000 Bailout / HR Settlement Fine**!
+- **Counterplay:** Must physically cross into the rival office (via stolen ID, bribing the Lobby Secretary, or Maintenance Corridor). If caught red-handed by the rival Boss or IT, they can be slapped (dropping their kit and blowing their disguise) and kicked out.

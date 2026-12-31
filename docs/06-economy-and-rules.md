@@ -5,7 +5,7 @@
 Instead of instant elimination (no boring dead spectator screens), "firing" an employee demotes them to **Probation / Intern**.
 
 - **Demoted State:** Loses trading terminal access and salary; carries a broom/flashlight.
-- **Path A — Earn Back Trust (Redemption):** Patrol the office, catch a rival Saboteur, extinguish a fire, or uncover contraband/forgeries and report it to the Boss to earn **Reinstatement**.
+- **Path A — Earn Back Trust (Redemption):** Patrol the office, catch a rival Saboteur, extinguish a fire, repair a cut breaker, or **rescue a bonked colleague** to earn **Reinstatement**.
 - **Path B — Poaching & "Double-Double Agents":** During the Boardroom phase (or secretly in the Shared Café), the **Rival Boss** can offer to **Poach** a demoted player onto their firm.
   - When a loyal Firm A player gets demoted and accepts Firm B's poach offer, they secretly choose their allegiance when signing:
     - **Defect for Real:** Switch teams to Firm B out of revenge against their old Boss.

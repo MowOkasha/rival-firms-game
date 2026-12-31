@@ -20,7 +20,7 @@ namespace RivalFirms
                 return false;
             }
 
-            if (ownerFirm != FirmId.None && player.firmId != ownerFirm)
+            if (ownerFirm != FirmId.None && player.EffectiveFirm != ownerFirm)
             {
                 return false;
             }

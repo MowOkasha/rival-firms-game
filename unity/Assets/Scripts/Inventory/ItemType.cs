@@ -17,7 +17,9 @@ namespace RivalFirms
         CoffeeCup = 6,
         TradeReceipt = 7,
         BurnerPhone = 8,
-        Broom = 9
+        Broom = 9,
+        BonkMallet = 10,
+        VisitorPass = 11
     }
 
     /// <summary>
@@ -38,6 +40,8 @@ namespace RivalFirms
                 ItemType.TradeReceipt => "Trade Receipt",
                 ItemType.BurnerPhone => "Burner Phone",
                 ItemType.Broom => "Broom",
+                ItemType.BonkMallet => "Bonk Mallet",
+                ItemType.VisitorPass => "Visitor Keycard",
                 _ => "Empty"
             };
         }
@@ -53,6 +57,7 @@ namespace RivalFirms
                 ItemType.Lighter => true,
                 ItemType.TempDisguiseBadge => true,
                 ItemType.BurnerPhone => true,
+                ItemType.VisitorPass => true,
                 _ => false
             };
         }
@@ -70,6 +75,8 @@ namespace RivalFirms
                 ItemType.TradeReceipt => new Color(0.94f, 0.92f, 0.84f, 1f),
                 ItemType.BurnerPhone => new Color(0.18f, 0.20f, 0.24f, 1f),
                 ItemType.Broom => new Color(0.76f, 0.62f, 0.34f, 1f),
+                ItemType.BonkMallet => new Color(0.58f, 0.18f, 0.12f, 1f),
+                ItemType.VisitorPass => new Color(0.95f, 0.80f, 0.24f, 1f),
                 _ => new Color(0.35f, 0.38f, 0.44f, 1f)
             };
         }
@@ -87,6 +94,8 @@ namespace RivalFirms
                 ItemType.TradeReceipt => new Vector3(0.18f, 0.02f, 0.24f),
                 ItemType.BurnerPhone => new Vector3(0.09f, 0.17f, 0.03f),
                 ItemType.Broom => new Vector3(0.12f, 0.95f, 0.12f),
+                ItemType.BonkMallet => new Vector3(0.24f, 0.18f, 0.42f),
+                ItemType.VisitorPass => new Vector3(0.12f, 0.16f, 0.02f),
                 _ => new Vector3(0.15f, 0.15f, 0.15f)
             };
         }

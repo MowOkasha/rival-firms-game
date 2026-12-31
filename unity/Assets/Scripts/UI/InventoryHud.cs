@@ -10,11 +10,14 @@ namespace RivalFirms
     public class InventoryHud : MonoBehaviour
     {
         private bool _stylesInitialized;
+
         private Texture2D _panelBgTex;
         private Texture2D _slotBgTex;
         private Texture2D _pocketBgTex;
         private Texture2D _whiteTex;
         private Texture2D _disguisePillTex;
+        private Texture2D _stolenIdentityPillTex;
+        private Texture2D _visitorPassPillTex;
         private Texture2D _boostPillTex;
 
         private GUIStyle _panelStyle;
@@ -26,6 +29,8 @@ namespace RivalFirms
         private GUIStyle _actionHintStyle;
         private GUIStyle _footerHintStyle;
         private GUIStyle _disguisePillStyle;
+        private GUIStyle _stolenIdentityPillStyle;
+        private GUIStyle _visitorPassPillStyle;
         private GUIStyle _boostPillStyle;
 
         private void OnDestroy()
@@ -35,6 +40,8 @@ namespace RivalFirms
             DestroyTexture(ref _pocketBgTex);
             DestroyTexture(ref _whiteTex);
             DestroyTexture(ref _disguisePillTex);
+            DestroyTexture(ref _stolenIdentityPillTex);
+            DestroyTexture(ref _visitorPassPillTex);
             DestroyTexture(ref _boostPillTex);
         }
 
@@ -104,34 +111,80 @@ namespace RivalFirms
 
         private void DrawStatusPills(float x, float y, float width, PlayerInventory inventory, SlapController slap)
         {
-            bool hasDisguise = inventory.disguisedAsFirm != FirmId.None && inventory.DisguiseTimeRemaining > 0f;
+            bool hasStolenIdentity = inventory.disguisedAsFirm != FirmId.None
+                && !string.IsNullOrEmpty(inventory.disguisedDisplayName);
+            bool hasTempDisguise = !hasStolenIdentity
+                && inventory.disguisedAsFirm != FirmId.None
+                && inventory.DisguiseTimeRemaining > 0f;
+
+            FirmId activeVisitorPassFirm = FirmId.None;
+            if (inventory.HasValidVisitorPassFor(FirmId.FirmA))
+            {
+                activeVisitorPassFirm = FirmId.FirmA;
+            }
+            else if (inventory.HasValidVisitorPassFor(FirmId.FirmB))
+            {
+                activeVisitorPassFirm = FirmId.FirmB;
+            }
+
+            bool hasVisitorPass = activeVisitorPassFirm != FirmId.None;
             bool hasBoost = slap != null && slap.ProductivityBoostRemaining > 0f;
 
-            if (!hasDisguise && !hasBoost)
+            if (!hasStolenIdentity && !hasTempDisguise && !hasVisitorPass && !hasBoost)
             {
                 return;
             }
 
-            GUILayout.BeginArea(new Rect(x, y, width, 26f));
+            float pillsWidth = Mathf.Max(width, 760f);
+            float pillsX = (Screen.width - pillsWidth) * 0.5f;
+
+            GUILayout.BeginArea(new Rect(pillsX, y, pillsWidth, 26f));
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
 
-            if (hasDisguise)
+            bool drewAny = false;
+
+            if (hasStolenIdentity)
+            {
+                GUILayout.Label(
+                    $"STOLEN IDENTITY: {inventory.disguisedDisplayName} ({inventory.disguisedAsFirm})",
+                    _stolenIdentityPillStyle,
+                    GUILayout.Height(22f));
+                drewAny = true;
+            }
+            else if (hasTempDisguise)
             {
                 string firmName = inventory.disguisedAsFirm == FirmId.FirmA ? "FIRM A" : "FIRM B";
                 GUILayout.Label(
                     $"DISGUISED AS {firmName} ({Mathf.CeilToInt(inventory.DisguiseTimeRemaining)}s)",
                     _disguisePillStyle,
                     GUILayout.Height(22f));
+                drewAny = true;
             }
 
-            if (hasDisguise && hasBoost)
+            if (hasVisitorPass)
             {
-                GUILayout.Space(8f);
+                if (drewAny)
+                {
+                    GUILayout.Space(8f);
+                }
+
+                string passFirmLabel = activeVisitorPassFirm == FirmId.FirmA ? "Firm A" : "Firm B";
+                int secsRemaining = Mathf.CeilToInt(inventory.VisitorPassTimeRemaining);
+                GUILayout.Label(
+                    $"VISITOR PASS ({passFirmLabel} — {secsRemaining}s)",
+                    _visitorPassPillStyle,
+                    GUILayout.Height(22f));
+                drewAny = true;
             }
 
             if (hasBoost)
             {
+                if (drewAny)
+                {
+                    GUILayout.Space(8f);
+                }
+
                 GUILayout.Label(
                     $"PRODUCTIVITY BOOST +25% ({Mathf.CeilToInt(slap.ProductivityBoostRemaining)}s)",
                     _boostPillStyle,
@@ -204,6 +257,8 @@ namespace RivalFirms
             _pocketBgTex = MakeSolidTexture(new Color(0.16f, 0.13f, 0.22f, 0.96f));
             _whiteTex = MakeSolidTexture(Color.white);
             _disguisePillTex = MakeSolidTexture(new Color(0.11f, 0.48f, 0.46f, 0.95f));
+            _stolenIdentityPillTex = MakeSolidTexture(new Color(0.62f, 0.22f, 0.56f, 0.95f));
+            _visitorPassPillTex = MakeSolidTexture(new Color(0.76f, 0.52f, 0.12f, 0.95f));
             _boostPillTex = MakeSolidTexture(new Color(0.14f, 0.50f, 0.26f, 0.95f));
 
             _panelStyle = new GUIStyle(GUI.skin.box);
@@ -257,6 +312,12 @@ namespace RivalFirms
             };
             _disguisePillStyle.normal.background = _disguisePillTex;
             _disguisePillStyle.normal.textColor = Color.white;
+
+            _stolenIdentityPillStyle = new GUIStyle(_disguisePillStyle);
+            _stolenIdentityPillStyle.normal.background = _stolenIdentityPillTex;
+
+            _visitorPassPillStyle = new GUIStyle(_disguisePillStyle);
+            _visitorPassPillStyle.normal.background = _visitorPassPillTex;
 
             _boostPillStyle = new GUIStyle(_disguisePillStyle);
             _boostPillStyle.normal.background = _boostPillTex;

@@ -49,8 +49,10 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 
 ## Shared & Connecting Spaces
 
-### Shared Neutral Zone (Lobby, Café, Elevators)
+### Shared Neutral Zone (Lobby, Café, Elevators & Reception)
 - Both firms can walk here freely without raising an immediate alarm.
+- **ID-Locked Firm Front Doors:** Each firm's main entrance from the Lobby requires that firm's **ID Keycard** (loyal employee, stolen identity disguise, or bribed Visitor Pass).
+- **Bribeable Lobby Secretary:** Seated at the Main Lobby Reception Desk; players can slip her **\$2,000** (from firm cash) for a temporary **60s Visitor Pass** into the rival office—at the risk of her anonymously gossiping about the bribe in the next morning's **Daily Digest**.
 - Gives Double Agents a plausible excuse (*"Just grabbing a coffee!"*) to check their burner phone or whisper to the rival Boss—creating great proximity-chat comedy when someone walks in on them.
 
 ### Maintenance / Utility Corridor (Back Route)
