@@ -1,0 +1,366 @@
+using Mirror;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Tab / F1 quick-reference controls cheat sheet and role objective overlay.
+    /// Shows the local player's current role & objective, a private Double Agent / Double-Double Agent
+    /// section when applicable, and the complete controls reference.
+    /// </summary>
+    public class ControlsCheatSheetUI : MonoBehaviour
+    {
+        public static ControlsCheatSheetUI Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+        }
+
+        public bool IsOpen { get; private set; }
+
+        private bool _stylesInitialized;
+        private Texture2D _backdropTex;
+        private Texture2D _panelBgTex;
+        private Texture2D _cardBgTex;
+        private Texture2D _secretCardBgTex;
+        private Texture2D _closeBtnTex;
+
+        private GUIStyle _panelStyle;
+        private GUIStyle _cardStyle;
+        private GUIStyle _secretCardStyle;
+        private GUIStyle _titleStyle;
+        private GUIStyle _subtitleStyle;
+        private GUIStyle _sectionHeaderStyle;
+        private GUIStyle _secretHeaderStyle;
+        private GUIStyle _roleTitleStyle;
+        private GUIStyle _bodyStyle;
+        private GUIStyle _keyBadgeStyle;
+        private GUIStyle _closeBtnStyle;
+        private GUIStyle _footerStyle;
+
+        private static readonly (string key, string desc)[] ControlsList =
+        {
+            ("WASD", "Move"),
+            ("Shift", "Sprint"),
+            ("C / Ctrl", "Crouch"),
+            ("E", "Interact (Doors, Desk PCs, Coffee, Printers, Secretary, Rescue)"),
+            ("Q", "Swap Hand / Hidden Pocket"),
+            ("G", "Drop Held Item"),
+            ("R", "Use Held Item (Drink Coffee / Disguise)"),
+            ("F / LMB", "Boss Slap / Bonk Mallet"),
+            ("B", "Burner Phone (Double Agent / Boss)"),
+            ("M", "Mute / Unmute 3D Voice"),
+            ("Esc", "Unlock / Lock Cursor"),
+            ("Tab / F1", "Toggle Controls & Role Guide")
+        };
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning("[ControlsCheatSheetUI] Multiple ControlsCheatSheetUI instances detected; keeping latest.", this);
+            }
+
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+
+            DestroyTexture(ref _backdropTex);
+            DestroyTexture(ref _panelBgTex);
+            DestroyTexture(ref _cardBgTex);
+            DestroyTexture(ref _secretCardBgTex);
+            DestroyTexture(ref _closeBtnTex);
+        }
+
+        private void Update()
+        {
+            bool isConnected = NetworkClient.isConnected || NetworkServer.active;
+            if (!isConnected)
+            {
+                IsOpen = false;
+                return;
+            }
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null)
+            {
+                return;
+            }
+
+            if (keyboard.tabKey.wasPressedThisFrame || keyboard.f1Key.wasPressedThisFrame)
+            {
+                IsOpen = !IsOpen;
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (!IsOpen)
+            {
+                return;
+            }
+
+            bool isConnected = NetworkClient.isConnected || NetworkServer.active;
+            if (!isConnected)
+            {
+                IsOpen = false;
+                return;
+            }
+
+            EnsureStyles();
+
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
+
+            SecretRoleManager secret = SecretRoleManager.Instance;
+            bool hasSecretRole = secret != null && (secret.LocalIsDoubleAgent || secret.LocalIsDoubleDoubleAgent);
+
+            float width = Mathf.Clamp(Screen.width * 0.62f, 560f, 740f);
+            float height = hasSecretRole ? 600f : 500f;
+            height = Mathf.Min(height, Screen.height - 40f);
+
+            Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+            GUI.Box(panelRect, GUIContent.none, _panelStyle);
+
+            GUILayout.BeginArea(new Rect(panelRect.x + 20f, panelRect.y + 16f, panelRect.width - 40f, panelRect.height - 32f));
+
+            // Header
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("RIVAL FIRMS — ROLE & CONTROLS GUIDE", _titleStyle);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Close [Tab]", _closeBtnStyle, GUILayout.Width(96f), GUILayout.Height(26f)))
+            {
+                IsOpen = false;
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(8f);
+
+            // Current Role & Objective Card
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            FirmRole role = local != null ? local.role : FirmRole.Unassigned;
+            FirmId firm = local != null ? local.firmId : FirmId.None;
+
+            GUILayout.Label("YOUR CURRENT ROLE & OBJECTIVE", _sectionHeaderStyle);
+            GUILayout.BeginVertical(_cardStyle);
+
+            string firmLabel = firm == FirmId.FirmA ? "Firm A" : (firm == FirmId.FirmB ? "Firm B" : "Unassigned");
+            GUILayout.Label($"{FormatRoleName(role)}  ·  {firmLabel}", _roleTitleStyle);
+            GUILayout.Space(2f);
+            GUILayout.Label(GetRoleObjective(role), _bodyStyle);
+            GUILayout.EndVertical();
+
+            // Private Secret Role Section (Red / Gold)
+            if (hasSecretRole)
+            {
+                GUILayout.Space(8f);
+                GUILayout.BeginVertical(_secretCardStyle);
+
+                string trueFirmLabel = secret.LocalTrueAllegianceFirm == FirmId.FirmA
+                    ? "FIRM A"
+                    : (secret.LocalTrueAllegianceFirm == FirmId.FirmB ? "FIRM B" : "YOUR TRUE FIRM");
+
+                if (secret.LocalIsDoubleDoubleAgent)
+                {
+                    GUILayout.Label($"SECRET ALLEGIANCE: DOUBLE-DOUBLE AGENT ({trueFirmLabel})", _secretHeaderStyle);
+                    GUILayout.Label(
+                        $"You accepted a rival poach offer as deep cover! You are STILL secretly loyal to {trueFirmLabel}. " +
+                        "Sabotage your new employer from the inside and coordinate with your true Boss via [B] Burner Phone.",
+                        _bodyStyle);
+                }
+                else
+                {
+                    GUILayout.Label($"SECRET ALLEGIANCE: DOUBLE AGENT (LOYAL TO {trueFirmLabel})", _secretHeaderStyle);
+                    GUILayout.Label(
+                        $"You secretly work for {trueFirmLabel}! Drain your current firm with bad trades, leak intel, " +
+                        "or sabotage operations — and coordinate with your handler via [B] Burner Phone (watch for vibration audio tells!).",
+                        _bodyStyle);
+                }
+
+                GUILayout.EndVertical();
+            }
+
+            GUILayout.Space(10f);
+
+            // Complete Controls Reference
+            GUILayout.Label("CONTROLS REFERENCE", _sectionHeaderStyle);
+            GUILayout.BeginVertical(_cardStyle);
+
+            for (int i = 0; i < ControlsList.Length; i++)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(ControlsList[i].key, _keyBadgeStyle, GUILayout.Width(110f));
+                GUILayout.Space(8f);
+                GUILayout.Label(ControlsList[i].desc, _bodyStyle);
+                GUILayout.EndHorizontal();
+                GUILayout.Space(2f);
+            }
+
+            GUILayout.EndVertical();
+
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("Press [Tab] or [F1] anytime to toggle this guide.", _footerStyle);
+
+            GUILayout.EndArea();
+        }
+
+        private static string FormatRoleName(FirmRole role)
+        {
+            return role switch
+            {
+                FirmRole.Boss => "Firm Boss",
+                FirmRole.Analyst => "Financial Analyst",
+                FirmRole.ITHacker => "IT / Hacker",
+                FirmRole.Intern => "Demoted Intern",
+                _ => "Employee"
+            };
+        }
+
+        private static string GetRoleObjective(FirmRole role)
+        {
+            return role switch
+            {
+                FirmRole.Boss =>
+                    "Lead your firm to the highest Net Worth by Day 4 (or execute a Hostile Takeover if the rival drops below $20k). " +
+                    "Use [F / LMB] to Boss Slap (boosts loyal staff, knocks contraband out of hands, blows disguises), " +
+                    "buy Boardroom upgrades, assign a Saboteur, demote suspects, and poach rival Interns.",
+                FirmRole.ITHacker =>
+                    "Scan flagged emails at the Server Terminal to expose Fake Tips, trace and kick rival hackers off your network, " +
+                    "hack/audit the rival firm's books to leak scandals, and instantly repair cut Breaker Panels.",
+                FirmRole.Analyst =>
+                    "Monitor live stock prices and emails at your Desk PC, flag suspicious tips for IT, execute profitable trades, " +
+                    "and watch out for infiltrators, bonked colleagues, fires, or sabotaged equipment.",
+                FirmRole.Intern =>
+                    "You were demoted and locked out of Desk PC trading! Redeem yourself back to Analyst by extinguishing an office fire, " +
+                    "repairing a cut Breaker Panel, or rescuing a bonked colleague — or wait for a rival Boss to poach you.",
+                _ =>
+                    "Join Firm A or Firm B in the Lobby and help your firm outperform the competition across the 4-day Fiscal Quarter."
+            };
+        }
+
+        private void EnsureStyles()
+        {
+            if (_stylesInitialized)
+            {
+                return;
+            }
+
+            _backdropTex = MakeSolidTexture(new Color(0.02f, 0.03f, 0.05f, 0.72f));
+            _panelBgTex = MakeSolidTexture(new Color(0.08f, 0.10f, 0.14f, 0.96f));
+            _cardBgTex = MakeSolidTexture(new Color(0.13f, 0.16f, 0.22f, 1f));
+            _secretCardBgTex = MakeSolidTexture(new Color(0.32f, 0.09f, 0.10f, 0.98f));
+            _closeBtnTex = MakeSolidTexture(new Color(0.24f, 0.30f, 0.40f, 1f));
+
+            _panelStyle = new GUIStyle(GUI.skin.box);
+            _panelStyle.normal.background = _panelBgTex;
+
+            _cardStyle = new GUIStyle(GUI.skin.box)
+            {
+                padding = new RectOffset(12, 12, 8, 8)
+            };
+            _cardStyle.normal.background = _cardBgTex;
+
+            _secretCardStyle = new GUIStyle(GUI.skin.box)
+            {
+                padding = new RectOffset(12, 12, 8, 8)
+            };
+            _secretCardStyle.normal.background = _secretCardBgTex;
+
+            _titleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 18,
+                fontStyle = FontStyle.Bold
+            };
+            _titleStyle.normal.textColor = Color.white;
+
+            _subtitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12
+            };
+            _subtitleStyle.normal.textColor = new Color(0.76f, 0.82f, 0.90f, 1f);
+
+            _sectionHeaderStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold
+            };
+            _sectionHeaderStyle.normal.textColor = new Color(0.64f, 0.80f, 0.98f, 1f);
+
+            _secretHeaderStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                fontStyle = FontStyle.Bold
+            };
+            _secretHeaderStyle.normal.textColor = new Color(1f, 0.84f, 0.32f, 1f);
+
+            _roleTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 14,
+                fontStyle = FontStyle.Bold
+            };
+            _roleTitleStyle.normal.textColor = new Color(0.98f, 0.92f, 0.56f, 1f);
+
+            _bodyStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                wordWrap = true
+            };
+            _bodyStyle.normal.textColor = new Color(0.92f, 0.94f, 0.97f, 1f);
+
+            _keyBadgeStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold
+            };
+            _keyBadgeStyle.normal.textColor = new Color(0.98f, 0.86f, 0.38f, 1f);
+
+            _closeBtnStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _closeBtnStyle.normal.background = _closeBtnTex;
+            _closeBtnStyle.hover.background = _closeBtnTex;
+            _closeBtnStyle.active.background = _closeBtnTex;
+            _closeBtnStyle.normal.textColor = Color.white;
+            _closeBtnStyle.hover.textColor = Color.white;
+            _closeBtnStyle.active.textColor = new Color(0.85f, 0.85f, 0.85f, 1f);
+
+            _footerStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Italic,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _footerStyle.normal.textColor = new Color(0.70f, 0.76f, 0.84f, 1f);
+
+            _stylesInitialized = true;
+        }
+
+        private static Texture2D MakeSolidTexture(Color color)
+        {
+            Texture2D tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            tex.SetPixel(0, 0, color);
+            tex.Apply();
+            return tex;
+        }
+
+        private static void DestroyTexture(ref Texture2D tex)
+        {
+            if (tex != null)
+            {
+                Destroy(tex);
+                tex = null;
+            }
+        }
+    }
+}

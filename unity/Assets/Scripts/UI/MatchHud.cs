@@ -44,6 +44,7 @@ namespace RivalFirms
         private Texture2D _takeoverDarkTex;
         private Texture2D _standupBannerTex;
         private Texture2D _saboteurBtnTex;
+        private Texture2D _controlsHintTex;
 
         private GUIStyle _barStyle;
         private GUIStyle _phaseStyle;
@@ -67,6 +68,7 @@ namespace RivalFirms
         private GUIStyle _sectionHeaderStyle;
         private GUIStyle _bodyStyle;
         private GUIStyle _noteStyle;
+        private GUIStyle _controlsHintStyle;
 
         private void Awake()
         {
@@ -132,6 +134,7 @@ namespace RivalFirms
             DestroyTexture(ref _takeoverDarkTex);
             DestroyTexture(ref _standupBannerTex);
             DestroyTexture(ref _saboteurBtnTex);
+            DestroyTexture(ref _controlsHintTex);
         }
 
         private void Update()
@@ -188,6 +191,7 @@ namespace RivalFirms
             DrawTopHudBar(match);
             DrawScandalHeadlineBanner();
             DrawBurnerPhoneBadge();
+            DrawControlsHint();
 
             bool terminalOpen = (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
                 || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen)
@@ -217,9 +221,10 @@ namespace RivalFirms
             const float barWidth = 680f;
             float barHeight = 82f;
             bool canTakeover = CanExecuteHostileTakeover(match, market, local, firmA, firmB);
+            bool showLobbyBar = match.currentPhase == MatchPhase.Lobby && (local != null || NetworkServer.active);
             bool showLobbyStart = NetworkServer.active && match.currentPhase == MatchPhase.Lobby;
 
-            if (canTakeover || showLobbyStart)
+            if (canTakeover || showLobbyBar)
             {
                 barHeight += 38f;
             }
@@ -271,14 +276,44 @@ namespace RivalFirms
             GUILayout.Label($"Role: {roleLabel}", _roleStyle);
             GUILayout.EndHorizontal();
 
-            // Row 3 (Conditional): Host Start Button or Flashing Hostile Takeover Button
-            if (showLobbyStart)
+            // Row 3 (Conditional): Lobby Firm Switch + Host Start Button, or Flashing Hostile Takeover Button
+            if (showLobbyBar)
             {
                 GUILayout.Space(6f);
-                if (GUILayout.Button("Start Fiscal Quarter (Day 1)", _hostBtnStyle, GUILayout.Height(30f)))
+                GUILayout.BeginHorizontal();
+
+                if (local != null)
                 {
-                    match.ServerStartMatch();
+                    bool prevEnabled = GUI.enabled;
+
+                    GUI.enabled = local.firmId != FirmId.FirmA;
+                    if (GUILayout.Button("Join Firm A", _hostBtnStyle, GUILayout.Width(118f), GUILayout.Height(28f)))
+                    {
+                        local.CmdSwitchFirm(FirmId.FirmA);
+                    }
+
+                    GUILayout.Space(6f);
+
+                    GUI.enabled = local.firmId != FirmId.FirmB;
+                    if (GUILayout.Button("Join Firm B", _dangerBtnStyle, GUILayout.Width(118f), GUILayout.Height(28f)))
+                    {
+                        local.CmdSwitchFirm(FirmId.FirmB);
+                    }
+
+                    GUI.enabled = prevEnabled;
                 }
+
+                GUILayout.FlexibleSpace();
+
+                if (showLobbyStart)
+                {
+                    if (GUILayout.Button("Start Fiscal Quarter (Day 1)", _hostBtnStyle, GUILayout.Width(240f), GUILayout.Height(28f)))
+                    {
+                        match.ServerStartMatch();
+                    }
+                }
+
+                GUILayout.EndHorizontal();
             }
             else if (canTakeover && local != null)
             {
@@ -322,6 +357,14 @@ namespace RivalFirms
             const float height = 28f;
             Rect badgeRect = new Rect(Screen.width - width - 14f, 12f, width, height);
             GUI.Box(badgeRect, badgeText, _burnerBadgeStyle);
+        }
+
+        private void DrawControlsHint()
+        {
+            const float width = 136f;
+            const float height = 26f;
+            Rect hintRect = new Rect(Screen.width - width - 14f, Screen.height - height - 14f, width, height);
+            GUI.Box(hintRect, "[Tab] Controls", _controlsHintStyle);
         }
 
         private void DrawBoardroomStandUpBanner()
@@ -813,6 +856,7 @@ namespace RivalFirms
             _takeoverDarkTex = MakeSolidTexture(new Color(0.55f, 0.10f, 0.08f, 1f));
             _standupBannerTex = MakeSolidTexture(new Color(0.11f, 0.16f, 0.24f, 0.94f));
             _saboteurBtnTex = MakeSolidTexture(new Color(0.76f, 0.44f, 0.10f, 1f));
+            _controlsHintTex = MakeSolidTexture(new Color(0.08f, 0.10f, 0.14f, 0.86f));
 
             _barStyle = new GUIStyle(GUI.skin.box);
             _barStyle.normal.background = _barBgTex;
@@ -928,6 +972,15 @@ namespace RivalFirms
                 wordWrap = true
             };
             _noteStyle.normal.textColor = new Color(0.72f, 0.78f, 0.86f, 1f);
+
+            _controlsHintStyle = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _controlsHintStyle.normal.background = _controlsHintTex;
+            _controlsHintStyle.normal.textColor = new Color(0.86f, 0.90f, 0.96f, 1f);
 
             _stylesInitialized = true;
         }

@@ -1,18 +1,28 @@
 using Mirror;
+#if !DISABLESTEAMWORKS
+using Steamworks;
+#endif
 using UnityEngine;
 
 namespace RivalFirms
 {
     /// <summary>
-    /// Minimal IMGUI connection and in-game HUD overlay for Milestone 1.
-    /// Provides Host (Local), Join Localhost, Host Steam Lobby, IP input,
+    /// Minimal IMGUI connection and in-game HUD overlay for Rival Firms.
+    /// Provides Player Name entry, Host (Local), Join Localhost, Host Steam Lobby,
+    /// Join Steam Lobby by ID, Steam Invite/Copy Lobby ID controls,
     /// connected Firm indicator, controls legend, and interaction prompt.
     /// </summary>
     public class ConnectionHud : MonoBehaviour
     {
+        public const string PlayerNamePrefKey = "RF_PlayerName";
+
         [SerializeField] private RivalFirmsNetworkManager networkManager;
         [SerializeField] private SteamLobby steamLobby;
         [SerializeField] private string addressInput = "localhost";
+
+        private string _playerNameInput = string.Empty;
+        private string _lobbyIdInput = string.Empty;
+        private float _copiedNoticeUntil;
 
         private GUIStyle _headerStyle;
         private GUIStyle _promptStyle;
@@ -48,6 +58,38 @@ namespace RivalFirms
             {
                 addressInput = networkManager.networkAddress;
             }
+
+            InitializePlayerName();
+        }
+
+        private void InitializePlayerName()
+        {
+            string defaultName = string.Empty;
+#if !DISABLESTEAMWORKS
+            if (SteamManager.Initialized)
+            {
+                string persona = SteamFriends.GetPersonaName();
+                if (!string.IsNullOrWhiteSpace(persona))
+                {
+                    defaultName = persona.Trim();
+                }
+            }
+#endif
+            string savedName = PlayerPrefs.GetString(PlayerNamePrefKey, defaultName);
+            _playerNameInput = string.IsNullOrWhiteSpace(savedName) ? defaultName : savedName.Trim();
+        }
+
+        private void SavePlayerName()
+        {
+            string trimmed = string.IsNullOrWhiteSpace(_playerNameInput) ? string.Empty : _playerNameInput.Trim();
+            if (trimmed.Length > 24)
+            {
+                trimmed = trimmed.Substring(0, 24);
+            }
+
+            _playerNameInput = trimmed;
+            PlayerPrefs.SetString(PlayerNamePrefKey, trimmed);
+            PlayerPrefs.Save();
         }
 
         private void EnsureStyles()
@@ -118,8 +160,8 @@ namespace RivalFirms
 
         private void DrawDisconnectedPanel()
         {
-            const float width = 290f;
-            const float height = 270f;
+            const float width = 300f;
+            const float height = 415f;
             Rect panelRect = new Rect(16f, 16f, width, height);
 
             GUI.Box(panelRect, string.Empty);
@@ -140,8 +182,13 @@ namespace RivalFirms
                 return;
             }
 
-            if (GUILayout.Button("Host (Local)", GUILayout.Height(30f)))
+            GUILayout.Label("Player Name:");
+            _playerNameInput = GUILayout.TextField(_playerNameInput, 24);
+            GUILayout.Space(8f);
+
+            if (GUILayout.Button("Host (Local)", GUILayout.Height(28f)))
             {
+                SavePlayerName();
                 if (networkManager.UseLocalTransport())
                 {
                     networkManager.StartHost();
@@ -152,8 +199,9 @@ namespace RivalFirms
             GUILayout.Label("Server IP / Address:");
             addressInput = GUILayout.TextField(addressInput);
 
-            if (GUILayout.Button("Join Localhost", GUILayout.Height(30f)))
+            if (GUILayout.Button("Join Localhost", GUILayout.Height(28f)))
             {
+                SavePlayerName();
                 if (networkManager.UseLocalTransport())
                 {
                     networkManager.networkAddress = string.IsNullOrWhiteSpace(addressInput)
@@ -175,9 +223,26 @@ namespace RivalFirms
                     ? "Create a Friends-Only Steam Lobby via FizzySteamworks."
                     : "Disabled: Steam client is not running or AppID 480 is not initialized.");
 
-            if (GUILayout.Button(steamButtonContent, GUILayout.Height(30f)))
+            if (GUILayout.Button(steamButtonContent, GUILayout.Height(28f)))
             {
+                SavePlayerName();
                 steamLobby.HostLobby();
+            }
+
+            GUILayout.Space(6f);
+            GUILayout.Label("Steam Lobby ID:");
+            _lobbyIdInput = GUILayout.TextField(_lobbyIdInput);
+
+            GUIContent joinLobbyButtonContent = new GUIContent(
+                "Join Steam Lobby",
+                steamReady
+                    ? "Join an active Steam Lobby using its 64-bit Lobby ID."
+                    : "Disabled: Steam client is not running or AppID 480 is not initialized.");
+
+            if (GUILayout.Button(joinLobbyButtonContent, GUILayout.Height(28f)))
+            {
+                SavePlayerName();
+                steamLobby.JoinLobbyById(_lobbyIdInput);
             }
 
             GUI.enabled = prevEnabled;
@@ -190,14 +255,19 @@ namespace RivalFirms
             {
                 GUILayout.Label(GUI.tooltip, _tooltipStyle);
             }
+            else if (steamLobby != null && !string.IsNullOrEmpty(steamLobby.LastStatusMessage))
+            {
+                GUILayout.Label(steamLobby.LastStatusMessage, _tooltipStyle);
+            }
 
             GUILayout.EndArea();
         }
 
         private void DrawConnectedHud()
         {
-            const float width = 310f;
-            const float height = 165f;
+            bool showSteamControls = networkManager.IsUsingSteamTransport && steamLobby != null;
+            const float width = 320f;
+            float height = showSteamControls ? 225f : 165f;
             Rect panelRect = new Rect(16f, 16f, width, height);
 
             GUI.Box(panelRect, string.Empty);
@@ -234,6 +304,32 @@ namespace RivalFirms
             GUILayout.Label("Controls: WASD Move | Shift Sprint | Ctrl/C Crouch");
             GUILayout.Label("E Interact | M Mute Voice | Esc Cursor");
 
+            if (showSteamControls)
+            {
+                GUILayout.Space(6f);
+                bool hasLobbyId = !string.IsNullOrEmpty(steamLobby.CurrentLobbyIdString);
+                string lobbyDisplay = hasLobbyId ? steamLobby.CurrentLobbyIdString : "Pending...";
+                GUILayout.Label($"Steam Lobby: {lobbyDisplay}", _tooltipStyle);
+
+                GUILayout.BeginHorizontal();
+                bool prevEnabled = GUI.enabled;
+                GUI.enabled = steamLobby.IsInLobby;
+                if (GUILayout.Button("Invite Steam Friends", GUILayout.Height(24f)))
+                {
+                    steamLobby.OpenInviteOverlay();
+                }
+
+                GUI.enabled = hasLobbyId;
+                string copyLabel = Time.unscaledTime < _copiedNoticeUntil ? "Copied!" : "Copy Lobby ID";
+                if (GUILayout.Button(copyLabel, GUILayout.Height(24f)))
+                {
+                    GUIUtility.systemCopyBuffer = steamLobby.CurrentLobbyIdString;
+                    _copiedNoticeUntil = Time.unscaledTime + 2f;
+                }
+                GUI.enabled = prevEnabled;
+                GUILayout.EndHorizontal();
+            }
+
             GUILayout.Space(6f);
             if (local == null || !local.IsCursorLocked)
             {
@@ -258,7 +354,10 @@ namespace RivalFirms
                         networkManager.StopServer();
                     }
 
-                    steamLobby?.LeaveLobby();
+                    if (steamLobby != null)
+                    {
+                        steamLobby.LeaveLobby();
+                    }
                 }
                 GUILayout.EndHorizontal();
             }

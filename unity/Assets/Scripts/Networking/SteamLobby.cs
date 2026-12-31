@@ -26,6 +26,7 @@ namespace RivalFirms
 #endif
 
         public string LastStatusMessage { get; private set; } = string.Empty;
+        public string CurrentLobbyIdString { get; private set; } = string.Empty;
 
         public bool IsSteamAvailable
         {
@@ -129,6 +130,75 @@ namespace RivalFirms
         }
 
         /// <summary>
+        /// Opens the Steam Friends invite dialog for the active lobby.
+        /// </summary>
+        public void OpenInviteOverlay()
+        {
+#if !DISABLESTEAMWORKS
+            if (!SteamManager.Initialized)
+            {
+                LastStatusMessage = "Cannot open invite overlay: Steam is not running.";
+                Debug.LogWarning($"[SteamLobby] {LastStatusMessage}", this);
+                return;
+            }
+
+            if (_currentLobbyId == CSteamID.Nil)
+            {
+                LastStatusMessage = "Cannot open invite overlay: not currently in a Steam lobby.";
+                Debug.LogWarning($"[SteamLobby] {LastStatusMessage}", this);
+                return;
+            }
+
+            SteamFriends.ActivateGameOverlayInviteDialog(_currentLobbyId);
+            LastStatusMessage = "Opened Steam invite overlay.";
+#else
+            LastStatusMessage = "Steamworks is disabled on this platform.";
+            Debug.LogWarning($"[SteamLobby] {LastStatusMessage}", this);
+#endif
+        }
+
+        /// <summary>
+        /// Joins a Steam lobby directly by its numeric 64-bit Steam Lobby ID.
+        /// </summary>
+        public void JoinLobbyById(string lobbyIdText)
+        {
+#if !DISABLESTEAMWORKS
+            if (!SteamManager.Initialized)
+            {
+                LastStatusMessage = "Cannot join Steam lobby: Steam is not running.";
+                Debug.LogWarning($"[SteamLobby] {LastStatusMessage}", this);
+                return;
+            }
+
+            string trimmed = string.IsNullOrWhiteSpace(lobbyIdText) ? string.Empty : lobbyIdText.Trim();
+            if (!ulong.TryParse(trimmed, out ulong parsedId) || parsedId == 0UL)
+            {
+                LastStatusMessage = "Invalid Steam Lobby ID. Enter a numeric Steam Lobby ID.";
+                Debug.LogWarning($"[SteamLobby] {LastStatusMessage}", this);
+                return;
+            }
+
+            if (networkManager == null)
+            {
+                networkManager = FindAnyObjectByType<RivalFirmsNetworkManager>();
+            }
+
+            if (networkManager == null || !networkManager.UseSteamTransport())
+            {
+                LastStatusMessage = "Failed to activate FizzySteamworks transport.";
+                Debug.LogWarning($"[SteamLobby] {LastStatusMessage}", this);
+                return;
+            }
+
+            LastStatusMessage = $"Joining Steam lobby {parsedId}...";
+            SteamMatchmaking.JoinLobby(new CSteamID(parsedId));
+#else
+            LastStatusMessage = "Steamworks is disabled on this platform.";
+            Debug.LogWarning($"[SteamLobby] {LastStatusMessage}", this);
+#endif
+        }
+
+        /// <summary>
         /// Leaves the current Steam lobby if joined.
         /// </summary>
         public void LeaveLobby()
@@ -141,6 +211,7 @@ namespace RivalFirms
 
             _currentLobbyId = CSteamID.Nil;
 #endif
+            CurrentLobbyIdString = string.Empty;
         }
 
 #if !DISABLESTEAMWORKS
@@ -165,6 +236,9 @@ namespace RivalFirms
             }
 
             _currentLobbyId = new CSteamID(callback.m_ulSteamIDLobby);
+            CurrentLobbyIdString = _currentLobbyId != CSteamID.Nil
+                ? _currentLobbyId.m_SteamID.ToString()
+                : string.Empty;
             networkManager.StartHost();
 
             SteamMatchmaking.SetLobbyData(
@@ -194,6 +268,9 @@ namespace RivalFirms
         private void OnLobbyEntered(LobbyEnter_t callback)
         {
             _currentLobbyId = new CSteamID(callback.m_ulSteamIDLobby);
+            CurrentLobbyIdString = _currentLobbyId != CSteamID.Nil
+                ? _currentLobbyId.m_SteamID.ToString()
+                : string.Empty;
 
             if (NetworkServer.active)
             {

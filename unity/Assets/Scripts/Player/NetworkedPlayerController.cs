@@ -1,6 +1,12 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Mirror;
+using RivalFirms.Voice;
+#if !DISABLESTEAMWORKS
+using Steamworks;
+#endif
+using Unity.Services.Vivox;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -45,6 +51,9 @@ namespace RivalFirms
 
         [SyncVar]
         public string displayName = "Employee";
+
+        [SyncVar(hook = nameof(OnVivoxIdChanged))]
+        public string vivoxPlayerId = string.Empty;
 
         /// <summary>
         /// Fired on the owning client when the server responds to a trade, email flag, or takeover request.
@@ -112,6 +121,7 @@ namespace RivalFirms
         private FirmId _disguiseFirmOverride = FirmId.None;
         private bool _cursorLocked;
         private bool _inputsInitialized;
+        private Coroutine _vivoxIdSyncCoroutine;
 
         /// <summary>
         /// Head/camera pivot transform used for Vivox 3D voice positioning and occlusion raycasts.
@@ -248,6 +258,15 @@ namespace RivalFirms
             if (!isLocalPlayer)
             {
                 SetLocalRigActive(false);
+
+                if (!string.IsNullOrEmpty(vivoxPlayerId))
+                {
+                    VoiceOcclusionController occlusion = FindAnyObjectByType<VoiceOcclusionController>();
+                    if (occlusion != null)
+                    {
+                        occlusion.RegisterRemotePlayer(vivoxPlayerId, HeadTransform);
+                    }
+                }
             }
         }
 
@@ -260,6 +279,23 @@ namespace RivalFirms
             InitializeInputActions();
             SetCursorLocked(true);
             ApplyEffectiveFirmVisualColor();
+
+            if (VivoxProximityVoiceManager.Instance != null)
+            {
+                VivoxProximityVoiceManager.Instance.SetLocalPlayerTransform(HeadTransform);
+            }
+
+            TrySyncLocalVivoxPlayerId();
+            if (string.IsNullOrEmpty(vivoxPlayerId))
+            {
+                _vivoxIdSyncCoroutine = StartCoroutine(SyncVivoxIdWhenReadyRoutine());
+            }
+
+            string preferredName = ResolvePreferredDisplayName();
+            if (!string.IsNullOrEmpty(preferredName))
+            {
+                CmdSetDisplayName(preferredName);
+            }
         }
 
         public override void OnStopLocalPlayer()
@@ -268,6 +304,17 @@ namespace RivalFirms
             if (LocalPlayer == this)
             {
                 LocalPlayer = null;
+            }
+
+            if (_vivoxIdSyncCoroutine != null)
+            {
+                StopCoroutine(_vivoxIdSyncCoroutine);
+                _vivoxIdSyncCoroutine = null;
+            }
+
+            if (VivoxProximityVoiceManager.Instance != null)
+            {
+                VivoxProximityVoiceManager.Instance.ClearLocalPlayerTransform(HeadTransform);
             }
 
             DisposeInputActions();
@@ -280,6 +327,26 @@ namespace RivalFirms
             if (LocalPlayer == this)
             {
                 LocalPlayer = null;
+            }
+
+            if (_vivoxIdSyncCoroutine != null)
+            {
+                StopCoroutine(_vivoxIdSyncCoroutine);
+                _vivoxIdSyncCoroutine = null;
+            }
+
+            if (isLocalPlayer && VivoxProximityVoiceManager.Instance != null)
+            {
+                VivoxProximityVoiceManager.Instance.ClearLocalPlayerTransform(HeadTransform);
+            }
+
+            if (!isLocalPlayer && !string.IsNullOrEmpty(vivoxPlayerId))
+            {
+                VoiceOcclusionController occlusion = FindAnyObjectByType<VoiceOcclusionController>();
+                if (occlusion != null)
+                {
+                    occlusion.UnregisterRemotePlayer(vivoxPlayerId);
+                }
             }
 
             DisposeInputActions();
@@ -1061,6 +1128,221 @@ namespace RivalFirms
         public void TargetTradeFeedback(NetworkConnectionToClient target, bool success, string message)
         {
             OnTradeFeedback?.Invoke(success, message);
+        }
+
+        [Command]
+        public void CmdSetVivoxPlayerId(string id)
+        {
+            string cleaned = string.IsNullOrWhiteSpace(id) ? string.Empty : id.Trim();
+            if (cleaned.Length > 128)
+            {
+                cleaned = cleaned.Substring(0, 128);
+            }
+
+            vivoxPlayerId = cleaned;
+        }
+
+        [Command]
+        public void CmdSetDisplayName(string newName)
+        {
+            if (string.IsNullOrWhiteSpace(newName))
+            {
+                return;
+            }
+
+            string cleaned = newName.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
+            if (string.IsNullOrEmpty(cleaned))
+            {
+                return;
+            }
+
+            if (cleaned.Length > 24)
+            {
+                cleaned = cleaned.Substring(0, 24).TrimEnd();
+            }
+
+            if (!string.IsNullOrEmpty(cleaned))
+            {
+                displayName = cleaned;
+            }
+        }
+
+        [Command]
+        public void CmdSwitchFirm(FirmId desiredFirm)
+        {
+            if (desiredFirm != FirmId.FirmA && desiredFirm != FirmId.FirmB)
+            {
+                return;
+            }
+
+            if (MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase != MatchPhase.Lobby)
+            {
+                if (connectionToClient != null)
+                {
+                    TargetTradeFeedback(connectionToClient, false, "You can only switch firms during the Lobby phase.");
+                }
+                return;
+            }
+
+            if (firmId == desiredFirm)
+            {
+                return;
+            }
+
+            firmId = desiredFirm;
+            role = ServerPickRoleForFirm(desiredFirm, netId);
+
+            Transform spawnPoint = ServerFindFirmSpawnPoint(desiredFirm, netId);
+            if (spawnPoint != null && connectionToClient != null)
+            {
+                TargetTeleport(connectionToClient, spawnPoint.position, spawnPoint.rotation);
+            }
+        }
+
+        [Server]
+        private static FirmRole ServerPickRoleForFirm(FirmId targetFirm, uint excludeNetId)
+        {
+            bool hasBoss = false;
+            bool hasIT = false;
+
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity == null || identity.netId == excludeNetId)
+                {
+                    continue;
+                }
+
+                if (!identity.TryGetComponent(out NetworkedPlayerController other) || other.firmId != targetFirm)
+                {
+                    continue;
+                }
+
+                if (other.role == FirmRole.Boss)
+                {
+                    hasBoss = true;
+                }
+                else if (other.role == FirmRole.ITHacker)
+                {
+                    hasIT = true;
+                }
+            }
+
+            if (!hasBoss)
+            {
+                return FirmRole.Boss;
+            }
+
+            if (!hasIT)
+            {
+                return FirmRole.ITHacker;
+            }
+
+            return FirmRole.Analyst;
+        }
+
+        [Server]
+        private static Transform ServerFindFirmSpawnPoint(FirmId targetFirm, uint seedNetId)
+        {
+            string prefix = targetFirm == FirmId.FirmA ? "Spawn_FirmA_" : "Spawn_FirmB_";
+            string tagName = targetFirm == FirmId.FirmA ? "Spawn_FirmA" : "Spawn_FirmB";
+
+            Transform[] allTransforms = FindObjectsByType<Transform>();
+            List<Transform> matches = new List<Transform>(6);
+
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null)
+                {
+                    continue;
+                }
+
+                if (t.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(t.gameObject.tag, tagName, StringComparison.OrdinalIgnoreCase))
+                {
+                    matches.Add(t);
+                }
+            }
+
+            if (matches.Count == 0)
+            {
+                return null;
+            }
+
+            matches.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            int index = (int)(seedNetId % (uint)matches.Count);
+            return matches[index];
+        }
+
+        private void TrySyncLocalVivoxPlayerId()
+        {
+            if (!isLocalPlayer)
+            {
+                return;
+            }
+
+            string signedInId = VivoxService.Instance != null ? VivoxService.Instance.SignedInPlayerId : string.Empty;
+            if (!string.IsNullOrEmpty(signedInId) && signedInId != vivoxPlayerId)
+            {
+                CmdSetVivoxPlayerId(signedInId);
+            }
+        }
+
+        private IEnumerator SyncVivoxIdWhenReadyRoutine()
+        {
+            WaitForSecondsRealtime wait = new WaitForSecondsRealtime(1f);
+            while (isLocalPlayer && string.IsNullOrEmpty(vivoxPlayerId))
+            {
+                TrySyncLocalVivoxPlayerId();
+                if (!string.IsNullOrEmpty(vivoxPlayerId))
+                {
+                    break;
+                }
+
+                yield return wait;
+            }
+
+            _vivoxIdSyncCoroutine = null;
+        }
+
+        private static string ResolvePreferredDisplayName()
+        {
+#if !DISABLESTEAMWORKS
+            if (SteamManager.Initialized)
+            {
+                string persona = SteamFriends.GetPersonaName();
+                if (!string.IsNullOrWhiteSpace(persona))
+                {
+                    return persona;
+                }
+            }
+#endif
+            string saved = PlayerPrefs.GetString("RF_PlayerName", string.Empty);
+            return !string.IsNullOrWhiteSpace(saved) ? saved : string.Empty;
+        }
+
+        private void OnVivoxIdChanged(string oldId, string newId)
+        {
+            if (isLocalPlayer)
+            {
+                return;
+            }
+
+            VoiceOcclusionController occlusion = FindAnyObjectByType<VoiceOcclusionController>();
+            if (occlusion == null)
+            {
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(oldId))
+            {
+                occlusion.UnregisterRemotePlayer(oldId);
+            }
+
+            if (!string.IsNullOrEmpty(newId))
+            {
+                occlusion.RegisterRemotePlayer(newId, HeadTransform);
+            }
         }
 
         private void OnFirmChanged(FirmId oldFirm, FirmId newFirm)

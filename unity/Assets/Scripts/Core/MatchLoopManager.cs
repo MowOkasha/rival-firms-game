@@ -113,9 +113,132 @@ namespace RivalFirms
                 DemotionPoachingManager.Instance.ServerResetForNewMatch();
             }
 
+            ServerResetWorldForNewMatch();
+
             if (SecretRoleManager.Instance != null)
             {
                 SecretRoleManager.Instance.ServerAssignSecretRolesForMatch();
+            }
+        }
+
+        [Server]
+        private void ServerResetWorldForNewMatch()
+        {
+            OfficeDoor[] doors = FindObjectsByType<OfficeDoor>();
+            for (int i = 0; i < doors.Length; i++)
+            {
+                OfficeDoor door = doors[i];
+                if (door == null)
+                {
+                    continue;
+                }
+
+                door.isOpen = false;
+                if (door.backdoorAlarmFirm != FirmId.None)
+                {
+                    door.isLocked = true;
+                }
+            }
+
+            BreakerPanelInteractable[] breakers = FindObjectsByType<BreakerPanelInteractable>();
+            for (int i = 0; i < breakers.Length; i++)
+            {
+                if (breakers[i] != null)
+                {
+                    breakers[i].isPowerCut = false;
+                }
+            }
+
+            BreakroomFireInteractable[] breakroomFires = FindObjectsByType<BreakroomFireInteractable>();
+            for (int i = 0; i < breakroomFires.Length; i++)
+            {
+                BreakroomFireInteractable fire = breakroomFires[i];
+                if (fire != null)
+                {
+                    fire.isOnFire = false;
+                    fire.coffeeSpiked = false;
+                }
+            }
+
+            CoffeeMachineInteractable[] coffeeMachines = FindObjectsByType<CoffeeMachineInteractable>();
+            for (int i = 0; i < coffeeMachines.Length; i++)
+            {
+                if (coffeeMachines[i] != null)
+                {
+                    coffeeMachines[i].isSpiked = false;
+                }
+            }
+
+            PrinterInteractable[] printers = FindObjectsByType<PrinterInteractable>();
+            for (int i = 0; i < printers.Length; i++)
+            {
+                PrinterInteractable printer = printers[i];
+                if (printer != null)
+                {
+                    printer.isJammed = false;
+                    printer.isOnFire = false;
+                }
+            }
+
+            BossBlinds[] blinds = FindObjectsByType<BossBlinds>();
+            for (int i = 0; i < blinds.Length; i++)
+            {
+                if (blinds[i] != null)
+                {
+                    blinds[i].blindsClosed = false;
+                }
+            }
+
+            Transform[] firmASpawns = DiscoverSeatsByPrefix("Spawn_FirmA_");
+            Transform[] firmBSpawns = DiscoverSeatsByPrefix("Spawn_FirmB_");
+            int firmASpawnIdx = 0;
+            int firmBSpawnIdx = 0;
+
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity == null)
+                {
+                    continue;
+                }
+
+                NetworkedPlayerController player = identity.GetComponent<NetworkedPlayerController>();
+                if (player == null)
+                {
+                    continue;
+                }
+
+                if (player.TryGetComponent(out BonkIdentityController bonk))
+                {
+                    bonk.ServerResetBonkState();
+                }
+
+                if (player.TryGetComponent(out PlayerInventory inventory))
+                {
+                    inventory.ServerResetInventoryForNewMatch();
+                }
+
+                player.speedMultiplier = 1f;
+                if (player.connectionToClient != null)
+                {
+                    player.TargetSetSpeedMultiplier(player.connectionToClient, 1f);
+                }
+
+                Transform spawn = null;
+                if (player.firmId == FirmId.FirmA && firmASpawns.Length > 0)
+                {
+                    spawn = firmASpawns[firmASpawnIdx % firmASpawns.Length];
+                    firmASpawnIdx++;
+                }
+                else if (player.firmId == FirmId.FirmB && firmBSpawns.Length > 0)
+                {
+                    spawn = firmBSpawns[firmBSpawnIdx % firmBSpawns.Length];
+                    firmBSpawnIdx++;
+                }
+
+                if (spawn != null && player.connectionToClient != null)
+                {
+                    player.TargetTeleport(player.connectionToClient, spawn.position, spawn.rotation);
+                }
             }
         }
 

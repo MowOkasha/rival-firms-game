@@ -488,6 +488,26 @@ namespace RivalFirms
         }
 
         /// <summary>
+        /// Clears hand, private hidden pocket, disguise, visitor pass, and coffee buffs for a fresh match.
+        /// </summary>
+        [Server]
+        public void ServerResetInventoryForNewMatch()
+        {
+            if (_serverCoffeeSpeedCoroutine != null)
+            {
+                StopCoroutine(_serverCoffeeSpeedCoroutine);
+                _serverCoffeeSpeedCoroutine = null;
+            }
+
+            _serverCoffeeQuality = 0;
+            visibleHandItem = ItemType.None;
+            ServerSetHiddenPocket(ItemType.None);
+            ServerBlowDisguise();
+            visitorPassFirm = FirmId.None;
+            visitorPassExpiresAt = 0d;
+        }
+
+        /// <summary>
         /// Immediately blows any active disguise (timed or stolen identity) and restores normal firm visuals.
         /// </summary>
         [Server]
