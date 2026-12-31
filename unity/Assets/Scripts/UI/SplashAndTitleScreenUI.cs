@@ -531,27 +531,24 @@ namespace RivalFirms
             DrawTrendLine(chartRect, _goldLine, new Color(0.96f, 0.78f, 0.25f, 0.75f), 2f);
 
             // Subtle dark vignette scrim behind the center title card for razor-sharp readability
-            float cardW = Mathf.Min(680f, w - 60f);
-            float cardH = 310f;
+            float cardW = Mathf.Min(560f, w - 60f);
+            float cardH = 220f;
             Rect cardRect = new Rect((w - cardW) * 0.5f, (h - cardH) * 0.5f, cardW, cardH);
-            DrawRect(cardRect, new Color(0.04f, 0.06f, 0.09f, 0.84f));
+            DrawRect(cardRect, new Color(0.04f, 0.06f, 0.09f, 0.86f));
             DrawOutline(cardRect, 2f, new Color(0.95f, 0.78f, 0.28f, 0.85f));
 
-            // Single clean Title + Subtitle + Buttons
+            // Clean minimalist Title + Play Button only
             GUI.Label(new Rect(cardRect.x, cardRect.y + 24f, cardRect.width, 96f), "STOCK & AWE", _gameTitleStyle);
-            GUI.Label(new Rect(cardRect.x + 20f, cardRect.y + 120f, cardRect.width - 40f, 30f),
-                "JK Morgan vs. Coldman Snacks  —  Hostile Takeovers & Workplace Sabotage", _gameSubStyle);
-            GUI.Label(new Rect(cardRect.x, cardRect.y + 150f, cardRect.width, 24f), "by OKSH studios", _hintStyle);
 
             float btnW = 240f;
-            float btnH = 52f;
-            if (GUI.Button(new Rect((w - btnW) * 0.5f, cardRect.y + 190f, btnW, btnH), "PLAY", _playBtnStyle))
+            float btnH = 54f;
+            if (GUI.Button(new Rect((w - btnW) * 0.5f, cardRect.y + 132f, btnW, btnH), "PLAY", _playBtnStyle))
             {
                 DismissToConnectionHud();
             }
 
 #if !UNITY_EDITOR
-            if (GUI.Button(new Rect((w - 150f) * 0.5f, cardRect.y + 252f, 150f, 34f), "QUIT", _quitBtnStyle))
+            if (GUI.Button(new Rect((w - 140f) * 0.5f, cardRect.y + cardH + 14f, 140f, 34f), "QUIT", _quitBtnStyle))
             {
                 Application.Quit();
             }
