@@ -266,6 +266,7 @@ namespace RivalFirms
                 Event.current.Use();
             }
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
@@ -292,7 +293,7 @@ namespace RivalFirms
         private void DrawHeader()
         {
             FirmId firm = _activeMonitor.ownerFirm;
-            string firmLabel = firm == FirmId.FirmA ? "FIRM A" : (firm == FirmId.FirmB ? "FIRM B" : "CORPORATE");
+            string firmLabel = firm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(firm);
 
             GUILayout.BeginVertical(_headerStyle);
             GUILayout.BeginHorizontal();
@@ -368,7 +369,7 @@ namespace RivalFirms
 
             GUILayout.BeginVertical(_panelStyle, GUILayout.Width(columnWidth), GUILayout.ExpandHeight(true));
             GUILayout.Label("RECENT ID BADGE SWIPE LOG", _sectionStyle);
-            GUILayout.Label($"Front Door Keycard Access ({firm})", _metaStyle);
+            GUILayout.Label($"Front Door Keycard Access ({FirmNames.Get(firm)})", _metaStyle);
             GUILayout.Space(8f);
 
             SyncList<string> logs = FirmSystemsManager.Instance != null
@@ -415,17 +416,20 @@ namespace RivalFirms
             _headerStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 10, 10) };
             _headerStyle.normal.background = _headerBgTex;
 
-            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold };
+            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Normal };
             _titleStyle.normal.textColor = new Color(0.84f, 0.94f, 1f, 1f);
+            UiTheme.ApplyDisplayFont(_titleStyle);
 
-            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold };
+            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Normal };
             _sectionStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_sectionStyle);
 
             _panelStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 10, 10) };
             _panelStyle.normal.background = _panelBgTex;
 
-            _logEntryStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true };
+            _logEntryStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true };
             _logEntryStyle.normal.textColor = new Color(0.84f, 0.92f, 0.88f, 1f);
+            UiTheme.ApplyMonoFont(_logEntryStyle);
 
             _metaStyle = new GUIStyle(GUI.skin.label) { fontSize = 11 };
             _metaStyle.normal.textColor = new Color(0.64f, 0.72f, 0.78f, 1f);
@@ -437,9 +441,11 @@ namespace RivalFirms
                 alignment = TextAnchor.MiddleCenter
             };
             _offlineStyle.normal.textColor = new Color(0.92f, 0.40f, 0.35f, 1f);
+            UiTheme.ApplyMonoFont(_offlineStyle);
 
             _recBadgeStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold };
             _recBadgeStyle.normal.textColor = new Color(1f, 0.28f, 0.26f, 1f);
+            UiTheme.ApplyMonoFont(_recBadgeStyle);
 
             _camBtnActiveStyle = CreateButtonStyle(_camBtnActiveTex, 11, FontStyle.Bold);
             _camBtnInactiveStyle = CreateButtonStyle(_camBtnInactiveTex, 11, FontStyle.Normal);

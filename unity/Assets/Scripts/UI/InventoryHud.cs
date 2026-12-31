@@ -73,6 +73,7 @@ namespace RivalFirms
 
             SlapController slap = local.GetComponent<SlapController>();
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             const float totalWidth = 520f;
@@ -135,65 +136,59 @@ namespace RivalFirms
                 return;
             }
 
-            float pillsWidth = Mathf.Max(width, 760f);
-            float pillsX = (Screen.width - pillsWidth) * 0.5f;
+            // Use fixed GUI.Label rects (no GUILayout) so status timers expiring between
+            // EventType.Layout and EventType.Repaint can never mismatch IMGUI control counts.
+            const float pillHeight = 22f;
+            const float pillGap = 8f;
 
-            GUILayout.BeginArea(new Rect(pillsX, y, pillsWidth, 26f));
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-
-            bool drewAny = false;
-
+            string pill0Text = null;
+            GUIStyle pill0Style = null;
             if (hasStolenIdentity)
             {
-                GUILayout.Label(
-                    $"STOLEN IDENTITY: {inventory.disguisedDisplayName} ({inventory.disguisedAsFirm})",
-                    _stolenIdentityPillStyle,
-                    GUILayout.Height(22f));
-                drewAny = true;
+                pill0Text = $"STOLEN IDENTITY: {inventory.disguisedDisplayName} ({FirmNames.Get(inventory.disguisedAsFirm)})";
+                pill0Style = _stolenIdentityPillStyle;
             }
             else if (hasTempDisguise)
             {
-                string firmName = inventory.disguisedAsFirm == FirmId.FirmA ? "FIRM A" : "FIRM B";
-                GUILayout.Label(
-                    $"DISGUISED AS {firmName} ({Mathf.CeilToInt(inventory.DisguiseTimeRemaining)}s)",
-                    _disguisePillStyle,
-                    GUILayout.Height(22f));
-                drewAny = true;
+                pill0Text = $"DISGUISED AS {FirmNames.GetUpper(inventory.disguisedAsFirm)} ({Mathf.CeilToInt(inventory.DisguiseTimeRemaining)}s)";
+                pill0Style = _disguisePillStyle;
             }
 
+            string pill1Text = null;
             if (hasVisitorPass)
             {
-                if (drewAny)
-                {
-                    GUILayout.Space(8f);
-                }
-
-                string passFirmLabel = activeVisitorPassFirm == FirmId.FirmA ? "Firm A" : "Firm B";
                 int secsRemaining = Mathf.CeilToInt(inventory.VisitorPassTimeRemaining);
-                GUILayout.Label(
-                    $"VISITOR PASS ({passFirmLabel} — {secsRemaining}s)",
-                    _visitorPassPillStyle,
-                    GUILayout.Height(22f));
-                drewAny = true;
+                pill1Text = $"VISITOR PASS ({FirmNames.Get(activeVisitorPassFirm)} — {secsRemaining}s)";
             }
 
-            if (hasBoost)
+            string pill2Text = hasBoost
+                ? $"PRODUCTIVITY BOOST +25% ({Mathf.CeilToInt(slap.ProductivityBoostRemaining)}s)"
+                : null;
+
+            float w0 = pill0Text != null ? Mathf.Ceil(pill0Style.CalcSize(new GUIContent(pill0Text)).x) + 12f : 0f;
+            float w1 = pill1Text != null ? Mathf.Ceil(_visitorPassPillStyle.CalcSize(new GUIContent(pill1Text)).x) + 12f : 0f;
+            float w2 = pill2Text != null ? Mathf.Ceil(_boostPillStyle.CalcSize(new GUIContent(pill2Text)).x) + 12f : 0f;
+
+            int activeCount = (pill0Text != null ? 1 : 0) + (pill1Text != null ? 1 : 0) + (pill2Text != null ? 1 : 0);
+            float totalRowWidth = w0 + w1 + w2 + Mathf.Max(0, activeCount - 1) * pillGap;
+            float cursorX = (Screen.width - totalRowWidth) * 0.5f;
+
+            if (pill0Text != null)
             {
-                if (drewAny)
-                {
-                    GUILayout.Space(8f);
-                }
-
-                GUILayout.Label(
-                    $"PRODUCTIVITY BOOST +25% ({Mathf.CeilToInt(slap.ProductivityBoostRemaining)}s)",
-                    _boostPillStyle,
-                    GUILayout.Height(22f));
+                GUI.Label(new Rect(cursorX, y, w0, pillHeight), pill0Text, pill0Style);
+                cursorX += w0 + pillGap;
             }
 
-            GUILayout.FlexibleSpace();
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
+            if (pill1Text != null)
+            {
+                GUI.Label(new Rect(cursorX, y, w1, pillHeight), pill1Text, _visitorPassPillStyle);
+                cursorX += w1 + pillGap;
+            }
+
+            if (pill2Text != null)
+            {
+                GUI.Label(new Rect(cursorX, y, w2, pillHeight), pill2Text, _boostPillStyle);
+            }
         }
 
         private void DrawVisibleHandSlot(ItemType item)
@@ -275,10 +270,11 @@ namespace RivalFirms
 
             _slotHeaderStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 10,
-                fontStyle = FontStyle.Bold
+                fontSize = 12,
+                fontStyle = FontStyle.Normal
             };
             _slotHeaderStyle.normal.textColor = new Color(0.65f, 0.80f, 0.98f, 1f);
+            UiTheme.ApplyDisplayFont(_slotHeaderStyle);
 
             _pocketHeaderStyle = new GUIStyle(_slotHeaderStyle);
             _pocketHeaderStyle.normal.textColor = new Color(0.84f, 0.68f, 1f, 1f);
@@ -289,12 +285,14 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold
             };
             _itemNameStyle.normal.textColor = Color.white;
+            UiTheme.ApplyBodyFont(_itemNameStyle);
 
             _actionHintStyle = new GUIStyle(GUI.skin.label)
             {
                 fontSize = 10
             };
             _actionHintStyle.normal.textColor = new Color(0.75f, 0.80f, 0.88f, 1f);
+            UiTheme.ApplyBodyFont(_actionHintStyle);
 
             _footerHintStyle = new GUIStyle(GUI.skin.label)
             {
@@ -302,6 +300,7 @@ namespace RivalFirms
                 alignment = TextAnchor.MiddleCenter
             };
             _footerHintStyle.normal.textColor = new Color(0.82f, 0.87f, 0.94f, 1f);
+            UiTheme.ApplyBodyFont(_footerHintStyle);
 
             _disguisePillStyle = new GUIStyle(GUI.skin.box)
             {

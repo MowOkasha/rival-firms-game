@@ -98,6 +98,8 @@ namespace RivalFirms
 
             if (interactor.connectionToClient != null)
             {
+                TargetPlayCoffeePour(interactor.connectionToClient);
+
                 string cupName = ownerFirm == FirmId.None
                     ? "Café Coffee"
                     : (hasEspresso ? "Premium Espresso" : "Breakroom Coffee");
@@ -105,6 +107,15 @@ namespace RivalFirms
                     interactor.connectionToClient,
                     true,
                     $"Poured {cupName} Cup! Press [R] to drink.");
+            }
+        }
+
+        [TargetRpc]
+        private void TargetPlayCoffeePour(NetworkConnectionToClient target)
+        {
+            if (OfficeAmbienceAndFoleyManager.Instance != null)
+            {
+                OfficeAmbienceAndFoleyManager.Instance.PlayCoffeePour();
             }
         }
 

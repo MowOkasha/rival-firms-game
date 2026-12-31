@@ -255,6 +255,11 @@ namespace RivalFirms
                 _serverCoffeeQuality = 0;
                 visibleHandItem = ItemType.None;
 
+                if (connectionToClient != null)
+                {
+                    TargetPlayCoffeeSip(connectionToClient);
+                }
+
                 if (quality == 1)
                 {
                     ServerApplyCoffeeSpeedEffect(1.35f, 15f);
@@ -667,6 +672,15 @@ namespace RivalFirms
             if (_playerController != null)
             {
                 _playerController.AddCameraTrauma(amount);
+            }
+        }
+
+        [TargetRpc]
+        private void TargetPlayCoffeeSip(NetworkConnectionToClient target)
+        {
+            if (OfficeAmbienceAndFoleyManager.Instance != null)
+            {
+                OfficeAmbienceAndFoleyManager.Instance.PlayCoffeeSip();
             }
         }
 

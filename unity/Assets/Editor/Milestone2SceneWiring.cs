@@ -90,7 +90,7 @@ namespace RivalFirms.Editor
                 scene,
                 "FirmA_Office",
                 FirmId.FirmA,
-                "Firm A",
+                "JK Morgan",
                 -1f,
                 worldTextMat,
                 ref tickersWired,
@@ -102,7 +102,7 @@ namespace RivalFirms.Editor
                 scene,
                 "FirmB_Office",
                 FirmId.FirmB,
-                "Firm B",
+                "Coldman Snacks",
                 +1f,
                 worldTextMat,
                 ref tickersWired,
@@ -436,7 +436,7 @@ namespace RivalFirms.Editor
             textGo.transform.localScale = Vector3.one;
 
             TextMesh tm = textGo.AddComponent<TextMesh>();
-            tm.text = $"LIVE MARKET | {(firmId == FirmId.FirmA ? "FIRM A" : "FIRM B")}\nConnecting to market feed...";
+            tm.text = $"LIVE MARKET | {(firmId == FirmId.FirmA ? "JK MORGAN" : "COLDMAN SNACKS")}\nConnecting to market feed...";
             tm.fontSize = 32;
             tm.characterSize = 0.024f;
             tm.lineSpacing = 0.95f;
@@ -479,7 +479,7 @@ namespace RivalFirms.Editor
             textGo.transform.localScale = Vector3.one;
 
             TextMesh tm = textGo.AddComponent<TextMesh>();
-            tm.text = $"PERFORMANCE BOARD | {(firmId == FirmId.FirmA ? "FIRM A" : "FIRM B")}\nAwaiting trade ledger...";
+            tm.text = $"PERFORMANCE BOARD | {(firmId == FirmId.FirmA ? "JK MORGAN" : "COLDMAN SNACKS")}\nAwaiting trade ledger...";
             tm.fontSize = 32;
             tm.characterSize = 0.022f;
             tm.lineSpacing = 1.05f;

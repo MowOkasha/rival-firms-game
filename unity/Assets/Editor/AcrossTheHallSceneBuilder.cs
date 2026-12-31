@@ -566,7 +566,7 @@ namespace RivalFirms.Editor
                 new Vector3(side * 6.82f, 3.25f, -2.0f), new Vector3(0.12f, 0.55f, 3.6f), accentMat, false);
             CreateWorldLabel($"{firmName}_EntranceLabel", firmRoot,
                 new Vector3(side * 6.72f, 3.25f, -2.0f), isFirmA ? -90f : 90f,
-                isFirmA ? "FIRM A — APEX CAPITAL" : "FIRM B — CRIMSON PARTNERS", 0.25f);
+                isFirmA ? "JK MORGAN" : "COLDMAN SNACKS", 0.25f);
 
             // Back Wall to Maintenance Corridor (z = +10, x: 7..27) with Locked Backdoor in Breaker Closet at x = 24
             // yaw = 180° so local +Z points INTO the Breaker Closet (z < 10), allowing unlockableFromInside

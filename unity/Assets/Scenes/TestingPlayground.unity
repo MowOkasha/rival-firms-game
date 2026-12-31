@@ -282,7 +282,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -311,7 +311,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -386,7 +386,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -415,7 +415,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1048,7 +1048,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -1077,7 +1077,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1152,7 +1152,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -1181,7 +1181,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1256,7 +1256,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -1285,7 +1285,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2543,7 +2543,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -2572,7 +2572,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2894,7 +2894,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 281563683}
-  m_Text: 'BOARDROOM SCREEN | FIRM A
+  m_Text: 'BOARDROOM SCREEN | JK MORGAN
 
     [E] Open Boardroom Strategy & Shop Panel'
   m_OffsetZ: 0
@@ -2906,7 +2906,7 @@ TextMesh:
   m_FontSize: 30
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 757f376cf200d499b95ea22eb74e8e14, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4294965992
@@ -2935,7 +2935,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: edda5446764a7460cb38cdc127e9e579, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3000,7 +3000,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 285190149}
-  m_Text: PRINTER (FIRM A)
+  m_Text: PRINTER (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.050400004
   m_LineSpacing: 1
@@ -3010,7 +3010,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -3039,7 +3039,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4488,7 +4488,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 433794181}
-  m_Text: FIRM B BREAKER
+  m_Text: COLDMAN SNACKS BREAKER
   m_OffsetZ: 0
   m_CharacterSize: 0.0532
   m_LineSpacing: 1
@@ -4498,7 +4498,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -4527,7 +4527,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -5405,7 +5405,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -5434,7 +5434,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -6979,7 +6979,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 668344358}
-  m_Text: 'DUMMY: FIRM B RIVAL'
+  m_Text: 'DUMMY: COLDMAN SNACKS RIVAL'
   m_OffsetZ: 0
   m_CharacterSize: 0.0476
   m_LineSpacing: 1
@@ -6989,7 +6989,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -7018,7 +7018,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -7789,7 +7789,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 715929860}
-  m_Text: 'DUMMY: FIRM B INTERN'
+  m_Text: 'DUMMY: COLDMAN SNACKS INTERN'
   m_OffsetZ: 0
   m_CharacterSize: 0.0476
   m_LineSpacing: 1
@@ -7799,7 +7799,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -7828,7 +7828,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8053,7 +8053,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 734010440}
-  m_Text: SABOTEUR LOCKER (FIRM A)
+  m_Text: SABOTEUR LOCKER (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.050400004
   m_LineSpacing: 1
@@ -8063,7 +8063,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -8092,7 +8092,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8646,7 +8646,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 788561075}
-  m_Text: LIVE STOCK TICKER (FIRM A)
+  m_Text: LIVE STOCK TICKER (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.0616
   m_LineSpacing: 1
@@ -8656,7 +8656,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -8685,7 +8685,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8888,7 +8888,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -8917,7 +8917,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9306,7 +9306,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -9335,7 +9335,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9612,7 +9612,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -9641,7 +9641,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9716,7 +9716,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -9745,7 +9745,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -9810,7 +9810,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 943680689}
-  m_Text: COFFEE (FIRM B)
+  m_Text: COFFEE (COLDMAN SNACKS)
   m_OffsetZ: 0
   m_CharacterSize: 0.0448
   m_LineSpacing: 1
@@ -9820,7 +9820,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -9849,7 +9849,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -10376,7 +10376,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -10405,7 +10405,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -11451,7 +11451,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1054975063}
-  m_Text: PERFORMANCE BOARD (FIRM A)
+  m_Text: PERFORMANCE BOARD (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.0616
   m_LineSpacing: 1
@@ -11461,7 +11461,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -11490,7 +11490,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -11769,7 +11769,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1068294186}
-  m_Text: FIRM B ID DOOR
+  m_Text: COLDMAN SNACKS ID DOOR
   m_OffsetZ: 0
   m_CharacterSize: 0.0616
   m_LineSpacing: 1
@@ -11779,7 +11779,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -11808,7 +11808,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -12169,7 +12169,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -12198,7 +12198,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -12942,7 +12942,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -12971,7 +12971,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -12995,6 +12995,57 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1151057557
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1151057559}
+  - component: {fileID: 1151057558}
+  m_Layer: 0
+  m_Name: AudioSystems
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1151057558
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1151057557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6cdfda25c4634bdb990695f2912140b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.OfficeAmbienceAndFoleyManager
+  officeAmbienceBaseGain: 0.22
+  maintDroneBaseGain: 0.24
+  zoneCrossfadeSpeed: 2.2
+  walkStepInterval: 0.48
+  sprintStepInterval: 0.32
+  crouchStepInterval: 0.62
+  minStepSpeed: 0.35
+--- !u!4 &1151057559
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1151057557}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1154200918
 GameObject:
   m_ObjectHideFlags: 0
@@ -13279,7 +13330,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -13308,7 +13359,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -13765,7 +13816,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -13794,7 +13845,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -15004,7 +15055,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1398090319}
-  m_Text: PERFORMANCE BOARD (FIRM A)
+  m_Text: PERFORMANCE BOARD (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.028
   m_LineSpacing: 1
@@ -15014,7 +15065,7 @@ TextMesh:
   m_FontSize: 28
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 757f376cf200d499b95ea22eb74e8e14, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -15043,7 +15094,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: edda5446764a7460cb38cdc127e9e579, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -15205,7 +15256,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1408729841}
-  m_Text: FIRM A ANALYST PC
+  m_Text: JK MORGAN ANALYST PC
   m_OffsetZ: 0
   m_CharacterSize: 0.0532
   m_LineSpacing: 1
@@ -15215,7 +15266,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -15244,7 +15295,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -15309,7 +15360,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1412684300}
-  m_Text: PRINTER (FIRM B)
+  m_Text: PRINTER (COLDMAN SNACKS)
   m_OffsetZ: 0
   m_CharacterSize: 0.050400004
   m_LineSpacing: 1
@@ -15319,7 +15370,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -15348,7 +15399,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -15485,7 +15536,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -15514,7 +15565,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -15579,7 +15630,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1434270798}
-  m_Text: LIVE STOCK TICKER (FIRM A)
+  m_Text: LIVE STOCK TICKER (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.032
   m_LineSpacing: 1
@@ -15589,7 +15640,7 @@ TextMesh:
   m_FontSize: 32
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 757f376cf200d499b95ea22eb74e8e14, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4294965992
@@ -15618,7 +15669,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: edda5446764a7460cb38cdc127e9e579, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -16179,7 +16230,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1513302351}
-  m_Text: COFFEE (FIRM A)
+  m_Text: COFFEE (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.0448
   m_LineSpacing: 1
@@ -16189,7 +16240,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -16218,7 +16269,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -16738,7 +16789,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -16767,7 +16818,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -17056,7 +17107,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -17085,7 +17136,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -17837,7 +17888,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1751701422}
-  m_Text: FIRM A BOSS MAIN TERMINAL
+  m_Text: JK MORGAN BOSS MAIN TERMINAL
   m_OffsetZ: 0
   m_CharacterSize: 0.0532
   m_LineSpacing: 1
@@ -17847,7 +17898,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -17876,7 +17927,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -17951,7 +18002,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -17980,7 +18031,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -18045,7 +18096,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1753226928}
-  m_Text: 'DUMMY: FIRM A ANALYST'
+  m_Text: 'DUMMY: JK MORGAN ANALYST'
   m_OffsetZ: 0
   m_CharacterSize: 0.0476
   m_LineSpacing: 1
@@ -18055,7 +18106,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -18084,7 +18135,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -18197,7 +18248,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1769950083}
-  m_Text: FIRM B RIVAL ANALYST PC
+  m_Text: COLDMAN SNACKS RIVAL ANALYST PC
   m_OffsetZ: 0
   m_CharacterSize: 0.0532
   m_LineSpacing: 1
@@ -18207,7 +18258,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -18236,7 +18287,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -18401,7 +18452,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -18430,7 +18481,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -18595,7 +18646,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -18624,7 +18675,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -19385,7 +19436,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -19414,7 +19465,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -19489,7 +19540,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -19518,7 +19569,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -19684,7 +19735,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1918779683}
-  m_Text: BREAKROOM FIRE (FIRM A)
+  m_Text: BREAKROOM FIRE (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.050400004
   m_LineSpacing: 1
@@ -19694,7 +19745,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -19723,7 +19774,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -19900,7 +19951,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1924258517}
-  m_Text: IT SERVER TERMINAL (FIRM A)
+  m_Text: IT SERVER TERMINAL (JK MORGAN)
   m_OffsetZ: 0
   m_CharacterSize: 0.050400004
   m_LineSpacing: 1
@@ -19910,7 +19961,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -19939,7 +19990,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -20442,7 +20493,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 757f376cf200d499b95ea22eb74e8e14, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -20471,7 +20522,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: edda5446764a7460cb38cdc127e9e579, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -20763,7 +20814,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2032331403}
-  m_Text: FIRM A BREAKER
+  m_Text: JK MORGAN BREAKER
   m_OffsetZ: 0
   m_CharacterSize: 0.0532
   m_LineSpacing: 1
@@ -20773,7 +20824,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -20802,7 +20853,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -20967,7 +21018,7 @@ TextMesh:
   m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 8951db4a0af604bc8b1c3602cc9849c1, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280556826
@@ -20996,7 +21047,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a4825c995661f49b3839742e16843222, type: 2}
+  - {fileID: 2100000, guid: ebf7c6ca1885b433aa89ab74c92683f7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -22177,3 +22228,4 @@ SceneRoots:
   - {fileID: 1714607731}
   - {fileID: 1124662971}
   - {fileID: 194324988}
+  - {fileID: 1151057559}

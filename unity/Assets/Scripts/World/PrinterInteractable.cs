@@ -250,7 +250,21 @@ namespace RivalFirms
 
             if (player.connectionToClient != null)
             {
+                if (ok)
+                {
+                    TargetPlayPrinterWhir(player.connectionToClient);
+                }
+
                 player.TargetTradeFeedback(player.connectionToClient, ok, feedback);
+            }
+        }
+
+        [TargetRpc]
+        private void TargetPlayPrinterWhir(NetworkConnectionToClient target)
+        {
+            if (OfficeAmbienceAndFoleyManager.Instance != null)
+            {
+                OfficeAmbienceAndFoleyManager.Instance.PlayPrinterWhir();
             }
         }
 

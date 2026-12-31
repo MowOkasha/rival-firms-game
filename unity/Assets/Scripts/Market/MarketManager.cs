@@ -271,7 +271,7 @@ namespace RivalFirms
                     }
                 }
 
-                string firmLabel = finance.firmId == FirmId.FirmA ? "Firm A" : "Firm B";
+                string firmLabel = FirmNames.Get(finance.firmId);
                 string bribeGossip = _bribesToday > 0
                     ? $"\nLobby Gossip: Anonymous whispers say the Lobby Secretary pocketed {_bribesToday} under-the-table bribe(s) for temporary Visitor Keycards yesterday!"
                     : string.Empty;
@@ -362,7 +362,7 @@ namespace RivalFirms
             FirmId actingFirm = player.EffectiveFirm;
             if (actingFirm != FirmId.FirmA && actingFirm != FirmId.FirmB)
             {
-                feedback = "You must belong to Firm A or Firm B to print trade receipts.";
+                feedback = $"You must belong to {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} to print trade receipts.";
                 return false;
             }
 
@@ -437,7 +437,7 @@ namespace RivalFirms
 
             if (forgedFound == 0)
             {
-                feedback = $"Audit clean — no un-leaked forged trades found in {targetFirm}'s books.";
+                feedback = $"Audit clean — no un-leaked forged trades found in {FirmNames.Get(targetFirm)}'s books.";
                 return false;
             }
 
@@ -450,7 +450,7 @@ namespace RivalFirms
             RpcAnnounceScandal(targetFirm, -ScandalEquityPenalty);
             ServerCheckEarlyWinConditions();
 
-            string firmLabel = targetFirm == FirmId.FirmA ? "Firm A" : "Firm B";
+            string firmLabel = FirmNames.Get(targetFirm);
             feedback = $"SCANDAL LEAKED! Exposed {forgedFound} forged trade(s) on {firmLabel} (-${ScandalEquityPenalty:N0} Equity)!";
             return true;
         }
@@ -478,7 +478,7 @@ namespace RivalFirms
 
             ServerRecordDailyStat("bailout");
 
-            string firmLabel = offenderFirm == FirmId.FirmA ? "FIRM A" : (offenderFirm == FirmId.FirmB ? "FIRM B" : "CORPORATE");
+            string firmLabel = offenderFirm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(offenderFirm);
             string offenderLabel = string.IsNullOrWhiteSpace(offenderName) ? "THEIR SABOTEUR" : offenderName.ToUpperInvariant();
             RpcAnnounceHeadline($"CAUGHT RED-HANDED! {firmLabel} PAID ${amount:N0} BAILOUT FOR {offenderLabel}!");
 
@@ -495,7 +495,7 @@ namespace RivalFirms
         [ClientRpc]
         private void RpcAnnounceScandal(FirmId targetFirm, float equityDelta)
         {
-            string firmLabel = targetFirm == FirmId.FirmA ? "FIRM A" : (targetFirm == FirmId.FirmB ? "FIRM B" : "CORPORATE");
+            string firmLabel = targetFirm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(targetFirm);
             string sign = equityDelta < 0f ? "-" : "+";
             LastScandalHeadline = $"BREAKING SCANDAL: {firmLabel} CAUGHT COOKING THE BOOKS! ({sign}${Mathf.Abs(equityDelta):N0} EQUITY)";
             ScandalBannerUntil = Time.time + ScandalBannerDurationSeconds;
@@ -545,7 +545,7 @@ namespace RivalFirms
             int firmIndex = GetFirmIndex(actingFirm);
             if (firmIndex < 0 || firmIndex >= FirmFinances.Count)
             {
-                feedback = "You must belong to Firm A or Firm B to trade.";
+                feedback = $"You must belong to {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} to trade.";
                 return false;
             }
 
@@ -752,7 +752,7 @@ namespace RivalFirms
                 GameplaySfxManager.Instance.RpcPlayEmailDing(targetFirm);
             }
 
-            feedback = $"Injected forged {(fakeSurge ? "SURGE" : "CRASH")} tip for {stock.ticker} into {targetFirm} inbox!";
+            feedback = $"Injected forged {(fakeSurge ? "SURGE" : "CRASH")} tip for {stock.ticker} into {FirmNames.Get(targetFirm)} inbox!";
             return true;
         }
 

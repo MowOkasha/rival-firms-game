@@ -406,12 +406,7 @@ namespace RivalFirms
 
         private static string FormatFirmName(FirmId firm)
         {
-            return firm switch
-            {
-                FirmId.FirmA => "Firm A",
-                FirmId.FirmB => "Firm B",
-                _ => "Unassigned"
-            };
+            return firm == FirmId.None ? "Unassigned" : FirmNames.Get(firm);
         }
 
         // ------------------------------------------------------------------
@@ -713,12 +708,7 @@ namespace RivalFirms
                 return $"{tag} ({name})";
             }
 
-            string firmTag = sender.firmId switch
-            {
-                FirmId.FirmA => "FIRM A",
-                FirmId.FirmB => "FIRM B",
-                _ => "HANDLER"
-            };
+            string firmTag = sender.firmId == FirmId.None ? "HANDLER" : FirmNames.GetUpper(sender.firmId);
             return $"{firmTag} BOSS";
         }
 

@@ -191,6 +191,7 @@ namespace RivalFirms
                 return;
             }
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             DrawTopHudBar(match);
@@ -223,7 +224,7 @@ namespace RivalFirms
             FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
 
-            const float barWidth = 680f;
+            const float barWidth = 740f;
             float barHeight = 82f;
             bool canTakeover = CanExecuteHostileTakeover(match, market, local, firmA, firmB);
             bool showLobbyBar = match.currentPhase == MatchPhase.Lobby && (local != null || NetworkServer.active);
@@ -271,10 +272,10 @@ namespace RivalFirms
 
             GUILayout.Space(4f);
 
-            // Row 2: Firm A Net Worth vs Firm B Net Worth + Local Role
+            // Row 2: Firm Net Worth comparison + Local Role
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"FIRM A: ${firmA.netWorth:N0}", _firmAStyle, GUILayout.Width(195f));
-            GUILayout.Label($"FIRM B: ${firmB.netWorth:N0}", _firmBStyle, GUILayout.Width(195f));
+            GUILayout.Label($"{FirmNames.GetUpper(FirmId.FirmA)}: ${firmA.netWorth:N0}", _firmAStyle, GUILayout.Width(240f));
+            GUILayout.Label($"{FirmNames.GetUpper(FirmId.FirmB)}: ${firmB.netWorth:N0}", _firmBStyle, GUILayout.Width(260f));
             GUILayout.FlexibleSpace();
 
             string roleLabel = local != null ? FormatRoleLabel(local.role) : "Spectator";
@@ -292,7 +293,7 @@ namespace RivalFirms
                     bool prevEnabled = GUI.enabled;
 
                     GUI.enabled = local.firmId != FirmId.FirmA;
-                    if (GUILayout.Button("Join Firm A", _hostBtnStyle, GUILayout.Width(118f), GUILayout.Height(28f)))
+                    if (GUILayout.Button($"Join {FirmNames.Get(FirmId.FirmA)}", _hostBtnStyle, GUILayout.Width(148f), GUILayout.Height(28f)))
                     {
                         local.CmdSwitchFirm(FirmId.FirmA);
                     }
@@ -300,7 +301,7 @@ namespace RivalFirms
                     GUILayout.Space(6f);
 
                     GUI.enabled = local.firmId != FirmId.FirmB;
-                    if (GUILayout.Button("Join Firm B", _dangerBtnStyle, GUILayout.Width(118f), GUILayout.Height(28f)))
+                    if (GUILayout.Button($"Join {FirmNames.Get(FirmId.FirmB)}", _dangerBtnStyle, GUILayout.Width(164f), GUILayout.Height(28f)))
                     {
                         local.CmdSwitchFirm(FirmId.FirmB);
                     }
@@ -422,11 +423,11 @@ namespace RivalFirms
 
             _boardroomScrollPos = GUILayout.BeginScrollView(_boardroomScrollPos);
 
-            // Firm A & Firm B P/L cards side-by-side
+            // Rival Firms P/L cards side-by-side
             GUILayout.BeginHorizontal();
-            DrawFirmDaySummaryCard("FIRM A", firmA, new Color(0.45f, 0.72f, 1f, 1f));
+            DrawFirmDaySummaryCard(FirmNames.GetUpper(FirmId.FirmA), firmA, FirmNames.GetUiTextColor(FirmId.FirmA));
             GUILayout.Space(12f);
-            DrawFirmDaySummaryCard("FIRM B", firmB, new Color(1f, 0.45f, 0.45f, 1f));
+            DrawFirmDaySummaryCard(FirmNames.GetUpper(FirmId.FirmB), firmB, FirmNames.GetUiTextColor(FirmId.FirmB));
             GUILayout.EndHorizontal();
 
             GUILayout.Space(10f);
@@ -445,7 +446,7 @@ namespace RivalFirms
                 for (int i = 0; i < count; i++)
                 {
                     TradeRecord t = _dayTradesBuffer[i];
-                    string firmTag = t.firmId == FirmId.FirmA ? "Firm A" : (t.firmId == FirmId.FirmB ? "Firm B" : "Firm");
+                    string firmTag = t.firmId == FirmId.None ? "Firm" : FirmNames.Get(t.firmId);
                     string action = t.isBuy ? "BUY" : "SELL";
                     string mega = t.isMegaBet ? " [MEGA]" : string.Empty;
                     GUILayout.Label(
@@ -555,7 +556,7 @@ namespace RivalFirms
                     }
 
                     GUILayout.BeginHorizontal();
-                    string rivalTag = intern.firmId == FirmId.FirmA ? "Firm A" : "Firm B";
+                    string rivalTag = FirmNames.Get(intern.firmId);
                     GUILayout.Label($"[{rivalTag}] {intern.displayName}  (Intern)", _bodyStyle);
                     GUILayout.FlexibleSpace();
                     if (GUILayout.Button("Poach", _poachBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
@@ -696,21 +697,18 @@ namespace RivalFirms
             GUI.Box(panelRect, GUIContent.none, _panelStyle);
             GUILayout.BeginArea(new Rect(panelRect.x + 20f, panelRect.y + 18f, panelRect.width - 40f, panelRect.height - 36f));
 
-            string winnerHeadline = match.winningFirm switch
-            {
-                FirmId.FirmA => "FIRM A WINS THE FISCAL QUARTER!",
-                FirmId.FirmB => "FIRM B WINS THE FISCAL QUARTER!",
-                _ => "FISCAL QUARTER ENDED IN A TIE!"
-            };
+            string winnerHeadline = match.winningFirm == FirmId.None
+                ? "FISCAL QUARTER ENDED IN A TIE!"
+                : $"{FirmNames.GetUpper(match.winningFirm)} WINS THE FISCAL QUARTER!";
 
             GUILayout.Label(winnerHeadline, _overlayTitleStyle);
             GUILayout.Label($"Victory Condition: {FormatWinReason(match.winReason)}", _overlaySubtitleStyle);
             GUILayout.Space(12f);
 
             GUILayout.BeginHorizontal();
-            DrawFinalBreakdownCard("FIRM A", firmA, new Color(0.45f, 0.72f, 1f, 1f));
+            DrawFinalBreakdownCard(FirmNames.GetUpper(FirmId.FirmA), firmA, FirmNames.GetUiTextColor(FirmId.FirmA));
             GUILayout.Space(12f);
-            DrawFinalBreakdownCard("FIRM B", firmB, new Color(1f, 0.45f, 0.45f, 1f));
+            DrawFinalBreakdownCard(FirmNames.GetUpper(FirmId.FirmB), firmB, FirmNames.GetUiTextColor(FirmId.FirmB));
             GUILayout.EndHorizontal();
 
             GUILayout.Space(12f);
@@ -893,10 +891,11 @@ namespace RivalFirms
 
             _phaseStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 14,
-                fontStyle = FontStyle.Bold
+                fontSize = 18,
+                fontStyle = FontStyle.Normal
             };
             _phaseStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_phaseStyle);
 
             _timerStyle = new GUIStyle(GUI.skin.label)
             {
@@ -904,20 +903,23 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold
             };
             _timerStyle.normal.textColor = new Color(0.98f, 0.86f, 0.36f, 1f);
+            UiTheme.ApplyMonoFont(_timerStyle);
 
             _firmAStyle = new GUIStyle(GUI.skin.label)
             {
                 fontSize = 13,
                 fontStyle = FontStyle.Bold
             };
-            _firmAStyle.normal.textColor = new Color(0.45f, 0.72f, 1f, 1f);
+            _firmAStyle.normal.textColor = FirmNames.GetUiTextColor(FirmId.FirmA);
+            UiTheme.ApplyMonoFont(_firmAStyle);
 
             _firmBStyle = new GUIStyle(GUI.skin.label)
             {
                 fontSize = 13,
                 fontStyle = FontStyle.Bold
             };
-            _firmBStyle.normal.textColor = new Color(1f, 0.45f, 0.45f, 1f);
+            _firmBStyle.normal.textColor = FirmNames.GetUiTextColor(FirmId.FirmB);
+            UiTheme.ApplyMonoFont(_firmBStyle);
 
             _roleStyle = new GUIStyle(GUI.skin.label)
             {
@@ -937,12 +939,13 @@ namespace RivalFirms
 
             _scandalBannerStyle = new GUIStyle(GUI.skin.box)
             {
-                fontSize = 15,
-                fontStyle = FontStyle.Bold,
+                fontSize = 18,
+                fontStyle = FontStyle.Normal,
                 alignment = TextAnchor.MiddleCenter
             };
             _scandalBannerStyle.normal.background = _scandalBannerTex;
             _scandalBannerStyle.normal.textColor = new Color(1f, 0.94f, 0.52f, 1f);
+            UiTheme.ApplyDisplayFont(_scandalBannerStyle);
 
             _burnerBadgeStyle = new GUIStyle(GUI.skin.box)
             {
@@ -967,11 +970,12 @@ namespace RivalFirms
 
             _overlayTitleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 20,
-                fontStyle = FontStyle.Bold,
+                fontSize = 24,
+                fontStyle = FontStyle.Normal,
                 alignment = TextAnchor.MiddleCenter
             };
             _overlayTitleStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_overlayTitleStyle);
 
             _overlaySubtitleStyle = new GUIStyle(GUI.skin.label)
             {
@@ -982,10 +986,11 @@ namespace RivalFirms
 
             _sectionHeaderStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 13,
-                fontStyle = FontStyle.Bold
+                fontSize = 15,
+                fontStyle = FontStyle.Normal
             };
             _sectionHeaderStyle.normal.textColor = new Color(0.90f, 0.93f, 0.98f, 1f);
+            UiTheme.ApplyDisplayFont(_sectionHeaderStyle);
 
             _bodyStyle = new GUIStyle(GUI.skin.label)
             {
@@ -1020,11 +1025,12 @@ namespace RivalFirms
 
             _revealHeaderStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 14,
-                fontStyle = FontStyle.Bold,
+                fontSize = 17,
+                fontStyle = FontStyle.Normal,
                 alignment = TextAnchor.MiddleCenter
             };
             _revealHeaderStyle.normal.textColor = new Color(1f, 0.84f, 0.32f, 1f);
+            UiTheme.ApplyDisplayFont(_revealHeaderStyle);
 
             _stylesInitialized = true;
         }

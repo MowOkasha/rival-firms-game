@@ -33,7 +33,7 @@ namespace RivalFirms
                 return "Lobby Secretary (Visitor Pass Active)";
             }
 
-            return $"Bribe Secretary ($2,000 for 60s {rivalFirm} Visitor Keycard)";
+            return $"Bribe Secretary ($2,000 for 60s {FirmNames.Get(rivalFirm)} Visitor Keycard)";
         }
 
         [Server]
@@ -58,7 +58,7 @@ namespace RivalFirms
                     player.TargetTradeFeedback(
                         player.connectionToClient,
                         false,
-                        $"You already have an active Visitor Pass for {rivalFirm}.");
+                        $"You already have an active Visitor Pass for {FirmNames.Get(rivalFirm)}.");
                 }
                 return;
             }
@@ -104,7 +104,7 @@ namespace RivalFirms
                 player.TargetTradeFeedback(
                     player.connectionToClient,
                     true,
-                    $"Bribed Secretary (-$2k)! You have a 60s Visitor Pass for {rivalFirm}.");
+                    $"Bribed Secretary (-$2k)! You have a 60s Visitor Pass for {FirmNames.Get(rivalFirm)}.");
             }
         }
     }

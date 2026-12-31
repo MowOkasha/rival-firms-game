@@ -155,7 +155,7 @@ namespace RivalFirms
 
             if (!HasAccess(interactor))
             {
-                return $"ID Keycard Required ({requiredKeycardFirm} ID or Secretary Visitor Pass)";
+                return $"ID Keycard Required ({FirmNames.Get(requiredKeycardFirm)} ID or Secretary Visitor Pass)";
             }
 
             return isOpen ? "Close Door" : "Open Door";
@@ -185,6 +185,7 @@ namespace RivalFirms
 
                     if (interactor.connectionToClient != null)
                     {
+                        TargetPlayLockpickClick(interactor.connectionToClient);
                         interactor.TargetTradeFeedback(
                             interactor.connectionToClient,
                             true,
@@ -202,7 +203,7 @@ namespace RivalFirms
                     interactor.TargetTradeFeedback(
                         interactor.connectionToClient,
                         false,
-                        $"ID Keycard Required ({requiredKeycardFirm} ID or Secretary Visitor Pass).");
+                        $"ID Keycard Required ({FirmNames.Get(requiredKeycardFirm)} ID or Secretary Visitor Pass).");
 
                     if (GameplaySfxManager.Instance != null)
                     {
@@ -301,9 +302,23 @@ namespace RivalFirms
             _cachedClosedPose = true;
         }
 
+        [TargetRpc]
+        private void TargetPlayLockpickClick(NetworkConnectionToClient target)
+        {
+            if (OfficeAmbienceAndFoleyManager.Instance != null)
+            {
+                OfficeAmbienceAndFoleyManager.Instance.PlayLockpickClick();
+            }
+        }
+
         private void OnOpenStateChanged(bool oldValue, bool newValue)
         {
             UpdateBlockingCollider();
+
+            if (oldValue != newValue && OfficeAmbienceAndFoleyManager.Instance != null)
+            {
+                OfficeAmbienceAndFoleyManager.Instance.PlayDoorLatch(newValue);
+            }
         }
 
         private void OnLockedStateChanged(bool oldValue, bool newValue)

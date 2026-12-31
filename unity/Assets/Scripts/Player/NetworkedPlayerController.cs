@@ -65,6 +65,8 @@ namespace RivalFirms
         [SerializeField] private Camera playerCamera;
         [SerializeField] private AudioListener audioListener;
         [SerializeField] private Renderer[] firmVisualRenderers;
+        [SerializeField] private GameObject firmAVisualRoot;
+        [SerializeField] private GameObject firmBVisualRoot;
 
         [Header("Movement")]
         [SerializeField] private float walkSpeed = 4.5f;
@@ -456,6 +458,10 @@ namespace RivalFirms
                 }
             }
 
+            // Hide local player's full-body 3D character mesh from own first-person camera (still casts shadows)
+            SetCharacterRootLocalVisibility(firmAVisualRoot, active);
+            SetCharacterRootLocalVisibility(firmBVisualRoot, active);
+
             // Toggle scene LobbyCamera + its AudioListener so there is always exactly one AudioListener.
             GameObject lobbyCamObj = GameObject.Find("LobbyCamera");
             if (lobbyCamObj != null)
@@ -468,6 +474,17 @@ namespace RivalFirms
                 {
                     lobbyListener.enabled = !active;
                 }
+            }
+        }
+
+        private static void SetCharacterRootLocalVisibility(GameObject charRoot, bool isLocalFirstPerson)
+        {
+            if (charRoot == null) return;
+            foreach (Renderer r in charRoot.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = isLocalFirstPerson
+                    ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
+                    : UnityEngine.Rendering.ShadowCastingMode.On;
             }
         }
 
@@ -1368,6 +1385,13 @@ namespace RivalFirms
 
         private void ApplyFirmVisualColor(FirmId firm)
         {
+            if (firmAVisualRoot != null && firmBVisualRoot != null)
+            {
+                bool showFirmB = firm == FirmId.FirmB;
+                firmAVisualRoot.SetActive(!showFirmB);
+                firmBVisualRoot.SetActive(showFirmB);
+            }
+
             if (firmVisualRenderers == null || firmVisualRenderers.Length == 0)
             {
                 return;

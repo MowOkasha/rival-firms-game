@@ -308,6 +308,7 @@ namespace RivalFirms
                 return;
             }
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureTextures();
             EnsureStyles();
 
@@ -782,14 +783,16 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
+            UiTheme.ApplyMonoFont(_badgeTextStyle);
 
             _hubTitleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 15,
-                fontStyle = FontStyle.Bold,
+                fontSize = 18,
+                fontStyle = FontStyle.Normal,
                 alignment = TextAnchor.MiddleCenter
             };
             _hubTitleStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_hubTitleStyle);
 
             _hubCalloutStyle = new GUIStyle(GUI.skin.label)
             {

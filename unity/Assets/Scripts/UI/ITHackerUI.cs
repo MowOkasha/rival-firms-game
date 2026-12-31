@@ -366,6 +366,7 @@ namespace RivalFirms
                 Event.current.Use();
             }
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
@@ -402,7 +403,7 @@ namespace RivalFirms
 
         private void DrawHeader()
         {
-            string firmLabel = _activeFirm == FirmId.FirmA ? "FIRM A" : (_activeFirm == FirmId.FirmB ? "FIRM B" : "CORPORATE");
+            string firmLabel = _activeFirm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(_activeFirm);
 
             GUILayout.BeginVertical(_headerBarStyle);
             GUILayout.BeginHorizontal();
@@ -853,14 +854,17 @@ namespace RivalFirms
             _headerBarStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 10, 10) };
             _headerBarStyle.normal.background = _headerBgTex;
 
-            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold };
+            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Normal };
             _titleStyle.normal.textColor = new Color(0.75f, 0.98f, 0.92f, 1f);
+            UiTheme.ApplyDisplayFont(_titleStyle);
 
             _subHeaderStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
             _subHeaderStyle.normal.textColor = new Color(0.62f, 0.82f, 0.80f, 1f);
+            UiTheme.ApplyMonoFont(_subHeaderStyle);
 
-            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold };
+            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Normal };
             _sectionStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_sectionStyle);
 
             _cardStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 10, 10) };
             _cardStyle.normal.background = _cardBgTex;
@@ -870,6 +874,7 @@ namespace RivalFirms
 
             _metaStyle = new GUIStyle(GUI.skin.label) { fontSize = 11 };
             _metaStyle.normal.textColor = new Color(0.68f, 0.78f, 0.82f, 1f);
+            UiTheme.ApplyMonoFont(_metaStyle);
 
             _badgeStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold };
 
@@ -902,6 +907,7 @@ namespace RivalFirms
                 alignment = TextAnchor.MiddleCenter
             };
             _hexPromptStyle.normal.textColor = new Color(0.98f, 0.88f, 0.38f, 1f);
+            UiTheme.ApplyMonoFont(_hexPromptStyle);
 
             _stylesInitialized = true;
         }

@@ -227,7 +227,7 @@ namespace RivalFirms
 
             if (buyer.firmId != FirmId.FirmA && buyer.firmId != FirmId.FirmB)
             {
-                feedback = "You must belong to Firm A or Firm B to purchase upgrades.";
+                feedback = $"You must belong to {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} to purchase upgrades.";
                 return false;
             }
 
@@ -335,7 +335,7 @@ namespace RivalFirms
 
             if (boss.firmId != FirmId.FirmA && boss.firmId != FirmId.FirmB)
             {
-                feedback = "You must belong to Firm A or Firm B to assign a Saboteur.";
+                feedback = $"You must belong to {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} to assign a Saboteur.";
                 return false;
             }
 

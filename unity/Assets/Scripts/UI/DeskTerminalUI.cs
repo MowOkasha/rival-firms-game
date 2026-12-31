@@ -233,6 +233,7 @@ namespace RivalFirms
                 Event.current.Use();
             }
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             // Dimmed full-screen backdrop.
@@ -275,12 +276,7 @@ namespace RivalFirms
             MarketManager market = MarketManager.Instance;
             FirmFinanceState finance = market != null ? market.GetFirmFinance(_activeFirm) : default;
 
-            string firmLabel = _activeFirm switch
-            {
-                FirmId.FirmA => "FIRM A",
-                FirmId.FirmB => "FIRM B",
-                _ => "CORPORATE"
-            };
+            string firmLabel = _activeFirm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(_activeFirm);
             string modeLabel = _isBossTerminal ? "BOSS MAIN TERMINAL" : "ANALYST DESK PC";
 
             GUILayout.BeginVertical(_headerBarStyle);
@@ -611,10 +607,11 @@ namespace RivalFirms
 
             _titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 18,
-                fontStyle = FontStyle.Bold
+                fontSize = 22,
+                fontStyle = FontStyle.Normal
             };
             _titleStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_titleStyle);
 
             _subHeaderStyle = new GUIStyle(GUI.skin.label)
             {
@@ -630,6 +627,7 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold
             };
             _financeValueStyle.normal.textColor = new Color(0.85f, 0.93f, 1f, 1f);
+            UiTheme.ApplyMonoFont(_financeValueStyle);
 
             _cardStyle = new GUIStyle(GUI.skin.box)
             {
@@ -639,10 +637,11 @@ namespace RivalFirms
 
             _tickerStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 18,
-                fontStyle = FontStyle.Bold
+                fontSize = 21,
+                fontStyle = FontStyle.Normal
             };
             _tickerStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_tickerStyle);
 
             _companyStyle = new GUIStyle(GUI.skin.label)
             {
@@ -652,22 +651,25 @@ namespace RivalFirms
 
             _priceStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 17,
+                fontSize = 16,
                 fontStyle = FontStyle.Bold
             };
             _priceStyle.normal.textColor = Color.white;
+            UiTheme.ApplyMonoFont(_priceStyle);
 
             _deltaStyle = new GUIStyle(GUI.skin.label)
             {
                 fontSize = 13,
                 fontStyle = FontStyle.Bold
             };
+            UiTheme.ApplyMonoFont(_deltaStyle);
 
             _sharesStyle = new GUIStyle(GUI.skin.label)
             {
                 fontSize = 12
             };
             _sharesStyle.normal.textColor = new Color(0.76f, 0.82f, 0.90f, 1f);
+            UiTheme.ApplyMonoFont(_sharesStyle);
 
             _tabActiveStyle = CreateColoredButtonStyle(_tabActiveTex, 13, FontStyle.Bold);
             _tabInactiveStyle = CreateColoredButtonStyle(_tabInactiveTex, 13, FontStyle.Normal);

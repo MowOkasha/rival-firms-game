@@ -471,7 +471,7 @@ namespace RivalFirms.Editor
             textGo.transform.localScale = Vector3.one;
 
             TextMesh tm = textGo.AddComponent<TextMesh>();
-            tm.text = $"BOARDROOM STAND-UP | {(firmId == FirmId.FirmA ? "FIRM A" : "FIRM B")}\n[E] Open Boardroom Strategy & Shop Panel";
+            tm.text = $"BOARDROOM STAND-UP | {(firmId == FirmId.FirmA ? "JK MORGAN" : "COLDMAN SNACKS")}\n[E] Open Boardroom Strategy & Shop Panel";
             tm.fontSize = 32;
             tm.characterSize = 0.028f;
             tm.lineSpacing = 1.05f;

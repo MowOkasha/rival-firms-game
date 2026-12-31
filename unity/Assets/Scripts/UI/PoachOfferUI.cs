@@ -146,6 +146,7 @@ namespace RivalFirms
                 return;
             }
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
@@ -156,7 +157,7 @@ namespace RivalFirms
 
             GUI.Box(windowRect, GUIContent.none, _windowStyle);
 
-            string firmLabel = _offeringFirm == FirmId.FirmA ? "FIRM A" : (_offeringFirm == FirmId.FirmB ? "FIRM B" : "RIVAL FIRM");
+            string firmLabel = _offeringFirm == FirmId.None ? "RIVAL FIRM" : FirmNames.GetUpper(_offeringFirm);
 
             GUILayout.BeginArea(new Rect(windowRect.x + 16f, windowRect.y + 14f, windowRect.width - 32f, windowRect.height - 28f));
 
@@ -227,11 +228,12 @@ namespace RivalFirms
 
             _titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 18,
-                fontStyle = FontStyle.Bold,
+                fontSize = 22,
+                fontStyle = FontStyle.Normal,
                 alignment = TextAnchor.MiddleCenter
             };
             _titleStyle.normal.textColor = new Color(0.98f, 0.88f, 0.36f, 1f);
+            UiTheme.ApplyDisplayFont(_titleStyle);
 
             _subtitleStyle = new GUIStyle(GUI.skin.label)
             {

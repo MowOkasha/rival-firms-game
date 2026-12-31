@@ -187,11 +187,11 @@ namespace RivalFirms
             bool isFirmA = local != null && local.firmId == FirmId.FirmA;
             bool isFirmB = local != null && local.firmId == FirmId.FirmB;
 
-            if (GUILayout.Button(isFirmA ? "* Firm A" : "Firm A", isFirmA ? _btnFirmAStyle : _btnNormalStyle, GUILayout.Height(26f)))
+            if (GUILayout.Button(isFirmA ? "* JK Morgan" : "JK Morgan", isFirmA ? _btnFirmAStyle : _btnNormalStyle, GUILayout.Height(26f)))
             {
                 sandbox.CmdSwitchFirm(FirmId.FirmA);
             }
-            if (GUILayout.Button(isFirmB ? "* Firm B" : "Firm B", isFirmB ? _btnFirmBStyle : _btnNormalStyle, GUILayout.Height(26f)))
+            if (GUILayout.Button(isFirmB ? "* Coldman Snacks" : "Coldman Snacks", isFirmB ? _btnFirmBStyle : _btnNormalStyle, GUILayout.Height(26f)))
             {
                 sandbox.CmdSwitchFirm(FirmId.FirmB);
             }
@@ -340,8 +340,8 @@ namespace RivalFirms
         {
             return firm switch
             {
-                FirmId.FirmA => "Firm A",
-                FirmId.FirmB => "Firm B",
+                FirmId.FirmA => "JK Morgan",
+                FirmId.FirmB => "Coldman Snacks",
                 _ => "None"
             };
         }

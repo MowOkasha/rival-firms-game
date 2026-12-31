@@ -117,6 +117,7 @@ namespace RivalFirms
                 return;
             }
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
@@ -153,7 +154,7 @@ namespace RivalFirms
             GUILayout.Label("YOUR CURRENT ROLE & OBJECTIVE", _sectionHeaderStyle);
             GUILayout.BeginVertical(_cardStyle);
 
-            string firmLabel = firm == FirmId.FirmA ? "Firm A" : (firm == FirmId.FirmB ? "Firm B" : "Unassigned");
+            string firmLabel = firm == FirmId.None ? "Unassigned" : FirmNames.Get(firm);
             GUILayout.Label($"{FormatRoleName(role)}  ·  {firmLabel}", _roleTitleStyle);
             GUILayout.Space(2f);
             GUILayout.Label(GetRoleObjective(role), _bodyStyle);
@@ -165,9 +166,9 @@ namespace RivalFirms
                 GUILayout.Space(8f);
                 GUILayout.BeginVertical(_secretCardStyle);
 
-                string trueFirmLabel = secret.LocalTrueAllegianceFirm == FirmId.FirmA
-                    ? "FIRM A"
-                    : (secret.LocalTrueAllegianceFirm == FirmId.FirmB ? "FIRM B" : "YOUR TRUE FIRM");
+                string trueFirmLabel = secret.LocalTrueAllegianceFirm == FirmId.None
+                    ? "YOUR TRUE FIRM"
+                    : FirmNames.GetUpper(secret.LocalTrueAllegianceFirm);
 
                 if (secret.LocalIsDoubleDoubleAgent)
                 {
@@ -243,7 +244,7 @@ namespace RivalFirms
                     "You were demoted and locked out of Desk PC trading! Redeem yourself back to Analyst by extinguishing an office fire, " +
                     "repairing a cut Breaker Panel, or rescuing a bonked colleague — or wait for a rival Boss to poach you.",
                 _ =>
-                    "Join Firm A or Firm B in the Lobby and help your firm outperform the competition across the 4-day Fiscal Quarter."
+                    $"Join {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} in the Lobby and help your firm outperform the competition across the 4-day Fiscal Quarter."
             };
         }
 
@@ -277,10 +278,11 @@ namespace RivalFirms
 
             _titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 18,
-                fontStyle = FontStyle.Bold
+                fontSize = 22,
+                fontStyle = FontStyle.Normal
             };
             _titleStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_titleStyle);
 
             _subtitleStyle = new GUIStyle(GUI.skin.label)
             {
@@ -290,17 +292,19 @@ namespace RivalFirms
 
             _sectionHeaderStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 12,
-                fontStyle = FontStyle.Bold
+                fontSize = 14,
+                fontStyle = FontStyle.Normal
             };
             _sectionHeaderStyle.normal.textColor = new Color(0.64f, 0.80f, 0.98f, 1f);
+            UiTheme.ApplyDisplayFont(_sectionHeaderStyle);
 
             _secretHeaderStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 13,
-                fontStyle = FontStyle.Bold
+                fontSize = 15,
+                fontStyle = FontStyle.Normal
             };
             _secretHeaderStyle.normal.textColor = new Color(1f, 0.84f, 0.32f, 1f);
+            UiTheme.ApplyDisplayFont(_secretHeaderStyle);
 
             _roleTitleStyle = new GUIStyle(GUI.skin.label)
             {
@@ -322,6 +326,7 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold
             };
             _keyBadgeStyle.normal.textColor = new Color(0.98f, 0.86f, 0.38f, 1f);
+            UiTheme.ApplyMonoFont(_keyBadgeStyle);
 
             _closeBtnStyle = new GUIStyle(GUI.skin.button)
             {

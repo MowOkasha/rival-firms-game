@@ -213,12 +213,7 @@ namespace RivalFirms
 
         private static string FormatFirmLabel(FirmId firm)
         {
-            return firm switch
-            {
-                FirmId.FirmA => "FIRM A",
-                FirmId.FirmB => "FIRM B",
-                _ => "FIRM"
-            };
+            return firm == FirmId.None ? "FIRM" : FirmNames.GetUpper(firm);
         }
     }
 }

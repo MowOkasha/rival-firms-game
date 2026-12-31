@@ -98,9 +98,10 @@ namespace RivalFirms
             {
                 _headerStyle = new GUIStyle(GUI.skin.label)
                 {
-                    fontSize = 15,
-                    fontStyle = FontStyle.Bold
+                    fontSize = 18,
+                    fontStyle = FontStyle.Normal
                 };
+                UiTheme.ApplyDisplayFont(_headerStyle);
             }
 
             if (_promptStyle == null)
@@ -111,6 +112,7 @@ namespace RivalFirms
                     fontStyle = FontStyle.Bold,
                     alignment = TextAnchor.MiddleCenter
                 };
+                UiTheme.ApplyBodyFont(_promptStyle);
             }
 
             if (_firmLabelStyle == null)
@@ -120,6 +122,7 @@ namespace RivalFirms
                     fontSize = 14,
                     fontStyle = FontStyle.Bold
                 };
+                UiTheme.ApplyBodyFont(_firmLabelStyle);
             }
 
             if (_tooltipStyle == null)
@@ -130,11 +133,13 @@ namespace RivalFirms
                     wordWrap = true
                 };
                 _tooltipStyle.normal.textColor = new Color(0.85f, 0.85f, 0.85f, 1f);
+                UiTheme.ApplyBodyFont(_tooltipStyle);
             }
         }
 
         private void OnGUI()
         {
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             if (networkManager == null)
@@ -161,7 +166,7 @@ namespace RivalFirms
         private void DrawDisconnectedPanel()
         {
             const float width = 300f;
-            const float height = 415f;
+            const float height = 520f;
             Rect panelRect = new Rect(16f, 16f, width, height);
 
             GUI.Box(panelRect, string.Empty);
@@ -260,36 +265,34 @@ namespace RivalFirms
                 GUILayout.Label(steamLobby.LastStatusMessage, _tooltipStyle);
             }
 
+            GUILayout.Space(8f);
+            DrawAudioSettingsSection();
+
             GUILayout.EndArea();
         }
 
         private void DrawConnectedHud()
         {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
             bool showSteamControls = networkManager.IsUsingSteamTransport && steamLobby != null;
+            bool showPauseControls = local == null || !local.IsCursorLocked;
             const float width = 320f;
             float height = showSteamControls ? 225f : 165f;
+            if (showPauseControls)
+            {
+                height += 110f;
+            }
             Rect panelRect = new Rect(16f, 16f, width, height);
 
             GUI.Box(panelRect, string.Empty);
             GUILayout.BeginArea(new Rect(panelRect.x + 12f, panelRect.y + 10f, width - 24f, height - 20f));
 
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
             FirmId firm = local != null ? local.firmId : FirmId.None;
 
-            string firmText = firm switch
-            {
-                FirmId.FirmA => "Firm A",
-                FirmId.FirmB => "Firm B",
-                _ => "Assigning Firm..."
-            };
+            string firmText = firm == FirmId.None ? "Assigning Firm..." : FirmNames.Get(firm);
 
             Color prevColor = _firmLabelStyle.normal.textColor;
-            _firmLabelStyle.normal.textColor = firm switch
-            {
-                FirmId.FirmA => new Color(0.45f, 0.72f, 1f, 1f),
-                FirmId.FirmB => new Color(1f, 0.45f, 0.45f, 1f),
-                _ => Color.white
-            };
+            _firmLabelStyle.normal.textColor = FirmNames.GetUiTextColor(firm);
 
             GUILayout.Label($"Your Firm: {firmText}", _firmLabelStyle);
             _firmLabelStyle.normal.textColor = prevColor;
@@ -331,8 +334,11 @@ namespace RivalFirms
             }
 
             GUILayout.Space(6f);
-            if (local == null || !local.IsCursorLocked)
+            if (showPauseControls)
             {
+                DrawAudioSettingsSection();
+                GUILayout.Space(6f);
+
                 GUILayout.BeginHorizontal();
                 if (local != null && GUILayout.Button("Resume", GUILayout.Height(24f)))
                 {
@@ -363,6 +369,37 @@ namespace RivalFirms
             }
 
             GUILayout.EndArea();
+        }
+
+        private void DrawAudioSettingsSection()
+        {
+            OfficeAmbienceAndFoleyManager audioMgr = OfficeAmbienceAndFoleyManager.EnsureInstance();
+            float master = audioMgr.MasterVolume;
+            float sfx = audioMgr.SfxVolume;
+            float ambience = audioMgr.AmbienceVolume;
+
+            GUILayout.Label("Audio Volume", _tooltipStyle);
+
+            float newMaster = DrawVolumeSliderRow("Master", master);
+            float newSfx = DrawVolumeSliderRow("SFX", sfx);
+            float newAmbience = DrawVolumeSliderRow("Ambience", ambience);
+
+            if (!Mathf.Approximately(newMaster, master)
+                || !Mathf.Approximately(newSfx, sfx)
+                || !Mathf.Approximately(newAmbience, ambience))
+            {
+                audioMgr.SetVolumes(newMaster, newSfx, newAmbience);
+            }
+        }
+
+        private float DrawVolumeSliderRow(string label, float value)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, _tooltipStyle, GUILayout.Width(62f));
+            float nextValue = GUILayout.HorizontalSlider(value, 0f, 1f);
+            GUILayout.Label($"{Mathf.RoundToInt(nextValue * 100f)}%", _tooltipStyle, GUILayout.Width(34f));
+            GUILayout.EndHorizontal();
+            return nextValue;
         }
 
         private void DrawCrosshairAndPrompt()

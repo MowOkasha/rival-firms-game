@@ -61,7 +61,7 @@ namespace RivalFirms
 
             if (boss.firmId != FirmId.FirmA && boss.firmId != FirmId.FirmB)
             {
-                feedback = "You must belong to Firm A or Firm B.";
+                feedback = $"You must belong to {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)}.";
                 return false;
             }
 
@@ -408,12 +408,7 @@ namespace RivalFirms
 
         private static string FormatFirm(FirmId firm)
         {
-            return firm switch
-            {
-                FirmId.FirmA => "Firm A",
-                FirmId.FirmB => "Firm B",
-                _ => "Corporate"
-            };
+            return firm == FirmId.None ? "Corporate" : FirmNames.Get(firm);
         }
     }
 }

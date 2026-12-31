@@ -279,6 +279,7 @@ namespace RivalFirms
                 return;
             }
 
+            UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
             float phoneWidth = 340f;
@@ -447,12 +448,7 @@ namespace RivalFirms
 
         private static string FormatFirm(FirmId firm)
         {
-            return firm switch
-            {
-                FirmId.FirmA => "FIRM A",
-                FirmId.FirmB => "FIRM B",
-                _ => "UNASSIGNED"
-            };
+            return firm == FirmId.None ? "UNASSIGNED" : FirmNames.GetUpper(firm);
         }
 
         private void EnsureStyles()
@@ -486,11 +482,12 @@ namespace RivalFirms
 
             _titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 14,
-                fontStyle = FontStyle.Bold,
+                fontSize = 18,
+                fontStyle = FontStyle.Normal,
                 alignment = TextAnchor.MiddleCenter
             };
             _titleStyle.normal.textColor = new Color(0.45f, 0.96f, 0.72f, 1f);
+            UiTheme.ApplyDisplayFont(_titleStyle);
 
             _allegianceStyle = new GUIStyle(GUI.skin.box)
             {
@@ -502,6 +499,7 @@ namespace RivalFirms
             };
             _allegianceStyle.normal.background = _badgeBgTex;
             _allegianceStyle.normal.textColor = new Color(0.98f, 0.84f, 0.42f, 1f);
+            UiTheme.ApplyMonoFont(_allegianceStyle);
 
             _vibrateBtnStyle = CreateButtonStyle(_vibrateOnTex, 11, FontStyle.Bold);
             _silentBtnStyle = CreateButtonStyle(_silentOnTex, 11, FontStyle.Bold);
@@ -514,6 +512,7 @@ namespace RivalFirms
 
             _msgMetaStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold };
             _msgMetaStyle.normal.textColor = new Color(0.68f, 0.82f, 0.86f, 1f);
+            UiTheme.ApplyMonoFont(_msgMetaStyle);
 
             _msgBodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true };
             _msgBodyStyle.normal.textColor = Color.white;
@@ -527,8 +526,9 @@ namespace RivalFirms
             };
             _hintStyle.normal.textColor = new Color(0.62f, 0.70f, 0.74f, 1f);
 
-            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold };
+            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Normal };
             _sectionStyle.normal.textColor = new Color(0.58f, 0.78f, 0.74f, 1f);
+            UiTheme.ApplyDisplayFont(_sectionStyle);
 
             _presetBtnStyle = CreateButtonStyle(_presetBtnTex, 11, FontStyle.Normal);
             _sendBtnStyle = CreateButtonStyle(_sendBtnTex, 12, FontStyle.Bold);
