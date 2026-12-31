@@ -74,3 +74,18 @@ Inside their own office, an Intern can press **E** on anyone to check their ID (
 
 ### Knocked-Out Players
 A bonked player lies on the floor in their undershirt, where colleagues can see and rescue them.
+
+### Throwing
+**Right click** throws whatever you're holding, at anyone, including your own team.
+
+| What you throw | What happens |
+| :--- | :--- |
+| **Wrench, fire extinguisher, bonk mallet** | Knocks them out for 3 seconds and they drop what they hold. After that they're safe for 4 seconds. |
+| **Coffee** | Covers their screen in coffee for about 4 seconds. Misses leave a stain. |
+| **Wire cutters, broom, spy camera** | Shoves them back |
+| **Anything else** | A harmless bop |
+
+Wrenches lie around both server rooms, both breaker closets and the maintenance corridor. Thrown things can be picked up again, except coffee.
+
+### Daily Tasks
+Everyone gets 3 small errands per workday, chosen for their job (make a trade, check the cameras, hack the rivals, point dramatically). Each pays \$250 and finishing all of them pays \$500 more. They get people moving, so it's harder to tell who is up to something. **Only you can see your list.** Double Agents get a fourth, secret one.

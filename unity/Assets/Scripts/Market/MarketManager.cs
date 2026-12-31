@@ -731,6 +731,7 @@ namespace RivalFirms
             }
 
             ServerCheckEarlyWinConditions();
+            PlayerTasks.Done(player, TaskId.MakeTrade);
             return true;
         }
 
@@ -763,6 +764,7 @@ namespace RivalFirms
                 email.isFlaggedForIT = true;
                 _serverEmails[i] = email;
                 ServerPushEmail(email);
+                PlayerTasks.Done(player, TaskId.FlagEmail);
                 return true;
             }
 
@@ -1043,6 +1045,7 @@ namespace RivalFirms
         [Server]
         private void ServerPayFirm(FirmId firm, int dayNumber)
         {
+            _stars.Remove(firm);
             Dictionary<string, float> volumeByName = new Dictionary<string, float>();
             for (int i = 0; i < TradeLog.Count; i++)
             {
@@ -1088,12 +1091,52 @@ namespace RivalFirms
                 return;
             }
 
+            _stars[firm] = (star.displayName, star.role, starVolume);
             star.careerEarnings += EmployeeOfTheDayBonus;
             ServerRecordDrama($"{star.displayName} is Employee of the Day at {FirmNames.Get(firm)} (${starVolume:N0} in reported trades).");
             if (star.connectionToClient != null)
             {
                 star.TargetTradeFeedback(star.connectionToClient, true, $"Employee of the Day! +${EmployeeOfTheDayBonus:N0} personal bonus.");
             }
+        }
+
+        private readonly Dictionary<FirmId, (string name, FirmRole role, float volume)> _stars = new Dictionary<FirmId, (string, FirmRole, float)>();
+
+        /// <summary>Today's Employee of the Day, if there was one.</summary>
+        [Server]
+        public bool ServerTryGetStar(FirmId firm, out string starName, out FirmRole role, out float volume)
+        {
+            bool found = _stars.TryGetValue(firm, out (string name, FirmRole role, float volume) star);
+            (starName, role, volume) = (star.name ?? string.Empty, star.role, star.volume);
+            return found;
+        }
+
+        public float PriceOf(string ticker)
+        {
+            foreach (StockState stock in Stocks)
+            {
+                if (stock.ticker == ticker)
+                {
+                    return stock.currentPrice;
+                }
+            }
+
+            return 0f;
+        }
+
+        /// <summary>The stock in a forged email from today that IT never checked, or null.</summary>
+        [Server]
+        public string ServerFindUnspottedFake(FirmId firm, int day)
+        {
+            foreach (MarketEmail email in _serverEmails)
+            {
+                if (email.targetFirm == firm && email.daySent == day && !email.isVerifiedByIT && _serverForgedEmailIds.Contains(email.emailId))
+                {
+                    return string.IsNullOrEmpty(email.relatedTicker) ? "stocks" : email.relatedTicker;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>Adds a named story to the next morning's Daily Digest.</summary>

@@ -48,8 +48,9 @@ Two mirrored rival offices sit across from each other on the same floor, separat
    - Controls office electricity. Cutting or flipping the breaker kills lights and trading PCs until IT repairs it.
    - Positioned near the back exit so Saboteurs infiltrating via the Maintenance Corridor have a high-risk, high-reward target.
 
-7. **Conference Room**
-   - Off the south side of each trading floor. The end-of-day stand-up happens here, in front of the live **Boardroom Strategy Screen**.
+7. **Meeting Room**
+   - Off the south side of each trading floor. JK Morgan has a mahogany table with blue swivel chairs, Coldman Snacks a white one with mesh chairs.
+   - Six chairs, a podium with a microphone for the Boss, and a big wall TV for the slide deck.
 
 ---
 

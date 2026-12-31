@@ -347,7 +347,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7020781369739636483}
+  - {fileID: 3789431174192782834}
   m_Father: {fileID: 2364646893849853360}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7440293918335118243
@@ -371,6 +371,8 @@ GameObject:
   - component: {fileID: 3098421695842252204}
   - component: {fileID: 7655739614999445396}
   - component: {fileID: 177590042560422048}
+  - component: {fileID: 8356849803753959694}
+  - component: {fileID: 62145293326527839}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -494,6 +496,7 @@ MonoBehaviour:
   role: 2
   displayName: Employee
   careerEarnings: 0
+  isAway: 0
   vivoxPlayerId: 
   isSeatedAtDesk: 0
   headTransform: {fileID: 8253626965187681823}
@@ -644,7 +647,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1860d5047c3de414e8cbfb342ff76f23, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.PlayerProceduralAnimator
-  body: {fileID: 2724508124567963958}
+  body: {fileID: 8086060652407667655}
   handAnchor: {fileID: 2679226814383798903}
 --- !u!114 &7655739614999445396
 MonoBehaviour:
@@ -678,6 +681,38 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
+--- !u!114 &8356849803753959694
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd3d21f3721be4cc581edc2ae08c58f1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.ThrowController
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+--- !u!114 &62145293326527839
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b89d05dab4704b548cf33f59fc5faf0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.PlayerTasks
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 1
+  syncInterval: 0
 --- !u!1 &7705763504844163333
 GameObject:
   m_ObjectHideFlags: 0
@@ -709,7 +744,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8253626965187681823}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &8445323670785822500
+--- !u!1001 &2363195478015524309
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -766,10 +801,15 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
---- !u!114 &2724508124567963958 stripped
+--- !u!4 &3789431174192782834 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1467331628012527655, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
+  m_PrefabInstance: {fileID: 2363195478015524309}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &8086060652407667655 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5835737775297070610, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
-  m_PrefabInstance: {fileID: 8445323670785822500}
+  m_PrefabInstance: {fileID: 2363195478015524309}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
@@ -777,8 +817,3 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4fc8300b9ce7449cc9b126dab2f18c5a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.CharacterVisual
---- !u!4 &7020781369739636483 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1467331628012527655, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
-  m_PrefabInstance: {fileID: 8445323670785822500}
-  m_PrefabAsset: {fileID: 0}

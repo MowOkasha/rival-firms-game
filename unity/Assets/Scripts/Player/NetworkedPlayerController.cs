@@ -56,6 +56,12 @@ namespace RivalFirms
         [SyncVar]
         public int careerEarnings;
 
+        /// <summary>Lost connection during a match. The character is hidden and waits for its player.</summary>
+        [SyncVar(hook = nameof(OnAwayChanged))]
+        public bool isAway;
+
+        private readonly List<GameObject> _hiddenWhileAway = new List<GameObject>();
+
         [SyncVar(hook = nameof(OnVivoxIdChanged))]
         public string vivoxPlayerId = string.Empty;
 
@@ -324,6 +330,104 @@ namespace RivalFirms
             callback?.Invoke();
         }
 
+        [Server]
+        public void ServerSetAway(bool away)
+        {
+            if (away)
+            {
+                isSeatedAtDesk = false;
+                vivoxPlayerId = string.Empty;
+                if (TryGetComponent(out HackSessionController hack))
+                {
+                    hack.ServerEndSession();
+                }
+
+                if (TryGetComponent(out HandEmoteController hands))
+                {
+                    hands.activeEmote = HandEmoteType.None;
+                }
+            }
+
+            isAway = away;
+        }
+
+        /// <summary>Sends a returning player the private things only they are allowed to know.</summary>
+        [Server]
+        public void ServerWelcomeBack()
+        {
+            if (TryGetComponent(out PlayerInventory inventory))
+            {
+                inventory.ServerResendPocket();
+            }
+
+            if (SecretRoleManager.Instance != null)
+            {
+                SecretRoleManager.Instance.ServerResendRole(this);
+            }
+
+            if (DemotionPoachingManager.Instance != null)
+            {
+                DemotionPoachingManager.Instance.ServerResendOffer(this);
+            }
+
+            MatchLoopManager match = MatchLoopManager.Instance;
+            if (match != null && match.currentPhase == MatchPhase.Boardroom)
+            {
+                match.ServerPlaceAtMeeting(this, (int)netId);
+            }
+
+            if (MeetingManager.Instance != null)
+            {
+                MeetingManager.Instance.ServerResend(this);
+            }
+
+            string job = role switch
+            {
+                FirmRole.Boss => "Boss",
+                FirmRole.ITHacker => "IT",
+                FirmRole.Intern => "an Intern",
+                _ => "an Analyst"
+            };
+            TargetTradeFeedback(connectionToClient, true, $"Welcome back! You're {job} at {FirmNames.Get(firmId)}.");
+        }
+
+        private void OnAwayChanged(bool oldValue, bool newValue)
+        {
+            ApplyAway();
+        }
+
+        private void ApplyAway()
+        {
+            if (isAway && _hiddenWhileAway.Count == 0)
+            {
+                foreach (Transform child in transform)
+                {
+                    if (child.gameObject.activeSelf)
+                    {
+                        _hiddenWhileAway.Add(child.gameObject);
+                        child.gameObject.SetActive(false);
+                    }
+                }
+            }
+            else if (!isAway)
+            {
+                foreach (GameObject part in _hiddenWhileAway)
+                {
+                    if (part != null)
+                    {
+                        part.SetActive(true);
+                    }
+                }
+
+                _hiddenWhileAway.Clear();
+            }
+
+            if (_characterController != null)
+            {
+                _characterController.enabled = !isAway;
+            }
+        }
+
         [Command]
         public void CmdSetSeatedAtDesk(bool seated)
         {
@@ -397,6 +501,7 @@ namespace RivalFirms
         {
             base.OnStartClient();
             ApplyEffectiveFirmVisualColor();
+            ApplyAway();
 
             if (!isLocalPlayer)
             {
@@ -975,6 +1080,10 @@ namespace RivalFirms
             Vector2 moveInput = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             bool isCrouching = _crouchAction != null && _crouchAction.IsPressed();
             bool isSprinting = !isCrouching && _sprintAction != null && _sprintAction.IsPressed();
+            if (_sittingInMeeting && (moveInput.sqrMagnitude > 0.1f || MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.Boardroom))
+            {
+                StandUpFromMeeting();
+            }
 
             float targetHeight = isCrouching ? crouchHeight : standingHeight;
             _characterController.height = Mathf.Lerp(_characterController.height, targetHeight, Time.deltaTime * crouchLerpSpeed);
@@ -983,7 +1092,7 @@ namespace RivalFirms
             if (headTransform != null && headTransform != transform)
             {
                 Vector3 headLocalPos = headTransform.localPosition;
-                float targetHeadY = isCrouching ? crouchHeadY : standingHeadY;
+                float targetHeadY = _sittingInMeeting ? seatedHeadY : isCrouching ? crouchHeadY : standingHeadY;
                 headLocalPos.y = Mathf.Lerp(headLocalPos.y, targetHeadY, Time.deltaTime * crouchLerpSpeed);
                 headTransform.localPosition = headLocalPos;
             }
@@ -1336,6 +1445,7 @@ namespace RivalFirms
             }
 
             SecretRoleManager.Instance.ServerSendBurnerMessage(this, message);
+            PlayerTasks.Done(this, TaskId.TextRivalBoss);
         }
 
         [Command]
@@ -1470,8 +1580,28 @@ namespace RivalFirms
             StartCoroutine(TeleportNextFrameRoutine(pos, rot));
         }
 
+        private bool _sittingInMeeting;
+
+        /// <summary>Sit at the meeting table. Moving stands you up again.</summary>
+        [TargetRpc]
+        public void TargetSitInMeeting(NetworkConnectionToClient target, Vector3 pos, Quaternion rot)
+        {
+            StartCoroutine(TeleportNextFrameRoutine(pos, rot));
+            _sittingInMeeting = true;
+        }
+
+        private void StandUpFromMeeting()
+        {
+            _sittingInMeeting = false;
+            if (NetworkClient.active && !IsSeatedLocally)
+            {
+                CmdSetSeatedAtDesk(false);
+            }
+        }
+
         private IEnumerator TeleportNextFrameRoutine(Vector3 pos, Quaternion rot)
         {
+            _pitch = 0f;
             if (_characterController != null)
             {
                 _characterController.enabled = false;

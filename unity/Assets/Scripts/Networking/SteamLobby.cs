@@ -218,11 +218,28 @@ namespace RivalFirms
             LastStatusIsError = false;
         }
 
-        public void ReportConnectionLost(bool wasInGame)
+        public void ReportConnectionLost(string message)
         {
             _busyUntil = 0f;
             LeaveLobby();
-            Say(wasInGame ? "The host closed the office, or the connection was lost." : "Couldn't reach that office. It may have closed.", true);
+            Say(message, true);
+        }
+
+        public void ReportProblem(string message)
+        {
+            Say(message, true);
+        }
+
+        /// <summary>After reconnecting straight to the host, go back into the Steam lobby for its code and invites.</summary>
+        public void ReturnToLobby(string lobbyId)
+        {
+#if !DISABLESTEAMWORKS
+            if (SteamManager.Initialized && ulong.TryParse(lobbyId, out ulong id) && id != 0UL)
+            {
+                RegisterCallbacks();
+                SteamMatchmaking.JoinLobby(new CSteamID(id));
+            }
+#endif
         }
 
         /// <summary>Opens an office that Steam friends can join.</summary>
@@ -264,6 +281,11 @@ namespace RivalFirms
             }
 
             DeclineInvite();
+            if (RejoinService.Instance != null)
+            {
+                RejoinService.Instance.Stop();
+            }
+
             LeaveCurrentGame();
             if (IsLeavingGame)
             {
@@ -542,6 +564,17 @@ namespace RivalFirms
             }
 
             CSteamID lobby = new CSteamID(callback.m_ulSteamIDLobby);
+            if (NetworkClient.isConnected)
+            {
+                // Already playing: this is ReturnToLobby after a dropped connection.
+                if ((EChatRoomEnterResponse)callback.m_EChatRoomEnterResponse == EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
+                {
+                    SetCurrentLobby(lobby);
+                }
+
+                return;
+            }
+
             EChatRoomEnterResponse response = (EChatRoomEnterResponse)callback.m_EChatRoomEnterResponse;
             if (response != EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
             {

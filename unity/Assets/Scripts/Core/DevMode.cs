@@ -42,12 +42,19 @@ namespace RivalFirms
 
 #if !RF_PUBLIC_BUILD
         /// <summary>
-        /// Quick starts for testing from a terminal: "-host" opens a local office and "-join 192.168.1.20" joins one.
+        /// Quick starts for testing from a terminal: "-host" opens a local office, "-join 192.168.1.20" joins one and
+        /// "-rejoin" goes back to the last one.
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void QuickStart()
         {
             string[] args = Environment.GetCommandLineArgs();
+            if (!Application.isEditor && Array.IndexOf(args, "-rejoin") >= 0 && RejoinService.Instance != null)
+            {
+                RejoinService.Instance.RejoinNow();
+                return;
+            }
+
             int join = Array.IndexOf(args, "-join");
             if (Application.isEditor || (join < 0 && Array.IndexOf(args, "-host") < 0)
                 || !(Mirror.NetworkManager.singleton is RivalFirmsNetworkManager network) || !network.UseLocalTransport())

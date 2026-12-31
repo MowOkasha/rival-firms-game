@@ -30,7 +30,7 @@ namespace RivalFirms.Editor
         {
             PlayerSettings.companyName = "OKSH studios";
             PlayerSettings.productName = GameName;
-            PlayerSettings.bundleVersion = "0.3.1";
+            PlayerSettings.bundleVersion = "0.5.0";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.okshstudios.stockandawe");
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;
@@ -180,6 +180,18 @@ namespace RivalFirms.Editor
             if (File.Exists(zip))
             {
                 File.Delete(zip);
+            }
+
+            // Keep only the newest version in view.
+            string archive = Path.Combine(BuildsFolder, "Old Versions");
+            foreach (string old in Directory.GetFiles(BuildsFolder, Path.GetFileName(folder) + "-*.zip"))
+            {
+                string destination = Path.Combine(archive, Path.GetFileName(old));
+                if (!File.Exists(destination))
+                {
+                    Directory.CreateDirectory(archive);
+                    File.Move(old, destination);
+                }
             }
 
             Run("/usr/bin/ditto", $"-c -k --norsrc --keepParent \"{folder}\" \"{zip}\"");

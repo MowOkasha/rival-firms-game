@@ -106,6 +106,13 @@ namespace Mirror.FizzySteam
             }
             else if (param.m_info.m_eState == ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connected)
             {
+                // STOCK & AWE: the same person reconnecting before their old connection timed out.
+                // Without this, dropping the old connection later would also remove the new one's record.
+                if (steamIDToMirrorID.TryGetValue(param.m_info.m_identityRemote.GetSteamID(), out int oldConnectionId))
+                {
+                    Disconnect(oldConnectionId);
+                }
+
                 int connectionId = nextConnectionID++;
                 connToMirrorID.Add(param.m_hConn, connectionId);
                 steamIDToMirrorID.Add(param.m_info.m_identityRemote.GetSteamID(), connectionId);

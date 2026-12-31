@@ -27,7 +27,7 @@ Goal: Get a **funny, playable 4–6 player graybox** running with friends as fas
 ### Milestone 2 — The Market & Email Loop
 - 5 absurd stocks (`BEAN`, `ASBS`, `HONK`, `MEAT`, `BOOM`) with a live wall-mounted **Stock Ticker**.
 - World-Space desk PCs where **Analysts** read **Insider Tip emails** and place Buy/Sell trades, while **The Boss** can execute Mega-Bets.
-- **Workday Timer (3 mins) → Boardroom (45s) → 4 Days → Closing Bell / Hostile Takeover**.
+- **Workday Timer (3 mins) → Daily Meeting (60s) → 4 Days → Closing Bell / Hostile Takeover**.
 
 ### Milestone 3 — Sabotage, Fake Emails & Slapping
 - **2-Slot Physical Inventory** (1 Visible Hand + 1 Hidden Pocket).

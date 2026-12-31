@@ -180,7 +180,7 @@ namespace RivalFirms
                 isKnockedOut = false;
                 knockoutEndsAt = 0d;
 
-                if (_player != null && _player.connectionToClient != null)
+                if (hasSuitStolen && _player != null && _player.connectionToClient != null)
                 {
                     _player.TargetTradeFeedback(
                         _player.connectionToClient,
@@ -200,6 +200,31 @@ namespace RivalFirms
 
                 _lastObservedPhase = currentPhase;
             }
+        }
+
+        /// <summary>Knocked down for a moment by a thrown object. Nobody takes their suit.</summary>
+        [Server]
+        public void ServerDaze(float seconds)
+        {
+            isKnockedOut = true;
+            knockoutEndsAt = NetworkTime.time + seconds;
+            bonkerNetId = 0;
+            if (_player != null && _player.isSeatedAtDesk)
+            {
+                _player.isSeatedAtDesk = false;
+            }
+
+            if (_inventory != null)
+            {
+                _inventory.ServerForceDropVisibleHand(transform.forward);
+            }
+
+            if (_player != null && _player.connectionToClient != null)
+            {
+                TargetOnBonked(_player.connectionToClient);
+            }
+
+            RpcPlayBonkEffect(transform.position);
         }
 
         [Server]
@@ -307,6 +332,7 @@ namespace RivalFirms
             closestBonk.knockoutEndsAt = NetworkTime.time + KnockoutDuration;
             closestBonk.hasSuitStolen = true;
             closestBonk.bonkerNetId = netId;
+            MeetingManager.RecordFail(closestTarget.firmId, $"{closestTarget.displayName} got bonked and robbed of their suit.");
 
             // Drop target's Visible Hand item onto the floor.
             Vector3 dropDir = closestTarget.transform.position - transform.position;
@@ -473,6 +499,7 @@ namespace RivalFirms
         [Server]
         private void ServerCheckIdOf(BonkIdentityController suspect)
         {
+            PlayerTasks.Done(_player, TaskId.CheckId);
             EnsurePlayer();
             suspect.EnsurePlayer();
             NetworkedPlayerController suspectPlayer = suspect._player;
@@ -588,7 +615,7 @@ namespace RivalFirms
                 _player.TargetTradeFeedback(
                     _player.connectionToClient,
                     true,
-                    $"{rescuerLabel} freed you and recovered your suit! The saboteur's cover is blown.");
+                    offenderNetId != 0 ? $"{rescuerLabel} freed you and recovered your suit! The saboteur's cover is blown." : $"{rescuerLabel} helped you up.");
             }
 
             if (rescuer.connectionToClient != null)
@@ -599,11 +626,11 @@ namespace RivalFirms
                 rescuer.TargetTradeFeedback(
                     rescuer.connectionToClient,
                     true,
-                    $"Freed bonked colleague and blew the saboteur's disguise!{fineMsg}");
+                    offenderNetId != 0 ? $"Freed bonked colleague and blew the saboteur's disguise!{fineMsg}" : "Helped a colleague up.");
             }
 
             // Intern Redemption!
-            if (rescuer.role == FirmRole.Intern && DemotionPoachingManager.Instance != null)
+            if (offenderNetId != 0 && rescuer.role == FirmRole.Intern && DemotionPoachingManager.Instance != null)
             {
                 DemotionPoachingManager.Instance.ServerReinstatePlayer(
                     rescuer,

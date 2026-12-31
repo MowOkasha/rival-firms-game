@@ -99,6 +99,7 @@ namespace RivalFirms
                 if (MarketManager.Instance != null)
                 {
                     MarketManager.Instance.ServerRecordDailyStat("breaker");
+                    MeetingManager.RecordFail(ownerFirm, "Somebody cut our power. We sat in the dark.");
                 }
 
                 if (GameplaySfxManager.Instance != null)

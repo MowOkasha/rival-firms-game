@@ -54,6 +54,7 @@ namespace RivalFirms
             ("E", "Interact (Doors, Desk PCs, Coffee, Printers, Secretary, Rescue)"),
             ("Q", "Swap Hand / Hidden Pocket"),
             ("G", "Drop Held Item"),
+            ("Right Click", "Throw Held Item (heavy = knockout, coffee = splat)"),
             ("R", "Use Held Item (Drink Coffee / Disguise / Spy Camera Snap)"),
             ("F / LMB", "Boss Slap / Bonk Mallet / Spy Camera Snap"),
             ("B", "Burner Phone (Double Agent / Boss)"),

@@ -258,7 +258,7 @@ namespace RivalFirms
                 }
 
                 NetworkedPlayerController candidate = identity.GetComponent<NetworkedPlayerController>();
-                if (candidate == null || candidate == photographer)
+                if (candidate == null || candidate == photographer || candidate.isAway)
                 {
                     continue;
                 }

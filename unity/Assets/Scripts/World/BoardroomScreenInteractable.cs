@@ -56,7 +56,7 @@ namespace RivalFirms
 
         public string GetInteractionPrompt(NetworkedPlayerController player)
         {
-            return "Open Boardroom Strategy & Shop Panel";
+            return "Shop and staff";
         }
 
         [Server]

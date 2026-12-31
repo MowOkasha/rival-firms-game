@@ -103,8 +103,8 @@ namespace RivalFirms
 
             GUILayout.Space(4f);
             string hint = local.role == FirmRole.Boss
-                ? "[F / LMB] Boss Slap   ·   [Q] Swap Hand/Pocket   ·   [G] Drop Held Item"
-                : "[Q] Swap Hand/Pocket   ·   [G] Drop Held Item";
+                ? "[F / LMB] Boss Slap   ·   [Q] Swap Hand/Pocket   ·   [G] Drop   ·   [Right Click] Throw"
+                : "[Q] Swap Hand/Pocket   ·   [G] Drop   ·   [Right Click] Throw";
             GUILayout.Label(hint, _footerHintStyle);
 
             GUILayout.EndArea();
@@ -205,7 +205,7 @@ namespace RivalFirms
 
             string actions = item == ItemType.None
                 ? "Look at an item + [E] to pick up"
-                : (item == ItemType.TempDisguiseBadge ? "[G] Drop   [R] Use Disguise" : "[G] Drop");
+                : (item == ItemType.TempDisguiseBadge ? "[RMB] Throw  [G] Drop  [R] Use" : "[RMB] Throw   [G] Drop");
             GUILayout.Label(actions, _actionHintStyle);
             GUILayout.EndVertical();
 

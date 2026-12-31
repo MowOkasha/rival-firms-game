@@ -18,6 +18,7 @@ namespace RivalFirms
         private readonly List<NetworkedPlayerController> _players = new List<NetworkedPlayerController>();
         private float _nextRosterRefresh;
         private bool _showSettings;
+        private float _leaveAskedUntil;
         private bool _greetedLocalPlayer;
         private bool _wasLobby;
         private GUIStyle _promptStyle;
@@ -202,10 +203,25 @@ namespace RivalFirms
                 _showSettings = !_showSettings;
             }
 
-            if (MenuGui.Button(new Rect(left.x + (third + 12f) * 2f, y, third, 54f), host ? "Close office" : "Leave", MenuGui.ButtonKind.Danger, 20))
+            // Two presses, so nobody leaves by accident.
+            bool asked = Time.unscaledTime < _leaveAskedUntil;
+            string leaveLabel = asked ? "Press again" : host ? "Close office" : "Leave";
+            if (MenuGui.Button(new Rect(left.x + (third + 12f) * 2f, y, third, 54f), leaveLabel, MenuGui.ButtonKind.Danger, 20))
             {
-                Leave();
-                return;
+                if (asked)
+                {
+                    _leaveAskedUntil = 0f;
+                    Leave();
+                    return;
+                }
+
+                _leaveAskedUntil = Time.unscaledTime + 3f;
+            }
+
+            if (asked)
+            {
+                string warning = host ? "This ends the game for everyone." : lobby ? "You'll go back to the home screen." : "You can come back with Rejoin until the match ends.";
+                MenuGui.Text(new Rect(left.x, y + 58f, left.width, 30f), warning, 17, MenuGui.Wine, anchor: TextAnchor.MiddleRight);
             }
 
             if (_showSettings)
@@ -252,8 +268,8 @@ namespace RivalFirms
                         MenuGui.Fill(new Rect(box.x + 6f, y, box.width - 12f, 44f), new Color(MenuGui.Gold.r, MenuGui.Gold.g, MenuGui.Gold.b, 0.35f), 5f);
                     }
 
-                    MenuGui.Text(new Rect(box.x + 16f, y, box.width - 32f, 44f), name, 20, MenuGui.Ink, anchor: TextAnchor.MiddleLeft);
-                    MenuGui.Text(new Rect(box.x + 16f, y, box.width - 30f, 44f), RoleName(player.role), 15, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
+                    MenuGui.Text(new Rect(box.x + 16f, y, box.width - 32f, 44f), name, 20, player.isAway ? MenuGui.InkSoft : MenuGui.Ink, anchor: TextAnchor.MiddleLeft);
+                    MenuGui.Text(new Rect(box.x + 16f, y, box.width - 30f, 44f), player.isAway ? "Away" : RoleName(player.role), 15, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
                     y += 47f;
                 }
 

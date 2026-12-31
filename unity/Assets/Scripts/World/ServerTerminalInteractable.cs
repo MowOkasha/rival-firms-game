@@ -129,6 +129,7 @@ namespace RivalFirms
             }
 
             FirmId resolvedFirm = ownerFirm != FirmId.None ? ownerFirm : interactor.firmId;
+            PlayerTasks.Done(interactor, TaskId.UseServerTerminal);
             TargetOpenITTerminal(interactor.connectionToClient, resolvedFirm);
         }
 

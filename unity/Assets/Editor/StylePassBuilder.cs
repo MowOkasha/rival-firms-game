@@ -54,6 +54,7 @@ namespace RivalFirms.Editor
             BuildBossGlassFrames();
             BuildSigns();
             BuildDecor();
+            BuildMeetingRooms();
             TuneLights();
             SoftenGlass();
             BuildMenuStage();
@@ -443,13 +444,6 @@ namespace RivalFirms.Editor
                 bool jk = board.ownerFirm == FirmId.FirmA;
                 board.boardTextMesh.transform.position = new Vector3(jk ? -7.34f : 7.34f, 2.56f, jk ? -5.17f : -7.84f);
             }
-
-            foreach (BoardroomScreenInteractable screen in UnityEngine.Object.FindObjectsByType<BoardroomScreenInteractable>())
-            {
-                TextMesh text = screen.GetComponentInChildren<TextMesh>();
-                SetUpBoardText(text, mono, 0.0185f, 0xE6EDE8);
-                text.transform.position = new Vector3(screen.transform.position.x + 2.35f, 2.86f, -17.70f);
-            }
         }
 
         private static void SetUpBoardText(TextMesh text, Font font, float characterSize, int rgb)
@@ -780,6 +774,17 @@ namespace RivalFirms.Editor
             animator.FindProperty("body").objectReferenceValue = body.GetComponent<CharacterVisual>();
             animator.FindProperty("handAnchor").objectReferenceValue = player.transform.Find("Head/HandAnchor");
             animator.ApplyModifiedPropertiesWithoutUndo();
+
+            foreach (System.Type part in new[] { typeof(ThrowController), typeof(PlayerTasks) })
+            {
+                if (player.GetComponent(part) == null)
+                {
+                    player.AddComponent(part);
+                }
+            }
+
+            // Nobody else is ever sent a player's task list: it would give Double Agents away.
+            player.GetComponent<PlayerTasks>().syncMode = Mirror.SyncMode.Owner;
 
             // Both firms now share one body that changes clothes.
             SerializedObject controller = new SerializedObject(player.GetComponent<NetworkedPlayerController>());

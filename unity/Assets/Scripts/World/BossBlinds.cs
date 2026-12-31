@@ -97,6 +97,10 @@ namespace RivalFirms
         public void ServerInteract(NetworkedPlayerController interactor)
         {
             blindsClosed = !blindsClosed;
+            if (blindsClosed)
+            {
+                PlayerTasks.Done(interactor, TaskId.CloseBlinds);
+            }
         }
 
         private void SnapToState()

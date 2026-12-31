@@ -361,7 +361,7 @@ namespace RivalFirms
             GUILayout.BeginArea(new Rect(bannerRect.x + 12f, bannerRect.y + 6f, bannerRect.width - 24f, bannerRect.height - 12f));
             GUILayout.BeginHorizontal();
             GUILayout.Label(
-                "BOARDROOM STAND-UP — Talk with your team in the Conference Room! Press [E] on the Boardroom Screen (or click Open Panel) for Shop, HR & Saboteur Assignment",
+                "DAILY MEETING. Press E at the TV for the shop and staff.",
                 _bodyStyle);
             GUILayout.Space(8f);
             string toggleLabel = IsBoardroomPanelOpen ? "Close Panel" : "Open Panel";
@@ -924,7 +924,7 @@ namespace RivalFirms
             {
                 MatchPhase.Lobby => "LOBBY",
                 MatchPhase.Workday => "WORKDAY",
-                MatchPhase.Boardroom => "BOARDROOM",
+                MatchPhase.Boardroom => "MEETING",
                 MatchPhase.MatchOver => "MATCH OVER",
                 _ => phase.ToString().ToUpperInvariant()
             };

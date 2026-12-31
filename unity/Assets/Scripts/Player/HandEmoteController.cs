@@ -176,6 +176,11 @@ namespace RivalFirms
                 _pointTarget = transform.position + transform.forward * 5f + Vector3.up * 1.4f;
             }
 
+            if (emote == HandEmoteType.Point)
+            {
+                PlayerTasks.Done(_player, TaskId.PointAtSomething);
+            }
+
             activeEmote = emote;
             emoteEndsAt = NetworkTime.time + HandEmoteMetadata.GetDuration(emote);
             _emoteSequence++;

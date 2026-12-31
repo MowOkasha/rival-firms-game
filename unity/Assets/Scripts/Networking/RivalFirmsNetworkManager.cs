@@ -30,6 +30,14 @@ namespace RivalFirms
         private int _nextFirmBSpawnIndex;
         private bool _leaving;
         private bool _reachedHost;
+        private bool _officeUsed;
+        private bool _hostClosed;
+        private bool _closing;
+
+        // Seats of players who dropped out of a running match, by who they are. Host only.
+        private const float BossWaitSeconds = 30f;
+        private readonly Dictionary<string, NetworkedPlayerController> _awayPlayers = new Dictionary<string, NetworkedPlayerController>();
+        private readonly Dictionary<int, string> _tickets = new Dictionary<int, string>();
 
         public bool IsUsingSteamTransport
         {
@@ -65,6 +73,18 @@ namespace RivalFirms
             }
 
             base.Awake();
+            if (GetComponent<RejoinService>() == null)
+            {
+                gameObject.AddComponent<RejoinService>();
+            }
+
+            Application.wantsToQuit += OnWantsToQuit;
+        }
+
+        public override void OnDestroy()
+        {
+            Application.wantsToQuit -= OnWantsToQuit;
+            base.OnDestroy();
         }
 
         private void CacheTransports()
@@ -149,7 +169,10 @@ namespace RivalFirms
             _leaving = NetworkClient.active;
             if (NetworkServer.active && NetworkClient.active)
             {
-                StopHost();
+                if (!_closing)
+                {
+                    StartCoroutine(CloseOffice(quit: false));
+                }
             }
             else if (NetworkClient.active)
             {
@@ -164,13 +187,17 @@ namespace RivalFirms
         public override void OnStopServer()
         {
             base.OnStopServer();
+            _awayPlayers.Clear();
+            _tickets.Clear();
             IsResetting = true;
         }
 
         public override void OnStopClient()
         {
             base.OnStopClient();
-            IsResetting = true;
+            // A failed attempt to connect leaves the office untouched.
+            IsResetting |= _officeUsed;
+            _officeUsed = false;
         }
 
         public override void LateUpdate()
@@ -192,12 +219,55 @@ namespace RivalFirms
             base.OnStartClient();
             _leaving = false;
             _reachedHost = false;
+            _hostClosed = false;
+            NetworkClient.RegisterHandler<OfficeClosingMessage>(_ => _hostClosed = true, false);
+        }
+
+        /// <summary>Tells everyone the office is closing, so nobody waits for it to come back, and then closes it.</summary>
+        private System.Collections.IEnumerator CloseOffice(bool quit)
+        {
+            _closing = true;
+            NetworkServer.SendToAll(new OfficeClosingMessage());
+            yield return new WaitForSecondsRealtime(0.3f);
+            StopHost();
+            _closing = false;
+            if (quit)
+            {
+                Application.Quit();
+            }
+        }
+
+        private bool OnWantsToQuit()
+        {
+            if (!NetworkServer.active || !NetworkClient.active || NetworkServer.connections.Count < 2)
+            {
+                return true;
+            }
+
+            if (!_closing)
+            {
+                StartCoroutine(CloseOffice(quit: true));
+            }
+
+            return false;
         }
 
         public override void OnClientConnect()
         {
+            if (!NetworkServer.active)
+            {
+                // Has to arrive before the request for a player.
+                NetworkClient.Send(new SeatTicketMessage { ticket = RejoinService.Instance.TicketForThisConnection() });
+            }
+
             base.OnClientConnect();
             _reachedHost = true;
+            _officeUsed = true;
+            if (!NetworkServer.active)
+            {
+                RejoinService.Instance.OnJoined();
+            }
+
             if (SteamLobby.Instance != null)
             {
                 SteamLobby.Instance.ClearStatus();
@@ -207,9 +277,27 @@ namespace RivalFirms
         public override void OnClientDisconnect()
         {
             base.OnClientDisconnect();
-            if (!_leaving && !NetworkServer.active && SteamLobby.Instance != null)
+            RejoinService rejoin = RejoinService.Instance;
+            if (!_leaving && !NetworkServer.active && rejoin != null && SteamLobby.Instance != null)
             {
-                SteamLobby.Instance.ReportConnectionLost(_reachedHost);
+                SteamLobby steam = SteamLobby.Instance;
+                if (_hostClosed)
+                {
+                    rejoin.Forget();
+                    steam.ReportConnectionLost("The host closed the office.");
+                }
+                else if (_reachedHost)
+                {
+                    steam.LeaveLobby();
+                    if (!rejoin.OnDropped())
+                    {
+                        steam.ReportConnectionLost("The connection to the host was lost.");
+                    }
+                }
+                else if (!rejoin.IsActive)
+                {
+                    steam.ReportConnectionLost("Couldn't reach that office. It may have closed.");
+                }
             }
 
             _reachedHost = false;
@@ -219,13 +307,176 @@ namespace RivalFirms
         public override void OnStartServer()
         {
             base.OnStartServer();
+            _awayPlayers.Clear();
+            _tickets.Clear();
+            NetworkServer.RegisterHandler<SeatTicketMessage>(OnSeatTicket, false);
             _nextFirmASpawnIndex = 0;
             _nextFirmBSpawnIndex = 0;
             DiscoverSpawnPointsIfEmpty();
         }
 
+        // ------------------------------------------------------------------
+        // Keeping seats for players who drop out
+        // ------------------------------------------------------------------
+
+        private void OnSeatTicket(NetworkConnectionToClient conn, SeatTicketMessage message)
+        {
+            if (!string.IsNullOrEmpty(message.ticket) && message.ticket.Length <= 64)
+            {
+                _tickets[conn.connectionId] = message.ticket;
+            }
+        }
+
+        /// <summary>Who this is. Steam vouches for the account. On a local network the player's own secret ticket does.</summary>
+        private string IdentityOf(NetworkConnectionToClient conn)
+        {
+            if (conn is LocalConnectionToClient)
+            {
+                return null;
+            }
+
+            if (IsUsingSteamTransport)
+            {
+                return string.IsNullOrEmpty(conn.address) ? null : "steam:" + conn.address;
+            }
+
+            return _tickets.TryGetValue(conn.connectionId, out string ticket) ? "ticket:" + ticket : null;
+        }
+
+        private static bool MatchIsRunning =>
+            MatchLoopManager.Instance != null
+            && (MatchLoopManager.Instance.currentPhase == MatchPhase.Workday || MatchLoopManager.Instance.currentPhase == MatchPhase.Boardroom);
+
+        /// <summary>
+        /// Leaves the character in the office, hidden, instead of removing it. Job, pay, items and secret role all stay
+        /// on it, so there is nothing to copy when the player comes back.
+        /// </summary>
+        private bool TryKeepSeat(NetworkConnectionToClient conn)
+        {
+            string who = IdentityOf(conn);
+            if (who == null
+                || !MatchIsRunning
+                || conn.identity == null
+                || !conn.identity.TryGetComponent(out NetworkedPlayerController player))
+            {
+                return false;
+            }
+
+            NetworkServer.RemovePlayerForConnection(conn, RemovePlayerOptions.KeepActive);
+            player.ServerSetAway(true);
+            _awayPlayers[who] = player;
+            Announce($"{player.displayName} lost connection. Their seat is kept until the match ends.", false);
+            if (player.role == FirmRole.Boss)
+            {
+                StartCoroutine(ReplaceMissingBoss(player));
+            }
+
+            return true;
+        }
+
+        private bool TryReturnSeat(NetworkConnectionToClient conn)
+        {
+            string who = IdentityOf(conn);
+            if (who == null)
+            {
+                return false;
+            }
+
+            // Back before the host noticed the old connection was dead: let go of that one first.
+            foreach (NetworkConnectionToClient other in new List<NetworkConnectionToClient>(NetworkServer.connections.Values))
+            {
+                if (other != conn && other.identity != null && IdentityOf(other) == who)
+                {
+                    TryKeepSeat(other);
+                    other.Disconnect();
+                }
+            }
+
+            if (!_awayPlayers.TryGetValue(who, out NetworkedPlayerController player))
+            {
+                return false;
+            }
+
+            _awayPlayers.Remove(who);
+            if (player == null)
+            {
+                return false;
+            }
+
+            player.ServerSetAway(false);
+            if (player.TryGetComponent(out NetworkTransformBase movement))
+            {
+                movement.ResetState(); // positions now come from a new connection
+            }
+
+            NetworkServer.AddPlayerForConnection(conn, player.gameObject);
+            player.ServerWelcomeBack();
+            Announce($"{player.displayName} is back.", true);
+            return true;
+        }
+
+        private System.Collections.IEnumerator ReplaceMissingBoss(NetworkedPlayerController boss)
+        {
+            yield return new WaitForSeconds(BossWaitSeconds);
+            while (boss != null && boss.isAway && boss.role == FirmRole.Boss)
+            {
+                TryPromoteReplacementBoss(null, boss);
+                yield return new WaitForSeconds(5f);
+            }
+        }
+
+        /// <summary>A new match starts with only the people who are here.</summary>
+        public void ServerForgetAwayPlayers()
+        {
+            foreach (NetworkedPlayerController player in _awayPlayers.Values)
+            {
+                if (player != null)
+                {
+                    NetworkServer.Destroy(player.gameObject);
+                }
+            }
+
+            _awayPlayers.Clear();
+        }
+
+        private static void Announce(string message, bool good)
+        {
+            foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
+            {
+                if (conn != null && conn.isReady && conn.identity != null && conn.identity.TryGetComponent(out NetworkedPlayerController player))
+                {
+                    player.TargetTradeFeedback(conn, good, message);
+                }
+            }
+        }
+
+        /// <summary>Everyone with a seat, including players who are away.</summary>
+        private IEnumerable<NetworkedPlayerController> SeatedPlayers()
+        {
+            foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
+            {
+                if (conn != null && conn.identity != null && conn.identity.TryGetComponent(out NetworkedPlayerController player))
+                {
+                    yield return player;
+                }
+            }
+
+            foreach (NetworkedPlayerController player in _awayPlayers.Values)
+            {
+                if (player != null)
+                {
+                    yield return player;
+                }
+            }
+        }
+
         public override void OnServerAddPlayer(NetworkConnectionToClient conn)
         {
+            if (TryReturnSeat(conn))
+            {
+                return;
+            }
+
             DiscoverSpawnPointsIfEmpty();
 
             FirmId assignedFirm = PickBalancedFirm();
@@ -265,7 +516,9 @@ namespace RivalFirms
 
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
-            if (conn != null &&
+            bool keptSeat = conn != null && TryKeepSeat(conn);
+            if (!keptSeat &&
+                conn != null &&
                 conn.identity != null &&
                 conn.identity.TryGetComponent(out NetworkedPlayerController disconnectingPlayer) &&
                 disconnectingPlayer.role == FirmRole.Boss &&
@@ -276,6 +529,7 @@ namespace RivalFirms
 
             if (conn != null)
             {
+                _tickets.Remove(conn.connectionId);
                 if (MarketManager.Instance != null)
                 {
                     MarketManager.Instance.ServerForgetConnection(conn.connectionId);
@@ -348,7 +602,13 @@ namespace RivalFirms
                 return;
             }
 
+            FirmRole oldJob = promoted.role;
             promoted.role = FirmRole.Boss;
+            if (disconnectingBoss.isAway)
+            {
+                // They swap jobs, so the old Boss still has one to come back to.
+                disconnectingBoss.role = oldJob == FirmRole.Intern ? FirmRole.Analyst : oldJob;
+            }
 
             if (promoted.connectionToClient != null)
             {
@@ -366,18 +626,9 @@ namespace RivalFirms
         private int CountPlayersInFirm(FirmId firm)
         {
             int count = 0;
-
-            foreach (NetworkConnectionToClient connection in NetworkServer.connections.Values)
+            foreach (NetworkedPlayerController player in SeatedPlayers())
             {
-                if (connection == null || connection.identity == null)
-                {
-                    continue;
-                }
-
-                if (connection.identity.TryGetComponent(out NetworkedPlayerController player) && player.firmId == firm)
-                {
-                    count++;
-                }
+                count += player.firmId == firm ? 1 : 0;
             }
 
             return count;
@@ -385,62 +636,20 @@ namespace RivalFirms
 
         private FirmId PickBalancedFirm()
         {
-            int firmACount = 0;
-            int firmBCount = 0;
-
-            foreach (NetworkConnectionToClient connection in NetworkServer.connections.Values)
-            {
-                if (connection == null || connection.identity == null)
-                {
-                    continue;
-                }
-
-                if (!connection.identity.TryGetComponent(out NetworkedPlayerController player))
-                {
-                    continue;
-                }
-
-                if (player.firmId == FirmId.FirmA)
-                {
-                    firmACount++;
-                }
-                else if (player.firmId == FirmId.FirmB)
-                {
-                    firmBCount++;
-                }
-            }
-
-            return firmACount <= firmBCount ? FirmId.FirmA : FirmId.FirmB;
+            return CountPlayersInFirm(FirmId.FirmA) <= CountPlayersInFirm(FirmId.FirmB) ? FirmId.FirmA : FirmId.FirmB;
         }
 
         private FirmRole PickRoleForFirm(FirmId firm)
         {
-            int existingCount = 0;
-
-            foreach (NetworkConnectionToClient connection in NetworkServer.connections.Values)
+            bool hasBoss = false;
+            bool hasIt = false;
+            foreach (NetworkedPlayerController player in SeatedPlayers())
             {
-                if (connection == null || connection.identity == null)
-                {
-                    continue;
-                }
-
-                if (!connection.identity.TryGetComponent(out NetworkedPlayerController player))
-                {
-                    continue;
-                }
-
-                if (player.firmId == firm)
-                {
-                    existingCount++;
-                }
+                hasBoss |= player.firmId == firm && player.role == FirmRole.Boss;
+                hasIt |= player.firmId == firm && player.role == FirmRole.ITHacker;
             }
 
-            return existingCount switch
-            {
-                0 => FirmRole.Boss,
-                1 => FirmRole.ITHacker,
-                _ => FirmRole.Analyst
-            };
+            return !hasBoss ? FirmRole.Boss : !hasIt ? FirmRole.ITHacker : FirmRole.Analyst;
         }
 
         private Transform GetNextSpawnPoint(FirmId firm)

@@ -12,6 +12,19 @@ How players get into a game, how to test with friends now, and what changes when
 
 Leaving a game reloads the office, so the next match always starts fresh.
 
+### Rejoining
+| What happened | What the game does |
+| :--- | :--- |
+| **Internet dropped** | Keeps trying to get back in for 90 seconds, by itself |
+| **Left by accident, or the game closed or crashed** | The home screen shows **Rejoin game** at the top |
+| **The host closed the office** | Says so, and doesn't try again |
+
+- The host keeps the seat until the match ends. Job, firm, pay, held item, hidden pocket and secret role all stay the same. While away, the character is hidden and can't be slapped, bonked or photographed.
+- If a **Boss** is gone for 30 seconds, a coworker takes over and the two swap jobs.
+- On Steam the seat belongs to the Steam account, so an invite, a code or the friends list also leads back to it. On Wi-Fi, use Rejoin game.
+- Leaving takes two presses, so it's harder to do by accident.
+- **The host can't rejoin.** The game runs on their computer, so it ends when they leave. If only the host's internet drops, players can get back in once it returns within the 90 seconds.
+
 ### Ways to Join
 | Way | How it works |
 | :--- | :--- |
@@ -41,7 +54,7 @@ On by default in test builds. It can be switched off in Settings.
 | **Same Wi-Fi, no Steam** | Host or join by address, for two computers in one house |
 | **Solo test** | Walk around the office alone |
 | **Esc menu: Test Double Agent, Skip to next phase** | Host only |
-| **Terminal: `-host` or `-join ADDRESS`** | Starts a local game straight away |
+| **Terminal: `-host`, `-join ADDRESS` or `-rejoin`** | Starts, joins or goes back to a local game straight away |
 
 ---
 

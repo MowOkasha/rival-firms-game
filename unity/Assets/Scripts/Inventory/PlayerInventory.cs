@@ -251,6 +251,7 @@ namespace RivalFirms
 
             if (visibleHandItem == ItemType.CoffeeCup)
             {
+                PlayerTasks.Done(_playerController, TaskId.DrinkCoffee);
                 int quality = _serverCoffeeQuality;
                 _serverCoffeeQuality = 0;
                 visibleHandItem = ItemType.None;
@@ -443,6 +444,23 @@ namespace RivalFirms
 
             Vector3 spawnPos = ComputeGroundedDropPosition(transform.position + flatDir * dropForwardOffset + Vector3.up * dropHeightOffset);
             ServerSpawnWorldPickup(droppedItem, spawnPos);
+        }
+
+        /// <summary>Empties the hand without dropping anything. The caller decides what happens to the item.</summary>
+        [Server]
+        public ItemType ServerTakeHandItem()
+        {
+            ItemType item = visibleHandItem;
+            visibleHandItem = ItemType.None;
+            _serverCoffeeQuality = 0;
+            return item;
+        }
+
+        /// <summary>Puts an item on whatever is below this point.</summary>
+        [Server]
+        public void ServerDropAt(ItemType item, Vector3 point)
+        {
+            ServerSpawnWorldPickup(item, ComputeGroundedDropPosition(point + Vector3.up * 0.1f));
         }
 
         /// <summary>
@@ -654,6 +672,12 @@ namespace RivalFirms
         // ------------------------------------------------------------------
         // TargetRpc & SyncVar Hooks
         // ------------------------------------------------------------------
+
+        [Server]
+        public void ServerResendPocket()
+        {
+            TargetSyncHiddenPocket(connectionToClient, _serverHiddenPocketItem);
+        }
 
         [TargetRpc]
         private void TargetSyncHiddenPocket(NetworkConnectionToClient target, ItemType pocketItem)

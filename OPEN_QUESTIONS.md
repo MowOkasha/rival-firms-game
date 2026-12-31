@@ -72,3 +72,30 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Context / Doc Reference:** `docs/06-economy-and-rules.md` ("the Saboteur for the day").
 - **Proposed Default:** Yes. It expires when the workday ends, and one bought in the Boardroom is for the next day. It is always collected from the Boss Office locker.
 - **Owner Decision:**
+
+### [Q-007] Voting for the Saboteur
+- **Status:** Open
+- **Milestone / System:** Daily Meeting (`MeetingManager`)
+- **Blocking:** No
+- **Question:** Should the vote decide the Saboteur, or only advise the Boss?
+- **Context / Doc Reference:** `docs/02-core-loop.md`, `docs/03-roles-and-abilities.md` (the Boss assigns the Saboteur).
+- **Proposed Default:** The vote decides and the firm pays the $5,000 by itself. The Boss's vote counts twice and settles ties, and the Boss can still change the pick in the staff panel afterwards.
+- **Owner Decision:**
+
+### [Q-008] Daily Task Pay
+- **Status:** Open
+- **Milestone / System:** Daily Tasks (`PlayerTasks`)
+- **Blocking:** No
+- **Question:** What should tasks pay, and should they help the firm too?
+- **Context / Doc Reference:** `docs/06-economy-and-rules.md`.
+- **Proposed Default:** $250 each and $500 for all, as personal pay only, so nobody has to do them to win.
+- **Owner Decision:**
+
+### [Q-009] Throwing at Your Own Team
+- **Status:** Open
+- **Milestone / System:** Throwing (`ThrowController`)
+- **Blocking:** No
+- **Question:** Should heavy throws knock out teammates as well?
+- **Context / Doc Reference:** `docs/03-roles-and-abilities.md`.
+- **Proposed Default:** Yes, for the comedy. Four safe seconds after waking up stop anyone being kept on the floor.
+- **Owner Decision:**

@@ -217,6 +217,8 @@ namespace RivalFirms
         private void ServerConnect()
         {
             _serverPhase = HackPhase.Connected;
+            PlayerTasks.Done(_player, TaskId.HackRival);
+            MeetingManager.RecordFail(_serverTarget, "The rivals read our email. All of it.");
             _serverProgress = 1f;
             _serverStealthRemaining = HasFirewall(_serverTarget) ? FirewallStealthSeconds : BaseStealthSeconds;
             ServerPushState();

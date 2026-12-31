@@ -30,6 +30,7 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
   - Everyone except Interns earns **\$1,000** per workday.
   - Each firm's top reported trader is **Employee of the Day** and gets **\$1,500** more. Forged receipts count until they are exposed.
   - Corporate pays, so it does not change the firm's Net Worth. It can't be spent yet ([Q-004](../OPEN_QUESTIONS.md)).
+- **Daily tasks:** \$250 each, plus \$500 for finishing all of them. Personal pay only.
 - **Evidence photo fine:** **\$7,500** when a Boss proves a rival's sabotage with a Spy Camera photo.
 
 ---

@@ -21,7 +21,7 @@ namespace RivalFirms
 
         [Header("Phase Durations (Seconds)")]
         public float workdayDuration = 180f;
-        public float boardroomDuration = 45f;
+        public float boardroomDuration = 60f;
 
         [Header("Boardroom Conference Room Seats")]
         [SerializeField] private Transform[] firmABoardroomSeats;
@@ -91,6 +91,11 @@ namespace RivalFirms
         [Server]
         public void ServerStartMatch()
         {
+            if (Mirror.NetworkManager.singleton is RivalFirmsNetworkManager network)
+            {
+                network.ServerForgetAwayPlayers();
+            }
+
             winningFirm = FirmId.None;
             winReason = WinReason.None;
             currentDay = 1;
@@ -124,6 +129,13 @@ namespace RivalFirms
             {
                 SecretRoleManager.Instance.ServerAssignSecretRolesForMatch();
             }
+
+            if (MeetingManager.Instance != null)
+            {
+                MeetingManager.Instance.ServerResetForNewMatch();
+            }
+
+            PlayerTasks.ServerAssignAll();
         }
 
         [Server]
@@ -284,6 +296,8 @@ namespace RivalFirms
 
                     currentPhase = MatchPhase.Workday;
                     phaseTimeRemaining = workdayDuration;
+                    ServerStandEveryoneUp();
+                    PlayerTasks.ServerAssignAll();
                     break;
 
                 case MatchPhase.MatchOver:
@@ -401,7 +415,8 @@ namespace RivalFirms
         private void EnterBoardroom()
         {
             currentPhase = MatchPhase.Boardroom;
-            phaseTimeRemaining = boardroomDuration;
+            // A meeting is as long as its slides.
+            phaseTimeRemaining = MeetingManager.Instance != null ? MeetingManager.TotalSeconds : boardroomDuration;
 
             // Kits last one workday. Anything bought from here on is for tomorrow.
             if (FirmSystemsManager.Instance != null)
@@ -412,6 +427,11 @@ namespace RivalFirms
             if (MarketManager.Instance != null)
             {
                 MarketManager.Instance.ServerRunPayroll(currentDay);
+            }
+
+            if (MeetingManager.Instance != null)
+            {
+                MeetingManager.Instance.ServerBeginMeeting(currentDay, totalDays);
             }
 
             if (GameplaySfxManager.Instance != null)
@@ -443,23 +463,60 @@ namespace RivalFirms
                     bonk.ServerResetBonkState();
                 }
 
-                Transform seat = null;
-                if (player.firmId == FirmId.FirmA)
+                int chair = 0;
+                if (player.role != FirmRole.Boss)
                 {
-                    seat = ServerGetBoardroomSeatForFirm(FirmId.FirmA, firmASeatIdx);
-                    firmASeatIdx++;
-                }
-                else if (player.firmId == FirmId.FirmB)
-                {
-                    seat = ServerGetBoardroomSeatForFirm(FirmId.FirmB, firmBSeatIdx);
-                    firmBSeatIdx++;
+                    chair = player.firmId == FirmId.FirmB ? firmBSeatIdx++ : firmASeatIdx++;
                 }
 
-                if (seat != null)
+                ServerPlaceAtMeeting(player, chair);
+            }
+        }
+
+        /// <summary>The Boss stands at the podium, everyone else gets a chair at the table.</summary>
+        [Server]
+        public void ServerPlaceAtMeeting(NetworkedPlayerController player, int chair)
+        {
+            Transform podium = player.role == FirmRole.Boss ? PodiumSpotOf(player.firmId) : null;
+            if (podium != null)
+            {
+                player.TargetTeleport(player.connectionToClient, podium.position, podium.rotation);
+                return;
+            }
+
+            Transform seat = ServerGetBoardroomSeatForFirm(player.firmId, chair);
+            if (seat != null)
+            {
+                player.isSeatedAtDesk = true;
+                player.TargetSitInMeeting(player.connectionToClient, seat.position, seat.rotation);
+            }
+        }
+
+        [Server]
+        private static void ServerStandEveryoneUp()
+        {
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity != null && identity.TryGetComponent(out NetworkedPlayerController player))
                 {
-                    player.TargetTeleport(player.connectionToClient, seat.position, seat.rotation);
+                    player.isSeatedAtDesk = false;
                 }
             }
+        }
+
+        private readonly Dictionary<FirmId, Transform> _podiums = new Dictionary<FirmId, Transform>();
+
+        /// <summary>Where the Boss stands to present, or null in rooms without a podium.</summary>
+        public Transform PodiumSpotOf(FirmId firm)
+        {
+            if (!_podiums.TryGetValue(firm, out Transform spot))
+            {
+                GameObject found = GameObject.Find("PodiumSpot_" + firm);
+                spot = found != null ? found.transform : null;
+                _podiums[firm] = spot;
+            }
+
+            return spot;
         }
 
         private void EnsureBoardroomSeatsResolved()

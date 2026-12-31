@@ -274,7 +274,13 @@ namespace RivalFirms
             // Apply tab/close changes at the start of Layout so Layout & Repaint draw identical controls.
             if (Event.current.type == EventType.Layout)
             {
+                bool openedInbox = _activeTab != _pendingTab && _pendingTab == TerminalTab.FirmInbox;
                 _activeTab = _pendingTab;
+                if (openedInbox && NetworkedPlayerController.LocalPlayer != null
+                    && NetworkedPlayerController.LocalPlayer.TryGetComponent(out PlayerTasks tasks))
+                {
+                    tasks.CmdReadEmail();
+                }
                 if (_pendingClose)
                 {
                     Close(relockCursor: true);

@@ -331,6 +331,7 @@ namespace RivalFirms
                 targetSlap.TargetReceiveSlap(closestTarget.connectionToClient, knockbackImpulse, isSameFirm, isOverSlapped);
             }
 
+            PlayerTasks.Done(_playerController, TaskId.SlapSomeone);
             RpcPlaySlapEffect(hitPoint);
         }
 

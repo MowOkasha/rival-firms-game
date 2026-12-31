@@ -285,6 +285,15 @@ namespace RivalFirms
         }
 
         [Server]
+        public void ServerResendOffer(NetworkedPlayerController player)
+        {
+            if (_pendingPoachOffers.TryGetValue(player.netId, out FirmId firm))
+            {
+                TargetReceivePoachOffer(player.connectionToClient, firm, FirmNames.Get(firm));
+            }
+        }
+
+        [Server]
         public void ServerRespondToPoachOffer(NetworkedPlayerController intern, int choice)
         {
             if (intern == null)

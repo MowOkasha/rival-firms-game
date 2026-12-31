@@ -467,13 +467,95 @@ def props():
         p.box((0.034, 0.012, 0.022), (-0.046, -0.028, 0.026), "MAT_STA_Paper")
         p.box((0.026, 0.020, 0.012), (0.044, 0, 0.047), "MAT_STA_Red")
 
+    def wrench(p):
+        p.box((0.030, 0.014, 0.230), (0, 0, -0.030), "MAT_STA_Steel", bevel=0.005)
+        p.cyl(0.032, 0.018, (0, 0, -0.150), "MAT_STA_Steel", 10, rot=(90, 0, 0))
+        p.cyl(0.040, 0.022, (0, 0, 0.105), "MAT_STA_Steel", 10, rot=(90, 0, 0))
+        for s in (-1, 1):
+            p.box((0.022, 0.022, 0.060), (s * 0.026, 0, 0.140), "MAT_STA_Steel", rot=(0, s * 8, 0), bevel=0.004)
+        p.box((0.034, 0.018, 0.110), (0, 0, -0.060), "MAT_STA_Red", bevel=0.005)
+
+    # Meeting room. Tables run front to back (along Y), so everyone sits side-on to the TV.
+    def table_top(p, top, edge):
+        rings = [(-1.98, 0.56), (-1.40, 0.72), (0.0, 0.78), (1.40, 0.72), (1.98, 0.56)]
+        for z, grow, mat in ((0.735, 0.0, top), (0.700, -0.03, edge)):
+            verts = [p.bm.verts.new((s * (w + grow), y, z + h)) for h in (0, 0.035) for s, y, w in
+                     [(1, y, w) for y, w in rings] + [(-1, y, w) for y, w in reversed(rings)]]
+            n = len(verts) // 2
+            faces = [p.bm.faces.new(verts[n:]), p.bm.faces.new(list(reversed(verts[:n])))]
+            faces += [p.bm.faces.new((verts[i], verts[(i + 1) % n], verts[n + (i + 1) % n], verts[n + i])) for i in range(n)]
+            p._finish(faces, mat)
+
+    def table_clutter(p, pad):
+        # Conference phone, notepads and pens.
+        p.cyl(0.115, 0.030, (0, 0.1, 0.785), "MAT_STA_Black", 6)
+        p.cyl(0.050, 0.030, (0, 0.1, 0.812), "MAT_STA_Ink", 10, r2=0.034)
+        for i in range(3):
+            a = math.radians(90 + i * 120)
+            p.box((0.055, 0.120, 0.022), (math.cos(a) * 0.12, 0.1 + math.sin(a) * 0.12, 0.783), "MAT_STA_Black",
+                  rot=(0, 0, math.degrees(a) + 90), bevel=0.006)
+        for s in (-1, 1):
+            for k, y in enumerate((-1.15, 0.0, 1.15)):
+                p.box((0.150, 0.210, 0.010), (s * 0.47, y + 0.02, 0.776), pad, rot=(0, 0, s * (4 + k * 3)))
+                p.box((0.008, 0.130, 0.008), (s * 0.36, y + 0.05, 0.775), "MAT_STA_Ink", rot=(0, 0, s * 18))
+
+    def table_jk(p):
+        table_top(p, "MAT_JMK_WoodMahogany", "MAT_JMK_TrimDark")
+        p.box((0.52, 3.00, 0.012), (0, 0, 0.774), "MAT_JMK_LeatherBeige")
+        for y in (-1.25, 1.25):
+            p.box((0.86, 0.34, 0.640), (0, y, 0.390), "MAT_JMK_WoodMahogany", bevel=0.02)
+            p.box((0.98, 0.46, 0.070), (0, y, 0.035), "MAT_JMK_TrimDark", bevel=0.01)
+        p.box((0.10, 2.20, 0.26), (0, 0, 0.44), "MAT_JMK_WoodMahogany")
+        table_clutter(p, "MAT_STA_Gold")
+
+    def table_csn(p):
+        table_top(p, "MAT_CSN_DeskWhite", "MAT_CSN_PaleOak")
+        p.box((0.24, 3.00, 0.012), (0, 0, 0.772), "MAT_CSN_BlackSteel")
+        for y in (-1.40, 1.40):
+            for s in (-1, 1):
+                p.box((0.055, 0.055, 0.72), (s * 0.40, y, 0.36), "MAT_CSN_BlackSteel", rot=(0, s * 9, 0))
+            p.box((0.90, 0.055, 0.040), (0, y, 0.680), "MAT_CSN_BlackSteel")
+        p.box((0.05, 2.80, 0.040), (0, 0, 0.680), "MAT_CSN_BlackSteel")
+        table_clutter(p, "MAT_STA_Paper")
+
+    def podium(wood, plate):
+        def build(p):
+            p.box((0.66, 0.50, 0.070), (0, 0, 0.035), "MAT_STA_Trim", bevel=0.012)
+            p.box((0.50, 0.36, 0.960), (0, 0, 0.550), wood, taper=1.16, bevel=0.012)
+            p.box((0.34, 0.020, 0.460), (0, -0.200, 0.600), plate, rot=(3, 0, 0), bevel=0.006)
+            for i, h in enumerate((0.09, 0.15, 0.22)):
+                p.box((0.052, 0.016, h), (-0.078 + i * 0.078, -0.214, 0.500 + h / 2), "MAT_STA_Gold", rot=(3, 0, 0))
+            p.box((0.70, 0.52, 0.045), (0, 0.010, 1.080), "MAT_STA_Trim", rot=(16, 0, 0), bevel=0.010)
+            p.box((0.64, 0.46, 0.020), (0, 0.014, 1.106), wood, rot=(16, 0, 0))
+            p.box((0.21, 0.29, 0.008), (0.02, 0.020, 1.120), "MAT_STA_Paper", rot=(16, 0, 6))
+            p.cyl(0.007, 0.300, (-0.240, -0.120, 1.200), "MAT_STA_Black", 6, rot=(-28, 0, 0))
+            p.cyl(0.022, 0.070, (-0.240, -0.045, 1.345), "MAT_STA_Ink", 8, rot=(-60, 0, 0))
+        return build
+
+    def tv(p):
+        # 3.72 x 2.09 m of glass, added in Unity. The back sits on the wall.
+        p.box((3.96, 0.100, 0.115), (0, -0.090, 1.100), "MAT_STA_Black", bevel=0.018)
+        p.box((3.96, 0.100, 0.250), (0, -0.090, -1.170), "MAT_STA_Black", bevel=0.018)
+        for s in (-1, 1):
+            p.box((0.120, 0.100, 2.300), (s * 1.920, -0.090, 0.0), "MAT_STA_Black", bevel=0.018)
+            p.box((1.150, 0.012, 0.110), (s * 1.180, -0.144, -1.190), "MAT_STA_Ink")
+            for i in range(9):
+                p.box((0.016, 0.016, 0.090), (s * (0.72 + i * 0.115), -0.148, -1.190), "MAT_STA_Black")
+        p.box((3.80, 0.060, 2.220), (0, -0.062, 0.0), "MAT_STA_Ink")
+        p.box((0.240, 0.010, 0.040), (0, -0.144, -1.180), "MAT_STA_Steel")
+        p.box((0.024, 0.012, 0.024), (0.420, -0.144, -1.180), "MAT_STA_Toxic")
+        p.box((1.20, 0.050, 0.700), (0, -0.025, 0.0), "MAT_STA_Steel")
+
     return {
+        "Meeting": {"MTG_TableJkMorgan": table_jk, "MTG_TableColdman": table_csn, "MTG_WallTv": tv,
+                    "MTG_PodiumJkMorgan": podium("MAT_JMK_WoodMahogany", "MAT_JMK_CobaltBlue"),
+                    "MTG_PodiumColdman": podium("MAT_CSN_PaleOak", "MAT_CSN_BlackSteel")},
         "Shared": {"STA_WaterCooler": cooler, "STA_OfficeBin": bin_, "STA_Certificate": certificate, "STA_Poster": poster,
                    "STA_LetterTrays": trays, "STA_DeskPhone": phone, "STA_SmokeDetector": smoke, "STA_WallClock": clock},
         "Items": {"ITM_WireCutters": wire_cutters, "ITM_FakeEmailUsb": usb, "ITM_Lighter": lighter, "ITM_TempDisguiseBadge": badge,
                   "ITM_VisitorPass": visitor, "ITM_FireExtinguisher": extinguisher, "ITM_TradeReceipt": receipt,
                   "ITM_BurnerPhone": burner, "ITM_Broom": broom, "ITM_BonkMallet": mallet, "ITM_CoffeeSpiker": spiker,
-                  "ITM_SpyCamera": camera},
+                  "ITM_SpyCamera": camera, "ITM_Wrench": wrench},
     }
 
 

@@ -291,6 +291,20 @@ namespace RivalFirms
             }
         }
 
+        [Server]
+        public void ServerResendRole(NetworkedPlayerController player)
+        {
+            if (_serverAllegiances.TryGetValue(player.netId, out SecretAllegiance allegiance))
+            {
+                TargetNotifySecretRole(
+                    player.connectionToClient,
+                    allegiance.isDoubleAgent,
+                    allegiance.isDoubleDoubleAgent,
+                    allegiance.trueAllegianceFirm,
+                    allegiance.burnerSilentMode);
+            }
+        }
+
         /// <summary>
         /// Returns true if the player's true allegiance matches their current firm (or they have no secret entry).
         /// Used by DemotionPoachingManager to decide whether firing/demoting them incurs severance pay.
@@ -558,6 +572,7 @@ namespace RivalFirms
             }
 
             ServerSendBurnerMessage(player, messageText);
+            PlayerTasks.Done(player, TaskId.TextRivalBoss);
         }
 
         // ------------------------------------------------------------------

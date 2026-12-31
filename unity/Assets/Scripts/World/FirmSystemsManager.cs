@@ -461,6 +461,36 @@ namespace RivalFirms
             return true;
         }
 
+        /// <summary>The meeting's vote. The firm pays for the kit unless the Boss already bought it.</summary>
+        [Server]
+        public bool ServerAssignSaboteurByVote(FirmId firm, NetworkedPlayerController chosen)
+        {
+            if (chosen == null || chosen.firmId != firm || MarketManager.Instance == null)
+            {
+                return false;
+            }
+
+            if (!IsSaboteurAssigned(firm))
+            {
+                if (!MarketManager.Instance.ServerDeductLiquidCash(firm, SaboteurKitCost))
+                {
+                    return false;
+                }
+
+                SetSaboteurAssigned(firm, true);
+            }
+
+            SaboteurState state = GetSaboteurState(firm);
+            state.netId = chosen.netId;
+            ServerSetSaboteurState(firm, state);
+            if (chosen.connectionToClient != null)
+            {
+                chosen.TargetTradeFeedback(chosen.connectionToClient, true, "You're tomorrow's Saboteur! Get the kit from the locker in the Boss's office.");
+            }
+
+            return true;
+        }
+
         [Server]
         public void ServerMarkSaboteurKitClaimed(FirmId firm, bool claimed)
         {

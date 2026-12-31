@@ -46,6 +46,7 @@ namespace RivalFirms
                 return;
             }
 
+            PlayerTasks.Done(interactor, TaskId.CheckCameras);
             TargetOpenSecurityMonitor(interactor.connectionToClient);
         }
 

@@ -197,6 +197,7 @@ namespace RivalFirms
                 if (MarketManager.Instance != null)
                 {
                     MarketManager.Instance.ServerRecordDailyStat("fire");
+                    MeetingManager.RecordFail(ownerFirm, "The printer was set on fire. Honestly, fair.");
                 }
 
                 if (GameplaySfxManager.Instance != null)

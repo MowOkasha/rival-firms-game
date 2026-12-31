@@ -124,6 +124,8 @@ namespace RivalFirms
 
         private static bool InGame => NetworkServer.active || NetworkClient.isConnected;
 
+        private static bool IsRejoining => RejoinService.Instance != null && RejoinService.Instance.IsActive;
+
         private static RivalFirmsNetworkManager Network => NetworkManager.singleton as RivalFirmsNetworkManager;
 
         public void SkipSplash()
@@ -214,7 +216,7 @@ namespace RivalFirms
 
             if (keys.escapeKey.wasPressedThisFrame)
             {
-                if (NetworkClient.active)
+                if (NetworkClient.active || IsRejoining)
                 {
                     CancelConnecting();
                 }
@@ -225,7 +227,7 @@ namespace RivalFirms
                 }
             }
 
-            if (_page != Page.Home || NetworkClient.active)
+            if (_page != Page.Home || NetworkClient.active || IsRejoining)
             {
                 return;
             }
@@ -263,7 +265,11 @@ namespace RivalFirms
             DrawBackdrop();
             DrawLogo();
             SteamLobby steam = SteamLobby.Instance;
-            if (NetworkClient.active)
+            if (IsRejoining)
+            {
+                DrawRejoining();
+            }
+            else if (NetworkClient.active)
             {
                 DrawConnecting();
             }
@@ -412,6 +418,12 @@ namespace RivalFirms
             bool busy = steam != null && steam.IsBusy;
             float y = 350f;
             int index = 0;
+            RejoinService rejoin = RejoinService.Instance;
+            if (rejoin != null && rejoin.CanRejoin && Line(ref y, ref index, "Rejoin game", "Go back to the match you left"))
+            {
+                rejoin.RejoinNow();
+            }
+
             if (Line(ref y, ref index, busy ? "Opening..." : "Host a game", "Open an office and invite friends") && !busy)
             {
                 if (ready)
@@ -696,6 +708,11 @@ namespace RivalFirms
 
         private static void CancelConnecting()
         {
+            if (RejoinService.Instance != null)
+            {
+                RejoinService.Instance.Stop();
+            }
+
             if (Network != null)
             {
                 Network.LeaveGame();
@@ -705,6 +722,23 @@ namespace RivalFirms
             {
                 SteamLobby.Instance.LeaveLobby();
                 SteamLobby.Instance.ClearStatus();
+            }
+        }
+
+        private static void DrawRejoining()
+        {
+            RejoinService rejoin = RejoinService.Instance;
+            string dots = new string('.', 1 + (int)(Time.unscaledTime * 2f) % 3);
+            MenuGui.Text(new Rect(ColumnX, 380f, 900f, 80f), (rejoin.AfterDrop ? "Connection lost" : "Going back in") + dots, 56, MenuGui.Cream, MenuGui.Face.Display);
+            MenuGui.Text(
+                new Rect(ColumnX, 456f, 620f, 80f),
+                rejoin.AfterDrop
+                    ? $"Getting you back in. Your seat, money and items are safe. Trying for another {rejoin.SecondsLeft} seconds."
+                    : "Finding your seat.",
+                23, new Color(0.95f, 0.91f, 0.82f, 0.9f), wrap: true);
+            if (MenuGui.Button(new Rect(ColumnX, 552f, 220f, 58f), rejoin.AfterDrop ? "Stop trying" : "Cancel", MenuGui.ButtonKind.Secondary))
+            {
+                CancelConnecting();
             }
         }
 
