@@ -5,7 +5,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 
 ```text
 +-----------------------+       +-------------------------+       +-----------------------+
-|     FIRM A OFFICE     | <===> |   SHARED NEUTRAL ZONE   | <===> |     FIRM B OFFICE     |
+|   JK MORGAN (FIRM A)  | <===> |   SHARED NEUTRAL ZONE   | <===> |COLDMAN SNACKS (FIRM B)|
 |  - Trading Floor      |       |   - Main Lobby          |       |  - Trading Floor      |
 |  - Boss's Glass Office|       |   - Coffee Shop / Café  |       |  - Boss's Glass Office|
 |  - Server & Mail Room |       |   - Elevators           |       |  - Server & Mail Room |
@@ -28,7 +28,10 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 
 2. **Boss's Glass Office**
    - Houses the **Main Buy/Sell Terminal**, **Security Camera Monitor**, and the **Saboteur Kit Locker** (where the Boss equips their chosen Analyst).
-   - Glass walls with toggleable blinds—pulling the blinds shut looks suspicious or dramatic.
+   - Sage green walls with framed certificates.
+   - The Boss's screen faces the Boss's chair, so visitors can't read it from the door.
+   - The security monitor belongs here and not in the IT room: IT already sees emails and hacks, so cameras are the Boss's own way to catch people.
+   - Glass walls with venetian blinds that lower from the top of the glass to the bottom—pulling the blinds shut looks suspicious or dramatic.
 
 3. **Server & Mail Room**
    - The **IT / Hacker** hub. Incoming market tips route through here, emails can be audited for forgeries, and the Hacker can jack in to spy on the rival firm.
@@ -45,6 +48,17 @@ Two mirrored rival offices sit across from each other on the same floor, separat
    - Controls office electricity. Cutting or flipping the breaker kills lights and trading PCs until IT repairs it.
    - Positioned near the back exit so Saboteurs infiltrating via the Maintenance Corridor have a high-risk, high-reward target.
 
+7. **Conference Room**
+   - Off the south side of each trading floor. The end-of-day stand-up happens here, in front of the live **Boardroom Strategy Screen**.
+
+---
+
+## Computers
+- Every monitor is a **real screen in the world**. Nothing pops up over the game.
+- Sitting down leans your view in to the screen, and you click directly on it. **Hold Right-Click** to look around while seated.
+- The screens look like retro Windows 95: a light desktop, small icons and the firm's logo.
+- Others can see that a computer is in use, but not your private mail. A power cut switches screens off, even mid-trade.
+
 ---
 
 ## Shared & Connecting Spaces
@@ -52,8 +66,23 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 ### Shared Neutral Zone (Lobby, Café, Elevators & Reception)
 - Both firms can walk here freely without raising an immediate alarm.
 - **ID-Locked Firm Front Doors:** Each firm's main entrance from the Lobby requires that firm's **ID Keycard** (loyal employee, stolen identity disguise, or bribed Visitor Pass).
-- **Bribeable Lobby Secretary:** Seated at the Main Lobby Reception Desk; players can slip her **\$2,000** (from firm cash) for a temporary **60s Visitor Pass** into the rival office—at the risk of her anonymously gossiping about the bribe in the next morning's **Daily Digest**.
+- **Two Bribeable Secretaries:** **Pam** (JK Morgan) and **Linda** (Coldman Snacks) each have a reception desk by their firm's door. Players can slip them **\$2,000** (from firm cash) for a temporary **60s Visitor Pass** into the rival office—at the risk of anonymous gossip about the bribe in the next morning's **Daily Digest**.
 - Gives Double Agents a plausible excuse (*"Just grabbing a coffee!"*) to check their burner phone or whisper to the rival Boss—creating great proximity-chat comedy when someone walks in on them.
+
+- **STARDOLLARS COFFEE:** The café, with a barista bar, fridges, pastry case and menu board.
+- **Café poaching:** A Boss can quietly offer a rival Intern a job here, not only in the Boardroom.
+- **Elevators:** Two recessed stainless steel elevators on the south lobby wall.
+- **Café regulars and staff:** 7 animated characters make the floor feel alive. Their name tags end in `(npc)`, so nobody mistakes them for players.
+
+### Doors
+- Doors swing **away from whoever opens them**, from either side, and can be closed again by aiming at the open door.
+- A closed door blocks the way and muffles voices. An open one does neither.
+
+### Signs & Surroundings
+- Every room has a **mounted sign above its door**, and a hanging sign in the lobby points to each firm. No floating text labels.
+- The live **Stock Ticker** is one scrolling LED strip per office.
+- A **2.95 m drop ceiling** in a dark grid with clusters of glowing warm light panels.
+- Large windows look out on a low-poly New York skyline of 26 towers.
 
 ### Maintenance / Utility Corridor (Back Route)
 - Dimly lit service hallway linking the back of Firm A and Firm B.

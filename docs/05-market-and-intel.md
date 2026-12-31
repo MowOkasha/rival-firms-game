@@ -23,6 +23,8 @@ Each match uses **5 memorable, comedic tickers** so players can easily yell them
 
 ## 2. The Email & Fake-Email System
 
+> **Fair play rule:** Each firm's inbox is private. The host keeps secret facts (which emails are forged, who holds the kit, who is a spy) and only sends players what they are allowed to see.
+
 ### Two Types of Emails in the Inbox
 1. **Insider Market Tips:** External tips predicting upcoming stock swings (can be **Real** or **Forged**).
 2. **Internal Daily Digest (HR Newsletter):** Arrives every morning recapping yesterday's drama (*"Dave was demoted to Intern, breaker was cut twice, 1 suspicious trade receipt printed"*), fueling office gossip and social deduction.
@@ -38,3 +40,4 @@ Each match uses **5 memorable, comedic tickers** so players can easily yell them
   1. **Read Rival Inbox:** Peek at their insider tips and internal Daily Digest.
   2. **Audit Books:** Scan for **Cooked Books** (fake trades printed by rival Analysts/Double Agents) and leak them to trigger a **Market Scandal** that crashes the rival's stock.
 - **Active Minigame + Alert Risk:** Hacking uses a quick interactive terminal puzzle alongside a **timed progress bar**. Making a mistake—or staying connected too long—triggers an **Intrusion Alert** on the rival IT player's screen, allowing them to trace and kick the hacker out.
+- **Where it works:** Hacks start at the Server Room terminal and are run by the host, so they can't be faked. Walking away ends the hack and closes the rival inbox. An audit needs a successful breach first.

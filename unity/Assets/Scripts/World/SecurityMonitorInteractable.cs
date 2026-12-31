@@ -12,6 +12,8 @@ namespace RivalFirms
     {
         [Header("Security Monitor Configuration")]
         [SerializeField] public FirmId ownerFirm = FirmId.FirmA;
+        [SerializeField] public Transform seatPoint;
+        [SerializeField] public MonitorScreen monitorScreen;
         [SerializeField] public Camera[] securityCameras;
         [SerializeField] public string[] cameraNames =
         {
@@ -58,6 +60,23 @@ namespace RivalFirms
 
             if (SecurityCameraUI.Instance != null)
             {
+                NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+                if (local != null && seatPoint != null && monitorScreen != null)
+                {
+                    local.EnterSeatedComputerMode(
+                        seatPoint.position,
+                        seatPoint.rotation,
+                        monitorScreen.mainScreen.transform.position,
+                        monitorScreen,
+                        () =>
+                        {
+                            if (SecurityCameraUI.Instance != null)
+                            {
+                                SecurityCameraUI.Instance.Close(false);
+                            }
+                        });
+                }
+
                 SecurityCameraUI.Instance.Open(this);
             }
         }

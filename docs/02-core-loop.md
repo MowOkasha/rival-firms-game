@@ -1,7 +1,7 @@
 # 02 — Core Gameplay Loop
 
 ## High-Level Premise
-Two rival firms (e.g., **Firm A** vs. **Firm B**) operate out of opposing offices across a shared neutral space (lobby/hallway/café). Both firms trade on the **same live market** while trying to sabotage each other from the outside (Hackers, Saboteurs) and the inside (Double Agents).
+Two rival firms — **JK Morgan** (Firm A) vs. **Coldman Snacks** (Firm B) — operate out of opposing offices across a shared neutral space (lobby/hallway/café). Both firms trade on the **same live market** while trying to sabotage each other from the outside (Hackers, Saboteurs) and the inside (Double Agents).
 
 ---
 
@@ -17,6 +17,9 @@ A match consists of **3–4 short Workdays** (~3–4 minutes each), separated by
   - **Double Agents** appear as normal employees on Firm A's payroll while secretly working for Firm B, feeding bad info and stalling trades to make Firm A lose money.
 
 ### Phase 2: End-of-Day Boardroom (45 sec)
+- **It happens in a real room.** Everyone gathers for a stand-up in their firm's **Conference Room**, around a live **Boardroom Strategy Screen** showing net worth, cash, the day's result, upgrades and the saboteur slot. Late joiners arrive here.
+- **Evidence photos** taken with the Boss's Spy Camera can be raised during the stand-up (see [03](03-roles-and-abilities.md)).
+- **Payday:** Staff are paid at the end of each workday (see [06](06-economy-and-rules.md)).
 - Both firms review the day's profit/loss, stock movement, and suspicious incidents.
 - **Hiring & Firing:** The Boss can fire suspected double agents—but firing a loyal employee costs **severance pay and morale**, creating real risk/reward around paranoia.
 - **Spending Profits:** Bosses allocate cash toward hiring saboteurs, buying security upgrades, or funding counter-intel for the next day.
@@ -27,6 +30,11 @@ A match consists of **3–4 short Workdays** (~3–4 minutes each), separated by
 A match ends in one of two ways:
 1. **The Closing Bell (Timed):** After the final workday ends, the firm with the **higher Stock Value / Net Worth** wins.
 2. **Hostile Takeover / Bankruptcy (Early Knockout):** If a firm's value crashes to \$0—or the rival firm earns enough cash to buy them out—the match ends immediately.
+
+---
+
+### After the Match
+The results screen opens with a **"Who Was the Mole?"** reveal of every secret role, followed by the top earner.
 
 ---
 

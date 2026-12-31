@@ -49,9 +49,7 @@ namespace RivalFirms.Editor
                     string besideAppDir = Path.GetDirectoryName(normalizedPath);
                     CopyOrWriteSteamAppId(sourceAppIdPath, besideAppDir);
 
-                    // Also place inside <App>.app/Contents/MacOS/ so Steamworks.NET always finds it
-                    string insideMacOsDir = Path.Combine(normalizedPath, "Contents", "MacOS");
-                    CopyOrWriteSteamAppId(sourceAppIdPath, insideMacOsDir);
+                    // Not inside the app: a loose file there breaks its signature. DevMode tells Steam the ID instead.
                     break;
                 }
             }

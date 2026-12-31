@@ -194,10 +194,17 @@ namespace RivalFirms
             UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
-            DrawTopHudBar(match);
+            // The monitor fills the view while seated, and its taskbar already shows the day and timer.
+            NetworkedPlayerController seated = NetworkedPlayerController.LocalPlayer;
+            if (seated == null || !seated.IsSeatedLocally || seated.IsLookingAroundWhileSeated)
+            {
+                DrawTopHudBar(match);
+            }
+
             DrawScandalHeadlineBanner();
             DrawBurnerPhoneBadge();
             DrawControlsHint();
+            DrawWaitingHint(match);
 
             bool terminalOpen = (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
                 || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen)
@@ -224,104 +231,40 @@ namespace RivalFirms
             FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
 
-            const float barWidth = 740f;
-            float barHeight = 82f;
+            // Leaves room for the phone badge in the corner of small windows.
+            float barWidth = Mathf.Min(860f, Screen.width - 640f);
+            float barHeight = 74f;
             bool canTakeover = CanExecuteHostileTakeover(match, market, local, firmA, firmB);
-            bool showLobbyBar = match.currentPhase == MatchPhase.Lobby && (local != null || NetworkServer.active);
-            bool showLobbyStart = NetworkServer.active && match.currentPhase == MatchPhase.Lobby;
-
-            if (canTakeover || showLobbyBar)
+            if (canTakeover)
             {
                 barHeight += 38f;
             }
 
-            Rect barRect = new Rect((Screen.width - barWidth) * 0.5f, 12f, barWidth, barHeight);
-            GUI.Box(barRect, GUIContent.none, _barStyle);
+            Rect barRect = new Rect((Screen.width - barWidth) * 0.5f, 10f, barWidth, barHeight);
 
-            GUILayout.BeginArea(new Rect(barRect.x + 12f, barRect.y + 8f, barRect.width - 24f, barRect.height - 16f));
+            // Net worth tug-of-war: the marker slides towards the firm that is losing.
+            float total = Mathf.Max(1f, Mathf.Max(0f, firmA.netWorth) + Mathf.Max(0f, firmB.netWorth));
+            float share = Mathf.Clamp(Mathf.Max(0f, firmA.netWorth) / total, 0.03f, 0.97f);
+            Rect line = new Rect(barRect.x, barRect.y + 27f, barRect.width, 8f);
+            // Dark strip, so the text stays readable under bright ceiling lights.
+            DrawSolid(new Rect(line.x - 14f, barRect.y - 4f, line.width + 28f, 68f), new Color(0.06f, 0.06f, 0.07f, 0.84f));
+            DrawSolid(new Rect(line.x - 1f, line.y - 1f, line.width + 2f, line.height + 2f), new Color(0f, 0f, 0f, 0.55f));
+            DrawSolid(new Rect(line.x, line.y, line.width * share, line.height), new Color(0.13f, 0.25f, 0.78f, 1f));
+            DrawSolid(new Rect(line.x + line.width * share, line.y, line.width * (1f - share), line.height), new Color(0.78f, 0.12f, 0.12f, 1f));
+            DrawSolid(new Rect(line.x + line.width * share - 2f, line.y - 5f, 4f, line.height + 14f), Color.white);
 
-            // Row 1: Day / Phase / Timer / Host Next Phase
-            GUILayout.BeginHorizontal();
-            int displayDay = Mathf.Max(1, match.currentDay);
-            int totalDays = Mathf.Max(1, match.totalDays);
-            string phaseText = FormatPhaseLabel(match.currentPhase);
-            string timerText = FormatTimer(match.phaseTimeRemaining);
+            ShadowLabel(new Rect(line.x, barRect.y, 330f, 26f), $"{FirmNames.Get(FirmId.FirmA)}  ${firmA.netWorth:N0}", _firmAStyle, TextAnchor.LowerLeft);
+            ShadowLabel(new Rect(line.xMax - 330f, barRect.y, 330f, 26f), $"${firmB.netWorth:N0}  {FirmNames.Get(FirmId.FirmB)}", _firmBStyle, TextAnchor.LowerRight);
+            string clock = match.currentPhase == MatchPhase.Workday || match.currentPhase == MatchPhase.Boardroom ? $"   {FormatTimer(match.phaseTimeRemaining)}" : string.Empty;
+            ShadowLabel(new Rect(line.center.x - 150f, barRect.y, 300f, 26f), $"Day {Mathf.Max(1, match.currentDay)} of {Mathf.Max(1, match.totalDays)}{clock}", _phaseStyle, TextAnchor.LowerCenter);
 
-            GUILayout.Label($"DAY {displayDay} / {totalDays}  ·  {phaseText}", _phaseStyle);
-            GUILayout.Space(12f);
-            GUILayout.Label(timerText, _timerStyle);
-            GUILayout.FlexibleSpace();
-
-            if (NetworkServer.active && local != null)
-            {
-                if (GUILayout.Button("[Dev] Test Double Agent", _poachBtnStyle, GUILayout.Width(156f), GUILayout.Height(24f)))
-                {
-                    local.CmdDevToggleDoubleAgent();
-                }
-                GUILayout.Space(6f);
-            }
-
-            if (NetworkServer.active && (match.currentPhase == MatchPhase.Workday || match.currentPhase == MatchPhase.Boardroom))
-            {
-                if (GUILayout.Button("[Host] Next Phase >>", _hostBtnStyle, GUILayout.Width(148f), GUILayout.Height(24f)))
-                {
-                    match.ServerAdvancePhaseNow();
-                }
-            }
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(4f);
-
-            // Row 2: Firm Net Worth comparison + Local Role
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{FirmNames.GetUpper(FirmId.FirmA)}: ${firmA.netWorth:N0}", _firmAStyle, GUILayout.Width(240f));
-            GUILayout.Label($"{FirmNames.GetUpper(FirmId.FirmB)}: ${firmB.netWorth:N0}", _firmBStyle, GUILayout.Width(260f));
-            GUILayout.FlexibleSpace();
-
+            string payLabel = local != null && local.careerEarnings > 0 ? $"   Pay ${local.careerEarnings:N0}" : string.Empty;
             string roleLabel = local != null ? FormatRoleLabel(local.role) : "Spectator";
-            GUILayout.Label($"Role: {roleLabel}", _roleStyle);
-            GUILayout.EndHorizontal();
+            ShadowLabel(new Rect(line.x, line.yMax + 6f, line.width, 22f), $"{FormatPhaseLabel(match.currentPhase)}   {roleLabel}{payLabel}", _roleStyle, TextAnchor.UpperCenter);
 
-            // Row 3 (Conditional): Lobby Firm Switch + Host Start Button, or Flashing Hostile Takeover Button
-            if (showLobbyBar)
-            {
-                GUILayout.Space(6f);
-                GUILayout.BeginHorizontal();
-
-                if (local != null)
-                {
-                    bool prevEnabled = GUI.enabled;
-
-                    GUI.enabled = local.firmId != FirmId.FirmA;
-                    if (GUILayout.Button($"Join {FirmNames.Get(FirmId.FirmA)}", _hostBtnStyle, GUILayout.Width(148f), GUILayout.Height(28f)))
-                    {
-                        local.CmdSwitchFirm(FirmId.FirmA);
-                    }
-
-                    GUILayout.Space(6f);
-
-                    GUI.enabled = local.firmId != FirmId.FirmB;
-                    if (GUILayout.Button($"Join {FirmNames.Get(FirmId.FirmB)}", _dangerBtnStyle, GUILayout.Width(164f), GUILayout.Height(28f)))
-                    {
-                        local.CmdSwitchFirm(FirmId.FirmB);
-                    }
-
-                    GUI.enabled = prevEnabled;
-                }
-
-                GUILayout.FlexibleSpace();
-
-                if (showLobbyStart)
-                {
-                    if (GUILayout.Button("Start Fiscal Quarter (Day 1)", _hostBtnStyle, GUILayout.Width(240f), GUILayout.Height(28f)))
-                    {
-                        match.ServerStartMatch();
-                    }
-                }
-
-                GUILayout.EndHorizontal();
-            }
-            else if (canTakeover && local != null)
+            GUILayout.BeginArea(new Rect(barRect.x + 12f, barRect.y + 62f, barRect.width - 24f, barRect.height - 60f));
+            // Firm switching, starting the match and host tools are in the Esc menu (ConnectionHud).
+            if (canTakeover && local != null)
             {
                 GUILayout.Space(6f);
                 bool flashOn = Mathf.Repeat(Time.unscaledTime * 3.5f, 1f) > 0.5f;
@@ -333,6 +276,40 @@ namespace RivalFirms
             }
 
             GUILayout.EndArea();
+        }
+
+        private void DrawWaitingHint(MatchLoopManager match)
+        {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (match.currentPhase != MatchPhase.Lobby || local == null || !local.IsCursorLocked)
+            {
+                return;
+            }
+
+            string text = NetworkServer.active ? "Press Esc to invite friends and start the match" : "Waiting for the host to start. Press Esc for the menu";
+            float width = _roleStyle.CalcSize(new GUIContent(text)).x + 36f;
+            DrawSolid(new Rect((Screen.width - width) * 0.5f, 82f, width, 30f), new Color(0.06f, 0.06f, 0.07f, 0.84f));
+            ShadowLabel(new Rect(0f, 82f, Screen.width, 30f), text, _roleStyle, TextAnchor.MiddleCenter);
+        }
+
+        private static void DrawSolid(Rect rect, Color color)
+        {
+            Color previous = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private static void ShadowLabel(Rect rect, string text, GUIStyle style, TextAnchor anchor)
+        {
+            TextAnchor previousAnchor = style.alignment;
+            Color color = style.normal.textColor;
+            style.alignment = anchor;
+            style.normal.textColor = new Color(0f, 0f, 0f, 0.8f);
+            GUI.Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, style);
+            style.normal.textColor = color;
+            GUI.Label(rect, text, style);
+            style.alignment = previousAnchor;
         }
 
         private void DrawScandalHeadlineBanner()

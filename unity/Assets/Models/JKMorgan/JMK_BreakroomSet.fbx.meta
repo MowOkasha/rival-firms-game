@@ -3,7 +3,62 @@ guid: 540b992303eca4d1596504564e8ded39
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_CobaltBlue
+    second: {fileID: 2100000, guid: 3fceeffe9e07b413db9aaf6239d15105, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_EmissiveGreen
+    second: {fileID: 2100000, guid: 8bb08c5f539554f5e894b6a5e1e3ec6d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_EmissiveRed
+    second: {fileID: 2100000, guid: 842b65cf0411b4d119226bfd88b1b82b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_PlasticBeige
+    second: {fileID: 2100000, guid: ea1ddf231b0aa44bab54a7898aa70aca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_RedAccent
+    second: {fileID: 2100000, guid: 5f0f397b8d5fb40e2a364cc016e12bcd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_SteelGray
+    second: {fileID: 2100000, guid: 193671152e0794743930862a9b3edf85, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_TrimDark
+    second: {fileID: 2100000, guid: d8215386ff54e472097320b553a6129f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WallSage
+    second: {fileID: 2100000, guid: d7ae462d112f24691a3e22ae58af510b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WaterJugBlue
+    second: {fileID: 2100000, guid: c68d86c35d5f94d82a7e3ad7623616e6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WoodHoney
+    second: {fileID: 2100000, guid: 1be21283890ed43398f2479eb75ca519, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WoodMahogany
+    second: {fileID: 2100000, guid: c5c49e4473fd949c7adce4d0db31c63e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

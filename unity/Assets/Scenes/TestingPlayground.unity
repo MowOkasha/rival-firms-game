@@ -599,6 +599,7 @@ MonoBehaviour:
   blockingCollider: {fileID: 1010623892}
   motionMode: 0
   openEulerOffset: {x: 0, y: 90, z: 0}
+  flipSwingDirection: 0
   openPositionOffset: {x: 1.1, y: 0, z: 0}
   motionSpeed: 8
   unlockableFromInside: 0
@@ -920,6 +921,7 @@ MonoBehaviour:
   - {fileID: 591676237}
   - {fileID: 814855763}
   isPowerCut: 0
+  firmLightPanels: []
 --- !u!65 &51291921
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2607,8 +2609,6 @@ GameObject:
   m_Component:
   - component: {fileID: 243530893}
   - component: {fileID: 243530892}
-  - component: {fileID: 243530891}
-  - component: {fileID: 243530890}
   - component: {fileID: 243530889}
   m_Layer: 0
   m_Name: Milestone7Systems
@@ -2636,34 +2636,6 @@ MonoBehaviour:
   wallOcclusionMask:
     serializedVersion: 2
     m_Bits: 4294967295
---- !u!114 &243530890
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 243530888}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 67aa350b48bee42ee9148a523a5d6ba3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.SplashAndTitleScreenUI
---- !u!114 &243530891
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 243530888}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8433f008bc33548238ec056219f6f17f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.GameMusicManager
-  crossfadeDuration: 1.2
-  titleTrackGain: 0.85
-  workdayTrackGain: 0.58
-  boardroomTrackGain: 0.72
 --- !u!114 &243530892
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3019,6 +2991,7 @@ MonoBehaviour:
   - {fileID: 505016606}
   - {fileID: 1750670800}
   isPowerCut: 0
+  firmLightPanels: []
 --- !u!65 &280835058
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -3659,6 +3632,9 @@ MonoBehaviour:
   ownerFirm: 1
   isBossTerminal: 1
   terminalLabel: Firm A Boss Main Terminal
+  seatPoint: {fileID: 0}
+  monitorLookTarget: {fileID: 0}
+  monitorScreen: {fileID: 0}
 --- !u!65 &330464676
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -6723,6 +6699,9 @@ MonoBehaviour:
   ownerFirm: 2
   isBossTerminal: 0
   terminalLabel: Firm B Rival Analyst PC
+  seatPoint: {fileID: 0}
+  monitorLookTarget: {fileID: 0}
+  monitorScreen: {fileID: 0}
 --- !u!65 &629556638
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -7884,6 +7863,9 @@ MonoBehaviour:
   ownerFirm: 1
   isBossTerminal: 0
   terminalLabel: Firm A Analyst Desk PC
+  seatPoint: {fileID: 0}
+  monitorLookTarget: {fileID: 0}
+  monitorScreen: {fileID: 0}
 --- !u!65 &713230796
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -8914,6 +8896,54 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &793841870
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 793841872}
+  - component: {fileID: 793841871}
+  m_Layer: 0
+  m_Name: GameMusicManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &793841871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 793841870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8433f008bc33548238ec056219f6f17f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.GameMusicManager
+  crossfadeDuration: 1.2
+  titleTrackGain: 0.85
+  workdayTrackGain: 0.58
+  boardroomTrackGain: 0.72
+--- !u!4 &793841872
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 793841870}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &814855762
 GameObject:
   m_ObjectHideFlags: 0
@@ -11282,6 +11312,9 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   ownerFirm: 1
+  seatPoint: {fileID: 0}
+  monitorLookTarget: {fileID: 0}
+  monitorScreen: {fileID: 0}
 --- !u!65 &1021106485
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -11885,6 +11918,8 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   ownerFirm: 1
+  seatPoint: {fileID: 0}
+  monitorScreen: {fileID: 0}
   securityCameras:
   - {fileID: 670919331}
   - {fileID: 2123966627}
@@ -12771,12 +12806,6 @@ MonoBehaviour:
   firmBHasBackdoorAlarm: 0
   firmAHasEspresso: 0
   firmBHasEspresso: 0
-  firmASaboteurAssigned: 0
-  firmBSaboteurAssigned: 0
-  firmASaboteurNetId: 0
-  firmBSaboteurNetId: 0
-  firmASaboteurKitClaimed: 0
-  firmBSaboteurKitClaimed: 0
   firmAIntrusionAlert: 0
   firmBIntrusionAlert: 0
   firmABackdoorAlert: 0
@@ -13532,6 +13561,7 @@ MonoBehaviour:
   blockingCollider: {fileID: 304307187}
   motionMode: 0
   openEulerOffset: {x: 0, y: 90, z: 0}
+  flipSwingDirection: 0
   openPositionOffset: {x: 1.1, y: 0, z: 0}
   motionSpeed: 8
   unlockableFromInside: 1
@@ -17581,6 +17611,7 @@ MonoBehaviour:
   blockingCollider: {fileID: 754411415}
   motionMode: 0
   openEulerOffset: {x: 0, y: 90, z: 0}
+  flipSwingDirection: 0
   openPositionOffset: {x: 1.1, y: 0, z: 0}
   motionSpeed: 8
   unlockableFromInside: 0
@@ -20911,6 +20942,50 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1986901945}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1992472430
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1992472432}
+  - component: {fileID: 1992472431}
+  m_Layer: 0
+  m_Name: SplashAndTitleScreenUI
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1992472431
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1992472430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67aa350b48bee42ee9148a523a5d6ba3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.SplashAndTitleScreenUI
+--- !u!4 &1992472432
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1992472430}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2009880951
 GameObject:
   m_ObjectHideFlags: 0
@@ -21382,7 +21457,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.ConnectionHud
   networkManager: {fileID: 0}
   steamLobby: {fileID: 0}
-  addressInput: localhost
 --- !u!114 &2058388020
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21841,6 +21915,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
+  guardedFirm: 0
 --- !u!65 &2095001582
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -22505,3 +22580,5 @@ SceneRoots:
   - {fileID: 194324988}
   - {fileID: 1151057559}
   - {fileID: 243530893}
+  - {fileID: 793841872}
+  - {fileID: 1992472432}

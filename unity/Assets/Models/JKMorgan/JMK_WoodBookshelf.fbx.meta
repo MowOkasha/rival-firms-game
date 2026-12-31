@@ -3,7 +3,32 @@ guid: 4688286a51a634bc792b42f98a3ff06a
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_CobaltBlue
+    second: {fileID: 2100000, guid: 3fceeffe9e07b413db9aaf6239d15105, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_RedAccent
+    second: {fileID: 2100000, guid: 5f0f397b8d5fb40e2a364cc016e12bcd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WhitePlaque
+    second: {fileID: 2100000, guid: 83287b9d4402642a290ef3c8459322ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WoodHoney
+    second: {fileID: 2100000, guid: 1be21283890ed43398f2479eb75ca519, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_YellowAccent
+    second: {fileID: 2100000, guid: a9c8a03e076f244cbb0a3d6719367eb3, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

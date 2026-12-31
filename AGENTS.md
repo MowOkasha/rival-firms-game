@@ -32,6 +32,8 @@ Always read the relevant doc before implementing a system:
 - `docs/05-market-and-intel.md` — Live stocks, emails, fake tips, hacking, audits
 - `docs/06-economy-and-rules.md` — Demotion/Redemption/Poaching, economy, 6–12 player scaling, 3D voice, 2-slot inventory
 - `docs/07-tech-stack-and-mvp.md` — Locked free-tier tech stack & 4-Milestone Phase 1 MVP roadmap
+- `docs/08-built-and-missing.md` — What is built beyond the plan and what is still missing (keep it current)
+- `docs/09-steam-and-testing.md` — Menus, Steam invites, dev mode, builds and the steps for public release
 
 ---
 

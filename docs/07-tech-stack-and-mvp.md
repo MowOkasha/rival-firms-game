@@ -45,3 +45,8 @@ Goal: Get a **funny, playable 4–6 player graybox** running with friends as fas
 - **ID-Card Front Doors:** Firm A & Firm B lobby entrances require firm ID, stolen identity disguise, or Visitor Pass.
 - **Bribeable Lobby Secretary (`\$2k`):** Grants a 60s rival Visitor Pass and adds anonymous gossip to the next Daily Digest.
 - **Saboteur Bonk & Identity Theft (Option A):** Bonk Mallet knocks out a rival for 60s (undershirt state), steals their suit/nametag/keycard (letting the Saboteur pass ID doors, make bad Analyst trades, and Cook the Books framed under the victim's name). Disguise stays on after self-wakeup until Boss slap; early colleague rescue frees the victim immediately, blows the disguise, triggers a **\$6,000 Bailout Fine**, and reinstates Intern rescuers.
+
+---
+
+## 3. Status & Extras Beyond the Roadmap
+Milestones 1–5 are built, except **live voice chat**, which is waiting on account setup. For the full list, see [08 — What's Built & What's Missing](08-built-and-missing.md).

@@ -3,195 +3,48 @@ using UnityEngine;
 namespace RivalFirms
 {
     /// <summary>
-    /// Floating 3D world-space nameplate above remote players' heads.
-    /// Displays <see cref="NetworkedPlayerController.EffectiveDisplayName"/> (so stolen-identity disguises
-    /// show the victim's name), hides itself for the local player and beyond <see cref="maxVisibleDistance"/>,
-    /// and billboards smoothly toward the active viewer camera.
+    /// Name tag above other players. Uses <see cref="NetworkedPlayerController.EffectiveDisplayName"/> and the
+    /// effective firm for both text and colour, so a stolen identity is indistinguishable from the real person.
     /// </summary>
     public class PlayerNameplate : MonoBehaviour
     {
-        [Header("Nameplate Setup")]
-        [SerializeField] private TextMesh nameplateTextMesh;
-        [SerializeField] private Vector3 localOffset = new Vector3(0f, 2.15f, 0f);
-        [SerializeField] private float maxVisibleDistance = 18f;
-        [SerializeField] private float billboardLerpSpeed = 16f;
+        private const float StandingHeight = 2.12f;
+        private const float SeatedHeight = 1.72f;
 
         private NetworkedPlayerController _player;
-        private Transform _nameplateTransform;
-        private MeshRenderer _nameplateRenderer;
-        private Material _runtimeMaterial;
+        private BonkIdentityController _bonk;
+        private WorldNameTag _tag;
 
-        private NetworkedPlayerController _cachedLocalPlayer;
-        private Camera _cachedLocalCamera;
-        private string _lastDisplayedName = string.Empty;
-        private bool _isCurrentlyVisible = true;
-
-        private void Awake()
+        private void Start()
         {
-            _player = GetComponent<NetworkedPlayerController>() ?? GetComponentInParent<NetworkedPlayerController>();
-            EnsureNameplateTextMesh();
-        }
-
-        private void OnDestroy()
-        {
-            if (_runtimeMaterial != null)
-            {
-                Destroy(_runtimeMaterial);
-                _runtimeMaterial = null;
-            }
+            _player = GetComponent<NetworkedPlayerController>();
+            _bonk = GetComponent<BonkIdentityController>();
+            _tag = WorldNameTag.Create(transform, StandingHeight, 1f, 18f);
         }
 
         private void LateUpdate()
         {
-            if (_player == null)
+            if (_tag == null || _player == null)
             {
-                _player = GetComponent<NetworkedPlayerController>() ?? GetComponentInParent<NetworkedPlayerController>();
-                if (_player == null)
-                {
-                    return;
-                }
-            }
-
-            if (nameplateTextMesh == null)
-            {
-                EnsureNameplateTextMesh();
-                if (nameplateTextMesh == null)
-                {
-                    return;
-                }
-            }
-
-            if (_player.isLocalPlayer)
-            {
-                SetNameplateVisible(false);
                 return;
             }
 
-            Camera viewerCam = ResolveViewerCamera();
-            if (viewerCam == null)
-            {
-                SetNameplateVisible(false);
-                return;
-            }
-
-            Vector3 toNameplate = _nameplateTransform.position - viewerCam.transform.position;
-            float maxDistSqr = maxVisibleDistance * maxVisibleDistance;
-            if (toNameplate.sqrMagnitude > maxDistSqr)
-            {
-                SetNameplateVisible(false);
-                return;
-            }
-
-            SetNameplateVisible(true);
-
-            string targetName = _player.EffectiveDisplayName;
-            if (string.IsNullOrWhiteSpace(targetName))
-            {
-                targetName = "Employee";
-            }
-
-            if (!string.Equals(targetName, _lastDisplayedName, System.StringComparison.Ordinal))
-            {
-                _lastDisplayedName = targetName;
-                nameplateTextMesh.text = targetName;
-            }
-
-            if (toNameplate.sqrMagnitude > 0.0001f)
-            {
-                // Unity TextMesh front faces -Z, so +Z points away from the viewer camera.
-                Quaternion targetRot = Quaternion.LookRotation(toNameplate.normalized, Vector3.up);
-                float t = 1f - Mathf.Exp(-billboardLerpSpeed * Time.deltaTime);
-                _nameplateTransform.rotation = Quaternion.Slerp(_nameplateTransform.rotation, targetRot, t);
-            }
+            string shownName = string.IsNullOrWhiteSpace(_player.EffectiveDisplayName) ? "Employee" : _player.EffectiveDisplayName;
+            _tag.Set(shownName, ColorFor(shownName, _player.EffectiveFirm));
+            _tag.SetHeight(_player.isSeatedAtDesk ? SeatedHeight : StandingHeight);
+            _tag.SetHidden(_player.isLocalPlayer || (_bonk != null && _bonk.isKnockedOut));
         }
 
-        private Camera ResolveViewerCamera()
+        /// <summary>JK Morgan names are greens and blues, Coldman Snacks names are reds and golds.</summary>
+        private static Color ColorFor(string shownName, FirmId firm)
         {
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            if (local != null)
+            float t = CharacterVisual.StableHash(shownName) % 100 / 100f;
+            return firm switch
             {
-                if (_cachedLocalPlayer != local || _cachedLocalCamera == null)
-                {
-                    _cachedLocalPlayer = local;
-                    _cachedLocalCamera = local.GetComponentInChildren<Camera>(true);
-                }
-
-                if (_cachedLocalCamera != null && _cachedLocalCamera.enabled)
-                {
-                    return _cachedLocalCamera;
-                }
-            }
-
-            return Camera.main;
-        }
-
-        private void EnsureNameplateTextMesh()
-        {
-            if (nameplateTextMesh == null)
-            {
-                Transform existing = transform.Find("Nameplate");
-                if (existing != null)
-                {
-                    nameplateTextMesh = existing.GetComponent<TextMesh>();
-                }
-            }
-
-            if (nameplateTextMesh == null)
-            {
-                nameplateTextMesh = GetComponentInChildren<TextMesh>(true);
-            }
-
-            if (nameplateTextMesh == null)
-            {
-                GameObject nameplateObj = new GameObject("Nameplate");
-                nameplateObj.transform.SetParent(transform, false);
-                nameplateObj.transform.localPosition = localOffset;
-                nameplateObj.transform.localRotation = Quaternion.identity;
-                nameplateObj.transform.localScale = Vector3.one;
-
-                nameplateTextMesh = nameplateObj.AddComponent<TextMesh>();
-                nameplateTextMesh.text = "Employee";
-                nameplateTextMesh.anchor = TextAnchor.MiddleCenter;
-                nameplateTextMesh.alignment = TextAlignment.Center;
-                nameplateTextMesh.characterSize = 0.06f;
-                nameplateTextMesh.fontSize = 48;
-                nameplateTextMesh.fontStyle = FontStyle.Bold;
-                nameplateTextMesh.color = Color.white;
-
-                MeshRenderer renderer = nameplateObj.GetComponent<MeshRenderer>();
-                Shader depthTestedShader = Shader.Find("RivalFirms/WorldTextDepthTested");
-                if (renderer != null && depthTestedShader != null)
-                {
-                    _runtimeMaterial = new Material(depthTestedShader);
-                    if (nameplateTextMesh.font != null && nameplateTextMesh.font.material != null)
-                    {
-                        _runtimeMaterial.mainTexture = nameplateTextMesh.font.material.mainTexture;
-                    }
-                    _runtimeMaterial.color = Color.white;
-                    renderer.sharedMaterial = _runtimeMaterial;
-                }
-            }
-
-            _nameplateTransform = nameplateTextMesh.transform;
-            _nameplateRenderer = nameplateTextMesh.GetComponent<MeshRenderer>();
-        }
-
-        private void SetNameplateVisible(bool visible)
-        {
-            if (_isCurrentlyVisible == visible && _nameplateRenderer != null && _nameplateRenderer.enabled == visible)
-            {
-                return;
-            }
-
-            _isCurrentlyVisible = visible;
-            if (_nameplateRenderer != null)
-            {
-                _nameplateRenderer.enabled = visible;
-            }
-            else if (_nameplateTransform != null && _nameplateTransform != transform)
-            {
-                _nameplateTransform.gameObject.SetActive(visible);
-            }
+                FirmId.FirmA => Color.HSVToRGB(Mathf.Lerp(0.36f, 0.58f, t), 0.62f, 0.92f),
+                FirmId.FirmB => Color.HSVToRGB(Mathf.Repeat(Mathf.Lerp(-0.04f, 0.13f, t), 1f), 0.66f, 0.98f),
+                _ => new Color(0.88f, 0.88f, 0.84f)
+            };
         }
     }
 }

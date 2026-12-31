@@ -3,7 +3,37 @@ guid: c9975f27a938e4ce1bfe0b0fe62bcf47
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_BrushedSteel
+    second: {fileID: 2100000, guid: 98184f23032ed4ce088055af34798b5d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_Ceramic
+    second: {fileID: 2100000, guid: 40bc7914617ba452982c68e04ca13521, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_CreamStone
+    second: {fileID: 2100000, guid: b8a4e1a2a39394bfc8c45990f3e1388c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_DarkMetal
+    second: {fileID: 2100000, guid: 7a69c567a62814f0c9789bc18546853d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_Glass
+    second: {fileID: 2100000, guid: 82d920ca5b6724e95920256fbea49374, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_WarmWood
+    second: {fileID: 2100000, guid: 2237354cc6a2c46459aea5ef430b0b51, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

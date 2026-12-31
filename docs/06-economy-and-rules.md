@@ -6,7 +6,7 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
 
 - **Demoted State:** Loses trading terminal access and salary; carries a broom/flashlight.
 - **Path A — Earn Back Trust (Redemption):** Patrol the office, catch a rival Saboteur, extinguish a fire, repair a cut breaker, or **rescue a bonked colleague** to earn **Reinstatement**.
-- **Path B — Poaching & "Double-Double Agents":** During the Boardroom phase (or secretly in the Shared Café), the **Rival Boss** can offer to **Poach** a demoted player onto their firm.
+- **Path B — Poaching & "Double-Double Agents":** During the Boardroom phase (or secretly at STARDOLLARS COFFEE in the lobby), the **Rival Boss** can offer to **Poach** a demoted player onto their firm.
   - When a loyal Firm A player gets demoted and accepts Firm B's poach offer, they secretly choose their allegiance when signing:
     - **Defect for Real:** Switch teams to Firm B out of revenge against their old Boss.
     - **Deep Cover ("Double-Double Agent"):** Move into Firm B's office pretending to defect, while staying loyal to Firm A to sabotage Firm B from the inside.
@@ -21,10 +21,16 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
   - **Closing Bell:** Highest Net Worth after **Day 4** wins.
   - **Hostile Takeover (Early Knockout):** If a rival firm drops below `\$20k` and you have enough liquid cash to buy their remaining value outright, the match ends immediately.
 - **4 Starter Boardroom Purchases:**
-  1. **Saboteur Kit (`\$5k`)** — Boss assigns one Analyst as the Saboteur for the day (risks arming the Double Agent!).
+  1. **Saboteur Kit (`\$5k`)** — Boss assigns one Analyst as the Saboteur for the day (risks arming the Double Agent!). It is collected from the Boss Office locker and **expires when the workday ends**. One bought in the Boardroom is for the next day.
   2. **Firewall Upgrade (`\$4k`)** — Slows rival Hacker progress bar and triggers Intrusion Alerts faster.
   3. **Backdoor Alarm (`\$3k`)** — Pings the IT Room whenever the Maintenance Corridor backdoor opens.
   4. **Premium Espresso (`\$2k`)** — Breakroom coffee gives a movement and work speed buff (until a Saboteur spikes it!).
+
+- **Daily pay (personal, shown on your HUD):**
+  - Everyone except Interns earns **\$1,000** per workday.
+  - Each firm's top reported trader is **Employee of the Day** and gets **\$1,500** more. Forged receipts count until they are exposed.
+  - Corporate pays, so it does not change the firm's Net Worth. It can't be spent yet ([Q-004](../OPEN_QUESTIONS.md)).
+- **Evidence photo fine:** **\$7,500** when a Boss proves a rival's sabotage with a Spy Camera photo.
 
 ---
 

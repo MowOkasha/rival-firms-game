@@ -31,8 +31,8 @@ namespace RivalFirms
         [SyncVar]
         public string disguisedDisplayName = string.Empty;
 
-        [SyncVar]
-        public uint disguisedVictimNetId;
+        // Server-only: syncing this would expose the disguise to every client.
+        [System.NonSerialized] public uint disguisedVictimNetId;
 
         [SerializeField] private float disguiseDuration = 20f;
 
@@ -764,6 +764,16 @@ namespace RivalFirms
             _handItemVisual.SetActive(hasItem);
             if (!hasItem)
             {
+                return;
+            }
+
+            if (ItemVisuals.Show(_handItemVisual.transform, item) != null)
+            {
+                _handItemVisual.transform.localScale = Vector3.one;
+                if (_handItemRenderer != null)
+                {
+                    _handItemRenderer.enabled = false;
+                }
                 return;
             }
 

@@ -5,6 +5,7 @@ Before locking down mechanics, we studied existing games across **first-person s
 ---
 
 ## 1. *Dale & Dawson Stationery Supplies*
+- **Look:** This is our main visual reference. See *Section 0* of the [Art Bible](ART_BIBLE.md) for how we match it.
 - **Loop:** 1 Manager, Specialists, and hidden Slackers roam an office with proximity voice chat. Specialists do office tasks; Slackers fake work, play games, and break servers/firewalls. The Manager patrols, calls meetings, and fires suspects (who become Janitors or spectators). Ends when productivity fills, all Slackers are fired, or Slackers tank the office/outnumber workers.
 - **Takeaways:**
   - Physical Boss authority (patrolling the floor, micromanaging, firing).

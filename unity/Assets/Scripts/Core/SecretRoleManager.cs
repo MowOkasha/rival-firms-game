@@ -374,33 +374,29 @@ namespace RivalFirms
                 PostMatchRevealLines.Add("No Double Agents were active this quarter — pure corporate paranoia!");
             }
 
-            if (MarketManager.Instance != null && MarketManager.Instance.TradeLog != null)
+            if (MarketManager.Instance != null)
             {
-                List<string> forgedNames = new List<string>();
-                HashSet<string> seenForgers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                for (int i = 0; i < MarketManager.Instance.TradeLog.Count; i++)
-                {
-                    TradeRecord record = MarketManager.Instance.TradeLog[i];
-                    if (!record.isForged)
-                    {
-                        continue;
-                    }
-
-                    string forgerName = string.IsNullOrWhiteSpace(record.playerName)
-                        ? "Unknown Employee"
-                        : record.playerName.Trim();
-
-                    if (seenForgers.Add(forgerName))
-                    {
-                        forgedNames.Add(forgerName);
-                    }
-                }
-
+                List<string> forgedNames = MarketManager.Instance.ServerGetForgerNames();
                 if (forgedNames.Count > 0)
                 {
                     PostMatchRevealLines.Add($"Cooked the Books: {string.Join(", ", forgedNames)}");
                 }
+            }
+
+            NetworkedPlayerController topEarner = null;
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity != null
+                    && identity.TryGetComponent(out NetworkedPlayerController player)
+                    && player.careerEarnings > (topEarner != null ? topEarner.careerEarnings : 0))
+                {
+                    topEarner = player;
+                }
+            }
+
+            if (topEarner != null)
+            {
+                PostMatchRevealLines.Add($"Top Earner: {topEarner.displayName} took home ${topEarner.careerEarnings:N0}");
             }
         }
 

@@ -3,7 +3,17 @@ guid: 532a5e536e25e439b941bcde351d3c98
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_BlackSteel
+    second: {fileID: 2100000, guid: 7a3083d2048284310a31a593ee24d2c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_Glass
+    second: {fileID: 2100000, guid: 80748cf3e1e544208ad2c37a2ca0ec1f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

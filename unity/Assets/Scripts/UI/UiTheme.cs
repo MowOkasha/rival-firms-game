@@ -33,6 +33,16 @@ namespace RivalFirms
             _bodyStyle = null;
         }
 
+        /// <summary>Clean font for text placed in the 3D world. Safe to use outside OnGUI.</summary>
+        public static Font WorldFont
+        {
+            get
+            {
+                EnsureFontsLoaded();
+                return _bodyFont != null ? _bodyFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            }
+        }
+
         public static Font DisplayFont
         {
             get

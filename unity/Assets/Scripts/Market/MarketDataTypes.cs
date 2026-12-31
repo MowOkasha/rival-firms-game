@@ -74,7 +74,9 @@ namespace RivalFirms
     }
 
     /// <summary>
-    /// Networked email delivered to a firm's inbox (Insider Market Tip or Daily Digest).
+    /// Email delivered to a firm's inbox (Insider Market Tip or Daily Digest).
+    /// Sent only to players allowed to read that inbox. Whether it is forged is never sent;
+    /// clients only learn it through verifiedResultIsForged after an IT Header Scan.
     /// </summary>
     [Serializable]
     public struct MarketEmail
@@ -87,7 +89,6 @@ namespace RivalFirms
         public string subject;
         public string body;
         public bool isInsiderTip;
-        public bool isForged;
         public bool isFlaggedForIT;
         public bool isVerifiedByIT;
         public bool verifiedResultIsForged;
@@ -109,7 +110,8 @@ namespace RivalFirms
         public int shares;
         public int dayNumber;
         public bool isMegaBet;
-        public bool isForged;
+
+        /// <summary>True only after a rival audit publicly exposed this trade as forged. Unexposed forgeries stay server-only.</summary>
         public bool isScandalLeaked;
     }
 }

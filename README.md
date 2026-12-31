@@ -1,8 +1,9 @@
-# Rival Firms (Working Title)
+# STOCK & AWE
+*by OKSH studios — working title: Rival Firms*
 
 A first-person, stylized comedic multiplayer game of **corporate warfare, social deduction, and workplace sabotage**.
 
-Two rival firms compete on a live market—each led by a **Boss** managing a floor of **Employees**—while secretly deploying **Double Agents**, **Hackers**, and **Saboteurs** to steal intel, plant fake emails, cut the power, and tank the rival company's stock.
+Two rival firms, **JK Morgan** (Firm A) and **Coldman Snacks** (Firm B), compete on a live market—each led by a **Boss** managing a floor of **Employees**—while secretly deploying **Double Agents**, **Hackers**, and **Saboteurs** to steal intel, plant fake emails, cut the power, and tank the rival company's stock.
 
 ## Vision
 - **Perspective & Art Style:** First-person, slightly cartoonish/stylized (inspired by *Dale & Dawson Stationery Supplies*).
@@ -17,3 +18,7 @@ Two rival firms compete on a live market—each led by a **Boss** managing a flo
 - [05 — Market, Emails & Hacking](docs/05-market-and-intel.md)
 - [06 — Demotion, Poaching, Economy & Comms](docs/06-economy-and-rules.md)
 - [07 — Free-Tier Tech Stack & MVP Roadmap](docs/07-tech-stack-and-mvp.md)
+- [08 — What's Built & What's Missing](docs/08-built-and-missing.md)
+- [09 — Steam, Testing & Release](docs/09-steam-and-testing.md)
+- [Art Bible](docs/ART_BIBLE.md)
+- [Open Questions](OPEN_QUESTIONS.md)

@@ -6,8 +6,8 @@ using UnityEngine.InputSystem;
 namespace RivalFirms
 {
     /// <summary>
-    /// Interactive Retro Windows 95 / Corporate OS Desktop inside a 4:3 Monitor Bezel (IMGUI),
-    /// opened when a player uses an Analyst Desk PC or the Boss Main Terminal.
+    /// Interactive Retro Windows 95 / Corporate OS desktop (IMGUI) drawn onto the glass of the 3D monitor
+    /// when a player uses an Analyst Desk PC or the Boss Main Terminal.
     /// Provides live Market Trading (with Boss Mega-Bets) and the Firm Email Inbox.
     /// </summary>
     public class DeskTerminalUI : MonoBehaviour
@@ -33,6 +33,8 @@ namespace RivalFirms
         private TerminalTab _activeTab = TerminalTab.MarketTrading;
         private TerminalTab _pendingTab = TerminalTab.MarketTrading;
         private bool _pendingClose;
+        private MonitorScreen _monitor;
+        private RenderTexture _liveTexture;
 
         private Vector2 _marketScrollPos;
         private Vector2 _inboxScrollPos;
@@ -44,14 +46,7 @@ namespace RivalFirms
 
         // Cached IMGUI textures (created lazily on first OnGUI, destroyed in OnDestroy).
         private bool _stylesInitialized;
-        private Texture2D _bezelFirmATex;
-        private Texture2D _bezelFirmBTex;
-        private Texture2D _bezelHighlightLightTex;
-        private Texture2D _bezelShadowLightTex;
-        private Texture2D _bezelHighlightDarkTex;
-        private Texture2D _bezelShadowDarkTex;
-        private Texture2D _crtRecessTex;
-        private Texture2D _ledGreenTex;
+        private bool _drawingIdle;
         private Texture2D _wallpaperFirmATex;
         private Texture2D _wallpaperFirmBTex;
         private Texture2D _winBodyTex;
@@ -92,6 +87,7 @@ namespace RivalFirms
         private GUIStyle _subHeaderStyle;
         private GUIStyle _financeValueStyle;
         private GUIStyle _cardStyle;
+        private GUIStyle _paneStyle;
         private GUIStyle _tickerStyle;
         private GUIStyle _companyStyle;
         private GUIStyle _priceStyle;
@@ -123,20 +119,13 @@ namespace RivalFirms
         private void OnDestroy()
         {
             UnsubscribePlayerFeedback();
+            DetachMonitor();
 
             if (Instance == this)
             {
                 Instance = null;
             }
 
-            DestroyTexture(ref _bezelFirmATex);
-            DestroyTexture(ref _bezelFirmBTex);
-            DestroyTexture(ref _bezelHighlightLightTex);
-            DestroyTexture(ref _bezelShadowLightTex);
-            DestroyTexture(ref _bezelHighlightDarkTex);
-            DestroyTexture(ref _bezelShadowDarkTex);
-            DestroyTexture(ref _crtRecessTex);
-            DestroyTexture(ref _ledGreenTex);
             DestroyTexture(ref _wallpaperFirmATex);
             DestroyTexture(ref _wallpaperFirmBTex);
             DestroyTexture(ref _winBodyTex);
@@ -180,6 +169,13 @@ namespace RivalFirms
 
             EnsurePlayerFeedbackSubscription();
 
+            // A cut breaker kills the PC even while someone is using it.
+            if (FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(_activeFirm))
+            {
+                Close(relockCursor: true);
+                return;
+            }
+
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 Close(relockCursor: true);
@@ -189,8 +185,9 @@ namespace RivalFirms
         /// <summary>
         /// Opens the terminal window on the local client and unlocks the mouse cursor.
         /// </summary>
-        public void Open(bool isBossTerminal, FirmId firm)
+        public void Open(bool isBossTerminal, FirmId firm, MonitorScreen monitor = null)
         {
+            AttachMonitor(monitor);
             _isBossTerminal = isBossTerminal;
             _activeFirm = firm;
             _activeTab = TerminalTab.MarketTrading;
@@ -215,6 +212,7 @@ namespace RivalFirms
         {
             IsOpen = false;
             _pendingClose = false;
+            DetachMonitor();
 
             if (relockCursor)
             {
@@ -273,12 +271,6 @@ namespace RivalFirms
                 return;
             }
 
-            // Hide monitor OS while holding Right-Click to peek around the 3D office.
-            if (NetworkedPlayerController.LocalPlayer != null && NetworkedPlayerController.LocalPlayer.IsLookingAroundWhileSeated)
-            {
-                return;
-            }
-
             // Apply tab/close changes at the start of Layout so Layout & Repaint draw identical controls.
             if (Event.current.type == EventType.Layout)
             {
@@ -297,57 +289,85 @@ namespace RivalFirms
             }
 
             UiTheme.ApplyDefaultSkinFont();
+
+            if (_monitor != null && _liveTexture != null)
+            {
+                if (Event.current.type == EventType.Layout)
+                {
+                    RenderTexture before = _liveTexture;
+                    MonitorGui.EnsureTexture(ref _liveTexture, _monitor.Aspect, "LiveMonitorSession");
+                    if (_liveTexture != before)
+                    {
+                        _monitor.SetLiveTexture(_liveTexture);
+                    }
+                }
+
+                NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+                Rect glass = MonitorGui.Begin(_liveTexture, _monitor.Aspect, _monitor, local != null ? local.ViewCamera : null);
+                DrawDesktop(glass);
+                MonitorGui.End(_liveTexture);
+                return;
+            }
+
+            // Terminals without a 3D monitor fall back to a plain window.
+            float height = Mathf.Clamp(Screen.height * 0.84f, 520f, 860f);
+            float width = Mathf.Min(Screen.width - 120f, height * 1.24f);
+            DrawDesktop(new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height));
+        }
+
+        private void AttachMonitor(MonitorScreen monitor)
+        {
+            DetachMonitor();
+            if (monitor == null || monitor.mainScreen == null)
+            {
+                return;
+            }
+
+            _monitor = monitor;
+            _liveTexture = MonitorGui.CreateTexture(monitor.Aspect, "LiveMonitorSession");
+            _monitor.SetLiveTexture(_liveTexture);
+        }
+
+        private void DetachMonitor()
+        {
+            if (_monitor != null)
+            {
+                _monitor.SetLiveTexture(null);
+                _monitor = null;
+            }
+
+            if (_liveTexture != null)
+            {
+                _liveTexture.Release();
+                Destroy(_liveTexture);
+                _liveTexture = null;
+            }
+        }
+
+        /// <summary>Draws the unattended market desktop seen by people walking past. Never shows mail or messages.</summary>
+        public void DrawIdle(Rect screenRect, bool bossTerminal, FirmId firm)
+        {
+            (bool boss, FirmId activeFirm, TerminalTab tab, TerminalTab pendingTab, bool pendingClose, Vector2 scroll, string message) =
+                (_isBossTerminal, _activeFirm, _activeTab, _pendingTab, _pendingClose, _marketScrollPos, _feedbackMessage);
+
+            _isBossTerminal = bossTerminal;
+            _activeFirm = firm;
+            _activeTab = TerminalTab.MarketTrading;
+            _marketScrollPos = Vector2.zero;
+            _feedbackMessage = string.Empty;
+
+            _drawingIdle = true;
+            DrawDesktop(screenRect);
+            _drawingIdle = false;
+
+            (_isBossTerminal, _activeFirm, _activeTab, _pendingTab, _pendingClose, _marketScrollPos, _feedbackMessage) =
+                (boss, activeFirm, tab, pendingTab, pendingClose, scroll, message);
+        }
+
+        private void DrawDesktop(Rect screenRect)
+        {
             EnsureStyles();
-
-            // Centered 4:3 CRT / Monitor Bezel geometry.
-            float monitorH = Mathf.Clamp(Screen.height * 0.84f, 520f, 860f);
-            float monitorW = Mathf.Min(Screen.width - 120f, monitorH * 1.24f);
-            float monitorX = (Screen.width - monitorW) * 0.5f;
-            float monitorY = (Screen.height - monitorH) * 0.5f;
-
-            Rect outerBezelRect = new Rect(monitorX, monitorY, monitorW, monitorH);
-            const float outerBezelThickness = 22f;
-            const float crtRecessThickness = 8f;
-
-            Rect recessRect = new Rect(
-                outerBezelRect.x + outerBezelThickness,
-                outerBezelRect.y + outerBezelThickness,
-                outerBezelRect.width - outerBezelThickness * 2f,
-                outerBezelRect.height - outerBezelThickness * 2f);
-
-            Rect screenRect = new Rect(
-                recessRect.x + crtRecessThickness,
-                recessRect.y + crtRecessThickness,
-                recessRect.width - crtRecessThickness * 2f,
-                recessRect.height - crtRecessThickness * 2f);
-
             bool isColdman = _activeFirm == FirmId.FirmB;
-
-            // 1. Chunky Outer Monitor Bezel + 3D plastic rim + LED indicator
-            GUI.DrawTexture(outerBezelRect, isColdman ? _bezelFirmBTex : _bezelFirmATex);
-            DrawBevel(
-                outerBezelRect,
-                isColdman ? _bezelHighlightDarkTex : _bezelHighlightLightTex,
-                isColdman ? _bezelShadowDarkTex : _bezelShadowLightTex,
-                3f);
-
-            // Bottom bezel monitor badge + power LED
-            string monitorBrand = isColdman ? "COLDMAN PRO-CRT 95" : "JK MORGAN TRINITRON-95";
-            Rect brandRect = new Rect(outerBezelRect.x + 24f, outerBezelRect.yMax - 20f, outerBezelRect.width - 68f, 18f);
-            Color prevBrandColor = _bezelBrandStyle.normal.textColor;
-            _bezelBrandStyle.normal.textColor = isColdman
-                ? new Color(0.62f, 0.68f, 0.78f, 1f)
-                : new Color(0.32f, 0.30f, 0.26f, 1f);
-            GUI.Label(brandRect, monitorBrand, _bezelBrandStyle);
-            _bezelBrandStyle.normal.textColor = prevBrandColor;
-
-            Rect ledRect = new Rect(outerBezelRect.xMax - 36f, outerBezelRect.yMax - 14f, 10f, 6f);
-            GUI.DrawTexture(ledRect, _ledGreenTex);
-
-            // 2. Inner dark CRT glass recess
-            GUI.DrawTexture(recessRect, _crtRecessTex);
-
-            // 3. Retro Desktop Wallpaper
             GUI.DrawTexture(screenRect, isColdman ? _wallpaperFirmBTex : _wallpaperFirmATex);
 
             // 4. Desktop work area & bottom taskbar (32px tall)
@@ -367,7 +387,14 @@ namespace RivalFirms
                 desktopAreaRect.y + 10f,
                 desktopAreaRect.width - iconColWidth - 20f,
                 desktopAreaRect.height - 20f);
-            DrawApplicationWindow(appWindowRect, emailCount);
+            if (_drawingIdle)
+            {
+                MonitorGui.DrawFirmLogo(appWindowRect, _activeFirm);
+            }
+            else
+            {
+                DrawApplicationWindow(appWindowRect, emailCount);
+            }
 
             // 7. Classic Bottom Taskbar
             DrawTaskbar(taskbarRect, emailCount);
@@ -386,7 +413,7 @@ namespace RivalFirms
                     "$",
                     "Market.exe",
                     _iconMarketTex,
-                    _activeTab == TerminalTab.MarketTrading,
+                    !_drawingIdle && _activeTab == TerminalTab.MarketTrading,
                     0))
             {
                 _pendingTab = TerminalTab.MarketTrading;
@@ -500,12 +527,7 @@ namespace RivalFirms
             }
 
             // Sunken light/white content pane (#F8F7F2)
-            Rect paneReserve = GUILayoutUtility.GetRect(10f, 10f, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-            GUI.DrawTexture(paneReserve, _winContentBgTex);
-            DrawBevel(paneReserve, _bevelMidTex, _bevelWhiteTex, 2f);
-
-            Rect contentAreaRect = new Rect(paneReserve.x + 6f, paneReserve.y + 6f, paneReserve.width - 12f, paneReserve.height - 12f);
-            GUILayout.BeginArea(contentAreaRect);
+            GUILayout.BeginVertical(_paneStyle, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
             if (_activeTab == TerminalTab.MarketTrading)
             {
                 DrawMarketTradingTab();
@@ -514,7 +536,11 @@ namespace RivalFirms
             {
                 DrawFirmInboxTab();
             }
-            GUILayout.EndArea();
+            GUILayout.EndVertical();
+            if (Event.current.type == EventType.Repaint)
+            {
+                DrawBevel(GUILayoutUtility.GetLastRect(), _bevelMidTex, _bevelWhiteTex, 2f);
+            }
 
             GUILayout.EndArea();
         }
@@ -830,18 +856,10 @@ namespace RivalFirms
             }
 
             // Monitor bezel & CRT palette
-            _bezelFirmATex = MakeSolidTexture(HexColor(0xB5, 0xAC, 0x98));       // #B5AC98 warm retro beige
-            _bezelFirmBTex = MakeSolidTexture(HexColor(0x23, 0x27, 0x30));       // #232730 sleek dark slate
-            _bezelHighlightLightTex = MakeSolidTexture(HexColor(0xD4, 0xCC, 0xBA));
-            _bezelShadowLightTex = MakeSolidTexture(HexColor(0x74, 0x6D, 0x5E));
-            _bezelHighlightDarkTex = MakeSolidTexture(HexColor(0x3B, 0x41, 0x4F));
-            _bezelShadowDarkTex = MakeSolidTexture(HexColor(0x0E, 0x10, 0x15));
-            _crtRecessTex = MakeSolidTexture(HexColor(0x12, 0x14, 0x18));        // #121418 dark CRT recess
-            _ledGreenTex = MakeSolidTexture(HexColor(0x2E, 0xD5, 0x56));
 
             // Desktop wallpapers
-            _wallpaperFirmATex = MakeSolidTexture(HexColor(0x7C, 0x98, 0x9B));   // #7C989B Win95 gray-teal
-            _wallpaperFirmBTex = MakeSolidTexture(HexColor(0x1C, 0x25, 0x32));   // #1C2532 Coldman dark slate-blue
+            _wallpaperFirmATex = MakeSolidTexture(HexColor(0xD6, 0xD9, 0xD2));   // light warm grey desktop
+            _wallpaperFirmBTex = MakeSolidTexture(HexColor(0xCB, 0xD1, 0xD9));   // light cool grey desktop
 
             // Windows 95 chrome & content surfaces
             _winBodyTex = MakeSolidTexture(HexColor(0xD4, 0xD0, 0xC8));          // #D4D0C8 silver-gray
@@ -921,7 +939,7 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.UpperCenter
             };
-            _desktopIconLabelStyle.normal.textColor = Color.white;
+            _desktopIconLabelStyle.normal.textColor = HexColor(0x22, 0x26, 0x2C);
             UiTheme.ApplyBodyFont(_desktopIconLabelStyle);
 
             _desktopBadgeStyle = new GUIStyle(GUI.skin.label)
@@ -992,6 +1010,8 @@ namespace RivalFirms
             _financeValueStyle.normal.textColor = darkInk;
             UiTheme.ApplyMonoFont(_financeValueStyle);
 
+            _paneStyle = new GUIStyle { padding = new RectOffset(8, 8, 8, 8) };
+            _paneStyle.normal.background = _winContentBgTex;
             _cardStyle = new GUIStyle(GUI.skin.box)
             {
                 padding = new RectOffset(10, 10, 8, 8)

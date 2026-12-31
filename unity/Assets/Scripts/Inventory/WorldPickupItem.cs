@@ -136,6 +136,18 @@ namespace RivalFirms
         {
             EnsureVisualAndCollider();
 
+            if (item != ItemType.None && visualTransform != null && ItemVisuals.Show(visualTransform, item) is GameObject model)
+            {
+                // Real model: hide the placeholder box and the generic briefcase.
+                visualTransform.gameObject.SetActive(true);
+                visualTransform.localScale = Vector3.one;
+                foreach (Renderer placeholder in GetComponentsInChildren<Renderer>(true))
+                {
+                    placeholder.enabled = placeholder.transform.IsChildOf(model.transform);
+                }
+                return;
+            }
+
             if (visualTransform != null)
             {
                 bool active = item != ItemType.None;

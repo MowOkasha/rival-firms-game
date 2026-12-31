@@ -23,12 +23,16 @@ namespace RivalFirms
         [SyncVar(hook = nameof(OnLockedStateChanged))]
         public bool isLocked;
 
+        /// <summary>Which way the door is swung, 1 or -1. Chosen on opening so it moves away from whoever opened it.</summary>
+        [SyncVar]
+        private int _swing = 1;
+
         [Header("Door Setup")]
         [SerializeField] private Transform doorPanel;
         [SerializeField] private Collider blockingCollider;
         [SerializeField] private DoorMotionMode motionMode = DoorMotionMode.Rotate;
         [SerializeField] private Vector3 openEulerOffset = new Vector3(0f, 90f, 0f);
-        [Tooltip("When true, negates openEulerOffset.y so the door swings in the opposite direction around its hinge pivot.")]
+        [Tooltip("Direction for doors opened by the game rather than by a player.")]
         [SerializeField] public bool flipSwingDirection;
         [SerializeField] private Vector3 openPositionOffset = new Vector3(1.1f, 0f, 0f);
         [SerializeField] private float motionSpeed = 8f;
@@ -100,6 +104,8 @@ namespace RivalFirms
                     : _closedLocalPosition;
                 doorPanel.localPosition = Vector3.Lerp(doorPanel.localPosition, targetPos, t);
             }
+
+            UpdateBlockingCollider();
         }
 
         public bool HasAccess(NetworkedPlayerController player)
@@ -176,13 +182,13 @@ namespace RivalFirms
                 if (unlockableFromInside && IsOnInsideSide(interactor))
                 {
                     isLocked = false;
-                    isOpen = true;
+                    OpenAwayFrom(interactor);
                     NotifyBackdoorAlarmIfNeeded();
                 }
                 else if (CanLockpickFromOutside(interactor))
                 {
                     isLocked = false;
-                    isOpen = true;
+                    OpenAwayFrom(interactor);
                     NotifyBackdoorAlarmIfNeeded();
 
                     if (interactor.connectionToClient != null)
@@ -215,13 +221,42 @@ namespace RivalFirms
                 return;
             }
 
-            isOpen = !isOpen;
             if (isOpen)
             {
+                isOpen = false;
+            }
+            else
+            {
+                OpenAwayFrom(interactor);
                 NotifyBackdoorAlarmIfNeeded();
                 RecordBadgeSwipeIfNeeded(interactor);
             }
         }
+
+        [Server]
+        private void OpenAwayFrom(NetworkedPlayerController interactor)
+        {
+            _swing = flipSwingDirection ? -1 : 1;
+            if (motionMode == DoorMotionMode.Rotate && blockingCollider != null)
+            {
+                Vector3 toPlayer = interactor.transform.position - doorPanel.position;
+                toPlayer.y = 0f;
+                _swing = Vector3.Dot(OpenDirection(1), toPlayer) <= Vector3.Dot(OpenDirection(-1), toPlayer) ? 1 : -1;
+            }
+
+            isOpen = true;
+        }
+
+        /// <summary>Where the door leaf points, seen from its hinge, when swung open this way.</summary>
+        private Vector3 OpenDirection(int swing)
+        {
+            Quaternion parent = doorPanel.parent != null ? doorPanel.parent.rotation : Quaternion.identity;
+            Vector3 leaf = doorPanel.InverseTransformPoint(LeafCentre);
+            leaf.y = 0f;
+            return parent * _closedLocalRotation * Quaternion.Euler(openEulerOffset * swing) * leaf.normalized;
+        }
+
+        private Vector3 LeafCentre => blockingCollider is BoxCollider box ? box.transform.TransformPoint(box.center) : blockingCollider.transform.position;
 
         private bool CanLockpickFromOutside(NetworkedPlayerController interactor)
         {
@@ -328,12 +363,43 @@ namespace RivalFirms
             UpdateBlockingCollider();
         }
 
+        /// <summary>
+        /// The leaf can always be aimed at, so an open door can be closed again. It only stops people when it is shut.
+        /// </summary>
         private void UpdateBlockingCollider()
         {
-            if (blockingCollider != null)
+            if (blockingCollider == null)
             {
-                blockingCollider.enabled = !isOpen;
+                return;
             }
+
+            bool shut = !isOpen && IsAtClosedPose();
+            if (shut && blockingCollider.isTrigger && LocalPlayerInDoorway())
+            {
+                shut = false; // wait for them to step out rather than shoving them
+            }
+
+            blockingCollider.enabled = true;
+            blockingCollider.isTrigger = !shut;
+        }
+
+        private bool IsAtClosedPose()
+        {
+            return motionMode == DoorMotionMode.Rotate
+                ? Quaternion.Angle(doorPanel.localRotation, _closedLocalRotation) < 4f
+                : (doorPanel.localPosition - _closedLocalPosition).sqrMagnitude < 0.0025f;
+        }
+
+        private bool LocalPlayerInDoorway()
+        {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (local == null)
+            {
+                return false;
+            }
+
+            Vector3 middle = local.transform.position + Vector3.up;
+            return (blockingCollider.bounds.ClosestPoint(middle) - middle).sqrMagnitude < 0.34f * 0.34f;
         }
 
         private void ApplyImmediateVisualState()
@@ -359,9 +425,7 @@ namespace RivalFirms
 
         private Vector3 GetEffectiveOpenEulerOffset()
         {
-            return flipSwingDirection
-                ? new Vector3(openEulerOffset.x, -openEulerOffset.y, openEulerOffset.z)
-                : openEulerOffset;
+            return openEulerOffset * _swing;
         }
     }
 }

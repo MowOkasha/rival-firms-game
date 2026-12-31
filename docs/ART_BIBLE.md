@@ -6,6 +6,27 @@
 
 ---
 
+## 0. CURRENT LOOK (OVERRIDES OLDER VALUES BELOW)
+
+The target is the *Dale & Dawson* reference pair: a warm tan open office, and a sage green boss office. Where this section and a later one disagree, **this section wins**.
+
+* **Colours live in one file:** `unity/Assets/Editor/StylePalette.cs`. It creates a shared material per `MAT_*` name and links every model to it. Change colours there, not in Blender: Blender colours arrive in Unity too dark and without glow.
+* **To apply changes:** run **Rival Firms → Apply Style Pass (Look, Signs, Characters)** in Unity. It rebuilds the ceilings, trims, signs, decor, lighting and prefabs, and is safe to run again.
+* **Models:** `tools/blender/style_pass/generate_style_pass_assets.py` generates the character, door, plant, wall decor and every `ITM_*` item.
+
+| Element | Look |
+| :--- | :--- |
+| **Ceiling** | 1 m tiles in warm grey, near-black beams, paired warm-white glowing panels |
+| **Walls** | JK Morgan tan `#C4AD80`, boss office sage `#7C9080`, Coldman Snacks warm white `#D3CEC1`, dark skirting and cornice `#2B2927` |
+| **Doors** | Orange-brown wood `#A67343`, dark kick plate and frame, tall narrow window, lever handle |
+| **Characters** | One shared body, `CHR_OfficeWorker`: big head, small square eyes, angry brows, three hairstyles. Clothes show the role: shirt and tie, dark jacket for the Boss, vests at Coldman Snacks, undershirt when bonked |
+| **Name tags** | Thin coloured text above the head that faces the viewer and fades with distance |
+| **Signs** | Mounted plaques in Bebas Neue: navy for JK Morgan, wine red for Coldman Snacks, dark grey for rooms, yellow for breakers and maintenance |
+| **Computers** | Beige CRTs or slim monitors with a light grey desktop, small icons and the firm logo |
+| **Camera effects** | Bloom, neutral tonemapping, soft vignette, light film grain, faint colour fringing |
+
+---
+
 ## 1. GLOBAL STYLE DNA & BLENDER PIPELINE RULES (STRICT RULES FOR BOTH FIRMS)
 
 Every Blender asset for **JK Morgan**, **Coldman Snacks**, and **Shared Zones** MUST obey these rules verbatim to eliminate style drift.

@@ -28,6 +28,8 @@ namespace RivalFirms
 
         private int _nextFirmASpawnIndex;
         private int _nextFirmBSpawnIndex;
+        private bool _leaving;
+        private bool _reachedHost;
 
         public bool IsUsingSteamTransport
         {
@@ -41,8 +43,19 @@ namespace RivalFirms
             }
         }
 
+        /// <summary>True from leaving a game until the office has been reloaded for the next one.</summary>
+        public bool IsResetting { get; private set; }
+
         public override void Awake()
         {
+            // Reloading the office brings a second copy of this object. The first one stays in charge.
+            if (singleton != null && singleton != this)
+            {
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+                return;
+            }
+
             CacheTransports();
 
             // Default to local KcpTransport so solo localhost testing works immediately.
@@ -129,6 +142,80 @@ namespace RivalFirms
 #endif
         }
 
+        /// <summary>Stops hosting, or disconnects, whichever applies.</summary>
+        public void LeaveGame()
+        {
+            // Stays set until the disconnect arrives, so leaving on purpose isn't reported as a lost connection.
+            _leaving = NetworkClient.active;
+            if (NetworkServer.active && NetworkClient.active)
+            {
+                StopHost();
+            }
+            else if (NetworkClient.active)
+            {
+                StopClient();
+            }
+            else if (NetworkServer.active)
+            {
+                StopServer();
+            }
+        }
+
+        public override void OnStopServer()
+        {
+            base.OnStopServer();
+            IsResetting = true;
+        }
+
+        public override void OnStopClient()
+        {
+            base.OnStopClient();
+            IsResetting = true;
+        }
+
+        public override void LateUpdate()
+        {
+            base.LateUpdate();
+            if (IsResetting && mode == NetworkManagerMode.Offline && !NetworkClient.active && !NetworkServer.active)
+            {
+                // Money, trades, items and doors all belong to the old match. A fresh office is the only clean start.
+                firmASpawnPoints = Array.Empty<Transform>();
+                firmBSpawnPoints = Array.Empty<Transform>();
+                startPositions.Clear();
+                UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+                IsResetting = false;
+            }
+        }
+
+        public override void OnStartClient()
+        {
+            base.OnStartClient();
+            _leaving = false;
+            _reachedHost = false;
+        }
+
+        public override void OnClientConnect()
+        {
+            base.OnClientConnect();
+            _reachedHost = true;
+            if (SteamLobby.Instance != null)
+            {
+                SteamLobby.Instance.ClearStatus();
+            }
+        }
+
+        public override void OnClientDisconnect()
+        {
+            base.OnClientDisconnect();
+            if (!_leaving && !NetworkServer.active && SteamLobby.Instance != null)
+            {
+                SteamLobby.Instance.ReportConnectionLost(_reachedHost);
+            }
+
+            _reachedHost = false;
+            _leaving = false;
+        }
+
         public override void OnStartServer()
         {
             base.OnStartServer();
@@ -185,6 +272,19 @@ namespace RivalFirms
                 (disconnectingPlayer.firmId == FirmId.FirmA || disconnectingPlayer.firmId == FirmId.FirmB))
             {
                 TryPromoteReplacementBoss(conn, disconnectingPlayer);
+            }
+
+            if (conn != null)
+            {
+                if (MarketManager.Instance != null)
+                {
+                    MarketManager.Instance.ServerForgetConnection(conn.connectionId);
+                }
+
+                if (FirmSystemsManager.Instance != null)
+                {
+                    FirmSystemsManager.Instance.ServerForgetConnection(conn.connectionId);
+                }
             }
 
             base.OnServerDisconnect(conn);

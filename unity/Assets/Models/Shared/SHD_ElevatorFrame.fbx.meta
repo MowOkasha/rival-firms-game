@@ -3,7 +3,22 @@ guid: 140703d2c70984c128286a9ea065e5a8
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_BrushedSteel
+    second: {fileID: 2100000, guid: 98184f23032ed4ce088055af34798b5d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_DarkMetal
+    second: {fileID: 2100000, guid: 7a69c567a62814f0c9789bc18546853d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_EmissiveAmber
+    second: {fileID: 2100000, guid: f6350f4b8f2124759aec826306d3d337, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

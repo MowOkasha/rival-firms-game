@@ -3,7 +3,17 @@ guid: 19e2d58cbe83c4c829d22d36e4506afc
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_DarkMetal
+    second: {fileID: 2100000, guid: 7a69c567a62814f0c9789bc18546853d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_PipeGray
+    second: {fileID: 2100000, guid: 705f46c786f6042d88717a60fe5af350, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

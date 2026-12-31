@@ -21,6 +21,11 @@ namespace RivalFirms
         private MarketManager _subscribedMarket;
         private float _nextRefreshTime;
         private string _lastRenderedText = string.Empty;
+        private const int VisibleCharacters = 44;
+        private const float ScrollSeconds = 0.11f;
+        private string _feed = string.Empty;
+        private int _scrollIndex;
+        private float _nextScrollTime;
 
         private void Awake()
         {
@@ -59,6 +64,8 @@ namespace RivalFirms
                 _nextRefreshTime = Time.unscaledTime + fallbackRefreshInterval;
                 RefreshDisplay();
             }
+
+            ScrollFeed();
         }
 
         private void TrySubscribeMarket()
@@ -98,64 +105,78 @@ namespace RivalFirms
                 return;
             }
 
-            _builder.Clear();
-            string firmLabel = FormatFirmLabel(ownerFirm);
             MarketManager market = MarketManager.Instance;
-
-            if (market == null)
+            _builder.Clear();
+            if (market == null || market.Stocks.Count == 0)
             {
-                _builder.Append("LIVE MARKET | ").Append(firmLabel).Append('\n');
-                _builder.Append("Connecting to market feed...");
-                ApplyText(_builder.ToString());
-                return;
-            }
-
-            FirmFinanceState finance = market.GetFirmFinance(ownerFirm);
-            _builder.Append("LIVE MARKET | ")
-                .Append(firmLabel)
-                .Append(" NET WORTH: $")
-                .Append(finance.netWorth.ToString("N0"))
-                .Append(" (CASH: $")
-                .Append(finance.liquidCash.ToString("N0"))
-                .Append(")\n");
-
-            _builder.Append("--------------------------------------------------");
-
-            int stockCount = market.Stocks != null ? market.Stocks.Count : 0;
-            if (stockCount == 0)
-            {
-                _builder.Append("\nMarket closed — awaiting opening bell.");
+                _builder.Append(FormatFirmLabel(ownerFirm)).Append("   MARKET CLOSED   AWAITING OPENING BELL   ");
             }
             else
             {
-                for (int i = 0; i < stockCount; i++)
+                _builder.Append(FormatFirmLabel(ownerFirm)).Append(" $").Append(market.GetFirmFinance(ownerFirm).netWorth.ToString("N0")).Append("   ");
+                for (int i = 0; i < market.Stocks.Count; i++)
                 {
                     StockState stock = market.Stocks[i];
-                    float referencePrice = stock.basePrice > 0.001f
-                        ? stock.basePrice
-                        : (stock.previousPrice > 0.001f ? stock.previousPrice : stock.currentPrice);
-
-                    float deltaPct = referencePrice > 0.001f
-                        ? ((stock.currentPrice - referencePrice) / referencePrice) * 100f
-                        : 0f;
-
-                    string arrow = deltaPct > 0.05f ? "▲" : (deltaPct < -0.05f ? "▼" : "─");
-                    string sign = deltaPct >= 0f ? "+" : string.Empty;
-
-                    _builder.Append('\n')
-                        .Append((stock.ticker ?? "----").PadRight(6))
-                        .Append('$')
-                        .Append(stock.currentPrice.ToString("0.00").PadLeft(7))
-                        .Append("  ")
-                        .Append(arrow)
-                        .Append(" (")
-                        .Append(sign)
-                        .Append(deltaPct.ToString("0.0"))
-                        .Append("%)");
+                    float change = stock.basePrice > 0.001f ? (stock.currentPrice / stock.basePrice - 1f) * 100f : 0f;
+                    _builder.Append(stock.ticker).Append(' ').Append(stock.currentPrice.ToString("0.00"))
+                        .Append(change >= 0f ? " ▲" : " ▼").Append(Mathf.Abs(change).ToString("0.0")).Append("%   ");
                 }
             }
 
+            _feed = _builder.ToString();
+        }
+
+        /// <summary>Scrolls the feed one character at a time, like a real LED strip, colouring rises and falls.</summary>
+        private void ScrollFeed()
+        {
+            if (tickerTextMesh == null || _feed.Length == 0 || Time.unscaledTime < _nextScrollTime)
+            {
+                return;
+            }
+
+            _nextScrollTime = Time.unscaledTime + ScrollSeconds;
+            _scrollIndex = (_scrollIndex + 1) % _feed.Length;
+            _builder.Clear();
+            string open = null;
+            for (int i = 0; i < VisibleCharacters; i++)
+            {
+                int index = (_scrollIndex + i) % _feed.Length;
+                string color = ColorAt(index);
+                if (color != open)
+                {
+                    if (open != null)
+                    {
+                        _builder.Append("</color>");
+                    }
+
+                    _builder.Append("<color=").Append(color).Append('>');
+                    open = color;
+                }
+
+                _builder.Append(_feed[index]);
+            }
+
+            _builder.Append("</color>");
             ApplyText(_builder.ToString());
+        }
+
+        private string ColorAt(int index)
+        {
+            // An arrow colours itself and the percentage after it.
+            for (int i = index; i >= 0 && _feed[i] != ' '; i--)
+            {
+                if (_feed[i] == '▲')
+                {
+                    return "#5CF08A";
+                }
+
+                if (_feed[i] == '▼')
+                {
+                    return "#FF6A5C";
+                }
+            }
+
+            return "#FFC65A";
         }
 
         private void ApplyText(string text)

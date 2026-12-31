@@ -3,7 +3,42 @@ guid: 609aadebbdbc7469cab9fb66766e24dc
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_Aluminum
+    second: {fileID: 2100000, guid: d971b96476cfd4e71a268ebb63c55e94, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_BlackSteel
+    second: {fileID: 2100000, guid: 7a3083d2048284310a31a593ee24d2c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_DeskWhite
+    second: {fileID: 2100000, guid: 6ab14a284c9f148f2a6d51bc7b81ee27, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_HairDark
+    second: {fileID: 2100000, guid: 871c0c4351310480eaff5521eb124090, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_HoodieCobalt
+    second: {fileID: 2100000, guid: 89baea702c1d840e98c544223244b3c9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_HoodieYellow
+    second: {fileID: 2100000, guid: 7f35637f0f43649a2b7f559dea52e40f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_LimeAccent
+    second: {fileID: 2100000, guid: 4133b8c71b5c9415a9cab1e553d2934d, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

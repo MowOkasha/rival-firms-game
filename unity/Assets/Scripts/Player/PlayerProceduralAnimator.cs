@@ -3,261 +3,187 @@ using UnityEngine;
 namespace RivalFirms
 {
     /// <summary>
-    /// Procedural character body animator attached to Player.prefab (runs on both local & remote clients).
-    /// Animates visual body children (Body, BadgeTorso, __ArtDirectionVisuals / CharacterVisuals_ArtDirection)
-    /// without touching CharacterController or NetworkTransformReliable:
-    /// - Subtle sinusoidal idle breathing
-    /// - Speed-proportional comedic walk/sprint waddle, vertical bob, and torso sway (computed from world delta)
-    /// - Snappy 0.22s forward torso twist & lunge via <see cref="TriggerActionSwing"/> (for Slap & Bonk)
-    /// - Automatically pauses while <see cref="BonkIdentityController.isKnockedOut"/> is true.
+    /// Dresses and animates the player's body on every client: walking, sitting at a desk, holding items,
+    /// hand signs, pointing, slapping and being knocked out. Purely visual.
     /// </summary>
+    [DefaultExecutionOrder(50)]
     public class PlayerProceduralAnimator : MonoBehaviour
     {
-        private const float ActionSwingDuration = 0.22f;
-        private const float TeleportResetDistance = 3.0f;
-        private const float ReferenceSprintSpeed = 7.0f;
+        private const float SwingDuration = 0.26f;
+        private const float SeatHeight = 0.47f;
+        private const float TeleportDistance = 3f;
+        private const float SprintSpeed = 7f;
 
-        [Header("Idle Breathing")]
-        [SerializeField] private float breathFrequency = 2.2f;
-        [SerializeField] private float breathBobAmplitude = 0.014f;
-        [SerializeField] private float breathScaleAmplitude = 0.016f;
+        [SerializeField] private CharacterVisual body;
+        [SerializeField] private Transform handAnchor;
 
-        [Header("Walk / Sprint Stride")]
-        [SerializeField] private float strideBaseFrequency = 9.0f;
-        [SerializeField] private float strideMaxBobHeight = 0.075f;
-        [SerializeField] private float strideMaxRollDegrees = 6.5f;
-        [SerializeField] private float strideMaxYawDegrees = 5.0f;
-        [SerializeField] private float speedSmoothing = 12f;
+        private NetworkedPlayerController _player;
+        private PlayerInventory _inventory;
+        private BonkIdentityController _bonk;
+        private HandEmoteController _emotes;
 
-        [Header("Action Swing (Slap / Bonk)")]
-        [SerializeField] private float lungeForwardDistance = 0.16f;
-        [SerializeField] private float lungePitchDegrees = 18f;
-        [SerializeField] private float lungeYawTwistDegrees = -26f;
-
-        private struct VisualTarget
-        {
-            public Transform transform;
-            public Vector3 restLocalPos;
-            public Quaternion restLocalRot;
-            public Vector3 restLocalScale;
-        }
-
-        private VisualTarget[] _targets;
-        private BonkIdentityController _bonkController;
-
-        private Vector3 _lastWorldPosition;
-        private bool _hasLastPosition;
-        private float _smoothedHorizontalSpeed;
-        private float _stridePhase;
-        private float _breathPhaseOffset;
-
-        private float _actionSwingTimer;
-        private bool _wasKnockedOut;
+        private Vector3 _lastPosition;
+        private float _speed;
+        private float _stride;
+        private float _breathOffset;
+        private float _swingTimer;
+        private float _pointWeight;
+        private string _lookKey;
 
         private void Awake()
         {
-            _bonkController = GetComponent<BonkIdentityController>();
-            _breathPhaseOffset = Random.Range(0f, Mathf.PI * 2f);
-            CacheVisualTargets();
+            _player = GetComponent<NetworkedPlayerController>();
+            _inventory = GetComponent<PlayerInventory>();
+            _bonk = GetComponent<BonkIdentityController>();
+            _emotes = GetComponent<HandEmoteController>();
+            _breathOffset = Random.Range(0f, 6f);
+            _lastPosition = transform.position;
         }
 
-        private void Start()
-        {
-            if (_targets == null || _targets.Length == 0)
-            {
-                CacheVisualTargets();
-            }
-
-            _lastWorldPosition = transform.position;
-            _hasLastPosition = true;
-        }
-
-        private void OnDisable()
-        {
-            ResetTargetsToRest();
-        }
-
-        /// <summary>
-        /// Triggers a snappy 0.22s forward torso twist & lunge (called by SlapController & BonkIdentityController).
-        /// </summary>
+        /// <summary>Quick arm swing, used by Boss Slap and Bonk.</summary>
         public void TriggerActionSwing()
         {
-            if (_bonkController != null && _bonkController.isKnockedOut)
+            if (_bonk == null || !_bonk.isKnockedOut)
             {
-                return;
+                _swingTimer = SwingDuration;
             }
-
-            _actionSwingTimer = ActionSwingDuration;
         }
 
         private void LateUpdate()
         {
-            if (_targets == null || _targets.Length == 0)
+            if (body == null || _player == null || Time.deltaTime <= 0f)
             {
                 return;
             }
 
-            float dt = Time.deltaTime;
-            if (dt <= 0.00001f)
-            {
-                return;
-            }
+            UpdateOutfit();
 
-            // Track horizontal movement speed from world position delta (works identically on local & remote clients).
-            Vector3 currentPos = transform.position;
-            if (!_hasLastPosition)
-            {
-                _lastWorldPosition = currentPos;
-                _hasLastPosition = true;
-            }
-
-            Vector3 delta = currentPos - _lastWorldPosition;
-            _lastWorldPosition = currentPos;
+            Vector3 delta = transform.position - _lastPosition;
+            _lastPosition = transform.position;
             delta.y = 0f;
+            float speedNow = delta.magnitude > TeleportDistance ? 0f : delta.magnitude / Time.deltaTime;
+            _speed = Mathf.Lerp(_speed, speedNow, 1f - Mathf.Exp(-12f * Time.deltaTime));
+            float move = Mathf.Clamp01(_speed / SprintSpeed);
+            _stride += Time.deltaTime * Mathf.Lerp(5f, 12.5f, move);
+            float breath = Mathf.Sin(Time.time * 2.1f + _breathOffset);
 
-            float horizontalDist = delta.magnitude;
-            float instantSpeed = horizontalDist > TeleportResetDistance ? 0f : (horizontalDist / dt);
-            float speedLerp = 1f - Mathf.Exp(-speedSmoothing * dt);
-            _smoothedHorizontalSpeed = Mathf.Lerp(_smoothedHorizontalSpeed, instantSpeed, speedLerp);
-
-            // Pause procedural animation while knocked out so BonkIdentityController owns the collapsed pose.
-            bool knockedOut = _bonkController != null && _bonkController.isKnockedOut;
-            if (knockedOut)
+            if (_bonk != null && _bonk.isKnockedOut)
             {
-                _wasKnockedOut = true;
-                _actionSwingTimer = 0f;
-                _smoothedHorizontalSpeed = 0f;
+                // Flat on their back.
+                body.PoseStanding(0f, 0f, breath);
+                body.transform.localPosition = new Vector3(0f, 0.14f, 0.7f);
+                body.transform.localRotation = Quaternion.Euler(-88f, 0f, 0f);
+                body.armUpperL.localRotation = Quaternion.Euler(0f, 0f, -62f);
+                body.armUpperR.localRotation = Quaternion.Euler(0f, 0f, 48f);
+                body.SetPointing(false, false);
                 return;
             }
 
-            if (_wasKnockedOut)
+            body.transform.localPosition = Vector3.zero;
+            body.transform.localRotation = Quaternion.identity;
+
+            bool seated = _player.isSeatedAtDesk && !_player.isLocalPlayer;
+            if (seated)
             {
-                _wasKnockedOut = false;
-                ResetTargetsToRest();
+                body.PoseSeated(SeatHeight, breath);
+                float tap = Mathf.Sin(Time.time * 17f + _breathOffset) * 0.012f;
+                Vector3 keyboard = transform.position + transform.forward * 0.43f + Vector3.up * 0.84f;
+                body.ReachArm(true, keyboard - transform.right * 0.11f + Vector3.up * tap);
+                body.ReachArm(false, keyboard + transform.right * 0.11f - Vector3.up * tap);
+            }
+            else
+            {
+                body.PoseStanding(_stride, move, breath);
             }
 
-            // Compute normalized stride intensity (0 = idle, ~0.64 = walk, 1.0 = sprint).
-            float moveFactor = Mathf.Clamp01(_smoothedHorizontalSpeed / ReferenceSprintSpeed);
-            float idleFactor = 1f - Mathf.Clamp01(_smoothedHorizontalSpeed / 1.2f);
-
-            // Advance stride phase proportionally to horizontal speed.
-            if (moveFactor > 0.02f)
+            bool holding = _inventory != null && _inventory.visibleHandItem != ItemType.None;
+            if (holding && !_player.isLocalPlayer)
             {
-                float strideFreq = Mathf.Lerp(strideBaseFrequency * 0.72f, strideBaseFrequency * 1.25f, moveFactor);
-                _stridePhase += dt * strideFreq;
+                body.ReachArm(false, transform.position + transform.forward * 0.34f + transform.right * 0.21f + Vector3.up * 1.06f);
             }
 
-            // 1. Idle breathing (subtle vertical bob + squash/stretch).
-            float breathSin = Mathf.Sin(Time.time * breathFrequency + _breathPhaseOffset);
-            float idleBobY = breathSin * breathBobAmplitude * idleFactor;
-            float idleScaleY = 1f + breathSin * breathScaleAmplitude * idleFactor;
-            float idleScaleXZ = 1f - breathSin * (breathScaleAmplitude * 0.45f) * idleFactor;
+            UpdateEmoteArms(holding);
+            UpdateSwing();
 
-            // 2. Comedic walk/sprint waddle & vertical double-bounce.
-            float strideBounce = Mathf.Abs(Mathf.Sin(_stridePhase)) * strideMaxBobHeight * moveFactor;
-            float strideRoll = Mathf.Sin(_stridePhase) * strideMaxRollDegrees * moveFactor;
-            float strideYaw = Mathf.Cos(_stridePhase) * strideMaxYawDegrees * moveFactor;
-            float strideForwardLean = 5.5f * moveFactor;
-            float strideStretch = Mathf.Sin(_stridePhase * 2f) * 0.028f * moveFactor;
-
-            // 3. Snappy 0.22s Slap / Bonk forward torso twist & lunge.
-            float lungeZ = 0f;
-            float lungePitch = 0f;
-            float lungeYaw = 0f;
-            if (_actionSwingTimer > 0f)
+            // Other people's items sit in their hand. Your own stay in front of the camera.
+            if (handAnchor != null && !_player.isLocalPlayer)
             {
-                _actionSwingTimer = Mathf.Max(0f, _actionSwingTimer - dt);
-                float normalized = 1f - (_actionSwingTimer / ActionSwingDuration);
-                // Fast punch out (first 32%), smooth eased snap back (remaining 68%).
-                float envelope = normalized < 0.32f
-                    ? Mathf.Sin((normalized / 0.32f) * Mathf.PI * 0.5f)
-                    : Mathf.Pow(1f - ((normalized - 0.32f) / 0.68f), 2f);
-
-                lungeZ = lungeForwardDistance * envelope;
-                lungePitch = lungePitchDegrees * envelope;
-                lungeYaw = lungeYawTwistDegrees * envelope;
-            }
-
-            Vector3 posOffset = new Vector3(0f, idleBobY + strideBounce, lungeZ);
-            Quaternion rotOffset = Quaternion.Euler(strideForwardLean + lungePitch, strideYaw + lungeYaw, strideRoll);
-            Vector3 scaleMult = new Vector3(
-                idleScaleXZ - strideStretch * 0.5f,
-                idleScaleY + strideStretch,
-                idleScaleXZ - strideStretch * 0.5f);
-
-            for (int i = 0; i < _targets.Length; i++)
-            {
-                VisualTarget target = _targets[i];
-                if (target.transform == null)
-                {
-                    continue;
-                }
-
-                target.transform.localPosition = target.restLocalPos + posOffset;
-                target.transform.localRotation = target.restLocalRot * rotOffset;
-                target.transform.localScale = Vector3.Scale(target.restLocalScale, scaleMult);
+                handAnchor.SetPositionAndRotation(
+                    body.handR.TransformPoint(new Vector3(0f, -0.07f, 0.02f)),
+                    transform.rotation);
             }
         }
 
-        private void CacheVisualTargets()
+        private void UpdateEmoteArms(bool holding)
         {
-            // Collect up to 4 standard visual body children without allocating temporary Lists in Update.
-            Transform[] candidates =
+            bool pointing = _emotes != null && _emotes.activeEmote == HandEmoteType.Point;
+            _pointWeight = Mathf.MoveTowards(_pointWeight, pointing ? 1f : 0f, Time.deltaTime * 6f);
+            bool pointLeft = holding;
+            if (_pointWeight > 0f)
             {
-                transform.Find("Body"),
-                transform.Find("BadgeTorso"),
-                transform.Find("__ArtDirectionVisuals"),
-                transform.Find("CharacterVisuals_ArtDirection")
+                Vector3 target = _emotes.SmoothedPointTarget;
+                body.PointArm(pointLeft, target, Mathf.SmoothStep(0f, 1f, _pointWeight));
+                body.LookAt(target, _pointWeight * 0.85f);
+            }
+
+            bool fingerOut = _pointWeight > 0.4f;
+            body.SetPointing(fingerOut && pointLeft, fingerOut && !pointLeft);
+
+            // Every other hand sign has its own detailed hand; the arm reaches up to meet it.
+            if (_emotes != null && !_player.isLocalPlayer && _emotes.TryGetSignWrist(out Vector3 wrist))
+            {
+                body.ReachArm(true, wrist);
+                body.SetHandVisible(true, false);
+            }
+        }
+
+        private void UpdateSwing()
+        {
+            if (_swingTimer <= 0f)
+            {
+                return;
+            }
+
+            _swingTimer = Mathf.Max(0f, _swingTimer - Time.deltaTime);
+            float t = 1f - _swingTimer / SwingDuration;
+            float sweep = Mathf.Lerp(0.75f, -0.45f, Mathf.SmoothStep(0f, 1f, t));
+            Vector3 target = transform.position + transform.forward * 0.55f + transform.right * sweep + Vector3.up * 1.42f;
+            body.PointArm(false, target, Mathf.Sin(Mathf.Clamp01(t * 1.15f) * Mathf.PI));
+            body.torso.localRotation *= Quaternion.Euler(8f, Mathf.Lerp(24f, -24f, t), 0f);
+        }
+
+        private void UpdateOutfit()
+        {
+            bool disguised = _inventory != null && _inventory.disguisedAsFirm != FirmId.None;
+            bool undershirt = _bonk != null && _bonk.hasSuitStolen;
+            CharacterLook look = new CharacterLook
+            {
+                name = _player.EffectiveDisplayName,
+                firm = _player.EffectiveFirm,
+                role = disguised ? RoleOfOwner(_player.EffectiveDisplayName) : _player.role,
+                undershirt = undershirt
             };
 
-            int count = 0;
-            for (int i = 0; i < candidates.Length; i++)
+            string key = $"{look.name}|{look.firm}|{look.role}|{undershirt}";
+            if (key != _lookKey)
             {
-                if (candidates[i] != null)
-                {
-                    count++;
-                }
-            }
-
-            _targets = new VisualTarget[count];
-            int idx = 0;
-            for (int i = 0; i < candidates.Length; i++)
-            {
-                if (candidates[i] == null)
-                {
-                    continue;
-                }
-
-                Transform t = candidates[i];
-                _targets[idx++] = new VisualTarget
-                {
-                    transform = t,
-                    restLocalPos = t.localPosition,
-                    restLocalRot = t.localRotation,
-                    restLocalScale = t.localScale
-                };
+                _lookKey = key;
+                body.ApplyLook(look);
             }
         }
 
-        private void ResetTargetsToRest()
+        /// <summary>A stolen suit has to look like the victim's job, not the thief's.</summary>
+        private FirmRole RoleOfOwner(string ownerName)
         {
-            if (_targets == null)
+            foreach (NetworkedPlayerController other in FindObjectsByType<NetworkedPlayerController>())
             {
-                return;
-            }
-
-            for (int i = 0; i < _targets.Length; i++)
-            {
-                VisualTarget target = _targets[i];
-                if (target.transform == null)
+                if (other != _player && other.displayName == ownerName)
                 {
-                    continue;
+                    return other.role;
                 }
-
-                target.transform.localPosition = target.restLocalPos;
-                target.transform.localRotation = target.restLocalRot;
-                target.transform.localScale = target.restLocalScale;
             }
+
+            return FirmRole.Analyst;
         }
     }
 }

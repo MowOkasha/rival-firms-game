@@ -12,6 +12,7 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
   - **Execute Trades:** Makes the firm's major Buy/Sell calls from the Boss's terminal based on Analyst tips.
   - **Comedic Reprimand / Slap:** Walking up to an employee and slapping/reprimanding them gives a short **productivity boost**—or knocks a contraband item (like wire cutters or a fake-email USB) out of their hands. Over-slapping loyal employees drains morale or makes them spill coffee.
   - **Assign Saboteur:** Spends company cash to hand a **Saboteur Kit** to one of their Analysts (who can then sneak across the hall to wreck the rival firm).
+  - **Spy Camera:** Hands a camera to a trusted employee, who takes flash photos of saboteurs, infiltrators or people holding contraband. Photos go back to the Boss, who can raise them in the Boardroom stand-up. A proven photo costs the guilty firm a **\$7,500 fine**.
   - **Hire / Fire (Boardroom):** Can fire suspected Double Agents between days—at the cost of **severance pay + morale** if they fire a loyal employee.
 
 ### 2. Analyst / Trader *(Core staff, 1–3 per firm)*
@@ -51,3 +52,25 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
     - *Inside the Rival Office:* While disguised as the victim, the Saboteur can pass through ID-locked front doors, place **bad trades (up to \$5k)** on the rival's Analyst Desk PCs, **Cook the Books** at their Printer *framed under the victim's name*, and run regular sabotage in plain sight.
     - *Option A Recovery & Exposure:* After 60s, the victim wakes up on their own (in their undershirt, able to warn teammates), while the Saboteur **keeps the disguise** until slapped by the rival Boss. However, if a **colleague finds and frees (`[E]`) the bonked victim before they wake up**, the victim is freed immediately, the Saboteur's disguise is blown, and the Saboteur's firm pays a **\$6,000 Bailout / HR Settlement Fine**!
 - **Counterplay:** Must physically cross into the rival office (via stolen ID, bribing the Lobby Secretary, or Maintenance Corridor). If caught red-handed by the rival Boss or IT, they can be slapped (dropping their kit and blowing their disguise) and kicked out.
+
+---
+
+## Things Everyone Can Do
+
+### Hand Signs & Pointing
+Hold **T** for the hand sign wheel. There are **9 signs**, and everyone nearby sees them:
+
+| Sign | Use |
+| :--- | :--- |
+| **Point** | Points at whatever you are looking at. Also on **hold Middle Mouse**, and the arm follows your aim while held. |
+| **NYSE Buy / Sell / Hold** | Real trading-floor signals, for silent tips across the room |
+| **To The Moon** | Celebrate a surge |
+| **Thumbs Up / Thumbs Down** | Quick yes or no |
+| **Shhh!** | Keep it quiet |
+| **The Bird** | Censored, of course |
+
+### Intern ID Checks
+Inside their own office, an Intern can press **E** on anyone to check their ID (8 second cooldown). A rival in disguise, or one openly holding sabotage gear, drops it, loses the disguise and is sent home, and the Intern gets their job back. The prompt looks the same for everyone, so it never gives a disguise away.
+
+### Knocked-Out Players
+A bonked player lies on the floor in their undershirt, where colleagues can see and rescue them.

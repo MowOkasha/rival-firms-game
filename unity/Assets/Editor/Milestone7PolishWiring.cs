@@ -406,17 +406,8 @@ namespace RivalFirms.Editor
                 systemsRoot.AddComponent<NetworkIdentity>();
             }
 
-            bool hasMusic = FindComponentInScene<GameMusicManager>(scene) != null;
-            if (!hasMusic)
-            {
-                systemsRoot.AddComponent<GameMusicManager>();
-            }
-
-            bool hasSplash = FindComponentInScene<SplashAndTitleScreenUI>(scene) != null;
-            if (!hasSplash)
-            {
-                systemsRoot.AddComponent<SplashAndTitleScreenUI>();
-            }
+            // Music and the home screen outlive a match, so they can't sit on a networked object.
+            PersistentSystemsFix.Separate(scene);
 
             EvidencePhotoManager existingEvidence = FindComponentInScene<EvidencePhotoManager>(scene);
             if (existingEvidence == null)

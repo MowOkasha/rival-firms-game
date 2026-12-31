@@ -16,6 +16,7 @@ namespace RivalFirms
         [Header("Seated Mode Targets (Optional)")]
         [SerializeField] public Transform seatPoint;
         [SerializeField] public Transform monitorLookTarget;
+        [SerializeField] public MonitorScreen monitorScreen;
 
         /// <summary>
         /// Computes the chair seat position, facing rotation, and monitor look target for Seated Computer Mode.
@@ -149,7 +150,7 @@ namespace RivalFirms
             if (localPlayer != null)
             {
                 GetSeatPose(out Vector3 seatPos, out Quaternion seatRot, out Vector3 monitorPos);
-                localPlayer.EnterSeatedComputerMode(seatPos, seatRot, monitorPos, () =>
+                localPlayer.EnterSeatedComputerMode(seatPos, seatRot, monitorPos, monitorScreen, () =>
                 {
                     if (ITHackerUI.Instance != null)
                     {
@@ -160,7 +161,7 @@ namespace RivalFirms
 
             if (ITHackerUI.Instance != null)
             {
-                ITHackerUI.Instance.Open(firm);
+                ITHackerUI.Instance.Open(firm, monitorScreen);
             }
         }
     }

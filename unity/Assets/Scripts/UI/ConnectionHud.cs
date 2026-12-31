@@ -1,16 +1,12 @@
+using System.Collections.Generic;
 using Mirror;
-#if !DISABLESTEAMWORKS
-using Steamworks;
-#endif
 using UnityEngine;
 
 namespace RivalFirms
 {
     /// <summary>
-    /// Minimal IMGUI connection and in-game HUD overlay for Rival Firms.
-    /// Provides Player Name entry, Host (Local), Join Localhost, Host Steam Lobby,
-    /// Join Steam Lobby by ID, Steam Invite/Copy Lobby ID controls,
-    /// connected Firm indicator, controls legend, and interaction prompt.
+    /// The in-game menu (waiting room before the match, pause menu during it) plus the crosshair and key prompt.
+    /// The screens before joining a game are in <see cref="SplashAndTitleScreenUI"/>.
     /// </summary>
     public class ConnectionHud : MonoBehaviour
     {
@@ -18,122 +14,97 @@ namespace RivalFirms
 
         [SerializeField] private RivalFirmsNetworkManager networkManager;
         [SerializeField] private SteamLobby steamLobby;
-        [SerializeField] private string addressInput = "localhost";
 
-        private string _playerNameInput = string.Empty;
-        private string _lobbyIdInput = string.Empty;
-        private float _copiedNoticeUntil;
-
-        private GUIStyle _headerStyle;
+        private readonly List<NetworkedPlayerController> _players = new List<NetworkedPlayerController>();
+        private float _nextRosterRefresh;
+        private bool _showSettings;
+        private bool _greetedLocalPlayer;
+        private bool _wasLobby;
         private GUIStyle _promptStyle;
-        private GUIStyle _firmLabelStyle;
-        private GUIStyle _tooltipStyle;
+        private Texture2D _crosshairTex;
 
         private void Awake()
         {
-            if (networkManager == null)
-            {
-                networkManager = GetComponent<RivalFirmsNetworkManager>();
-            }
-
-            if (steamLobby == null)
-            {
-                steamLobby = GetComponent<SteamLobby>();
-            }
+            FindReferences();
         }
 
         private void Start()
         {
-            if (networkManager == null)
+            FindReferences();
+        }
+
+        private void FindReferences()
+        {
+            if (networkManager == null && !TryGetComponent(out networkManager))
             {
                 networkManager = FindAnyObjectByType<RivalFirmsNetworkManager>();
             }
 
-            if (steamLobby == null)
+            if (steamLobby == null && !TryGetComponent(out steamLobby))
             {
                 steamLobby = FindAnyObjectByType<SteamLobby>();
             }
-
-            if (networkManager != null && !string.IsNullOrWhiteSpace(networkManager.networkAddress))
-            {
-                addressInput = networkManager.networkAddress;
-            }
-
-            InitializePlayerName();
         }
 
-        private void InitializePlayerName()
+        private static bool InWaitingRoom => MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.Lobby;
+
+        /// <summary>True while the menu is on screen: the cursor is free and nothing else is using it.</summary>
+        public static bool IsMenuOpen
         {
-            string defaultName = string.Empty;
-#if !DISABLESTEAMWORKS
-            if (SteamManager.Initialized)
+            get
             {
-                string persona = SteamFriends.GetPersonaName();
-                if (!string.IsNullOrWhiteSpace(persona))
+                NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+                return local != null
+                    && !local.IsCursorLocked
+                    && !local.IsSeatedLocally
+                    && !NetworkedPlayerController.IsAnyUiModalOpen
+                    && (MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.MatchOver)
+                    && (MatchHud.Instance == null || !MatchHud.Instance.IsBoardroomPanelOpen)
+                    && (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen)
+                    && (ITHackerUI.Instance == null || !ITHackerUI.Instance.IsOpen)
+                    && (SecurityCameraUI.Instance == null || !SecurityCameraUI.Instance.IsOpen)
+                    && (EmoteWheelUI.Instance == null || !EmoteWheelUI.Instance.IsOpen)
+                    && (PoachOfferUI.Instance == null || !PoachOfferUI.Instance.IsOpen)
+                    && (BurnerPhoneUI.Instance == null || !BurnerPhoneUI.Instance.IsOpen)
+                    && (ControlsCheatSheetUI.Instance == null || !ControlsCheatSheetUI.Instance.IsOpen)
+                    && (TestingSandboxHud.Instance == null || !TestingSandboxHud.Instance.IsOpen);
+            }
+        }
+
+        private void Update()
+        {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (local == null)
+            {
+                _greetedLocalPlayer = false;
+                _wasLobby = false;
+                _showSettings = false;
+                return;
+            }
+
+            // Arriving before the match starts opens the waiting room straight away.
+            bool lobby = InWaitingRoom;
+            if (!_greetedLocalPlayer && MatchLoopManager.Instance != null)
+            {
+                _greetedLocalPlayer = true;
+                if (lobby)
                 {
-                    defaultName = persona.Trim();
+                    local.SetCursorLocked(false);
                 }
             }
-#endif
-            string savedName = PlayerPrefs.GetString(PlayerNamePrefKey, defaultName);
-            _playerNameInput = string.IsNullOrWhiteSpace(savedName) ? defaultName : savedName.Trim();
-        }
 
-        private void SavePlayerName()
-        {
-            string trimmed = string.IsNullOrWhiteSpace(_playerNameInput) ? string.Empty : _playerNameInput.Trim();
-            if (trimmed.Length > 24)
+            if (_wasLobby && !lobby && IsMenuOpen)
             {
-                trimmed = trimmed.Substring(0, 24);
+                local.SetCursorLocked(true);
             }
 
-            _playerNameInput = trimmed;
-            PlayerPrefs.SetString(PlayerNamePrefKey, trimmed);
-            PlayerPrefs.Save();
-        }
-
-        private void EnsureStyles()
-        {
-            if (_headerStyle == null)
+            _wasLobby = lobby;
+            if (Time.unscaledTime >= _nextRosterRefresh)
             {
-                _headerStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 18,
-                    fontStyle = FontStyle.Normal
-                };
-                UiTheme.ApplyDisplayFont(_headerStyle);
-            }
-
-            if (_promptStyle == null)
-            {
-                _promptStyle = new GUIStyle(GUI.skin.box)
-                {
-                    fontSize = 14,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                UiTheme.ApplyBodyFont(_promptStyle);
-            }
-
-            if (_firmLabelStyle == null)
-            {
-                _firmLabelStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 14,
-                    fontStyle = FontStyle.Bold
-                };
-                UiTheme.ApplyBodyFont(_firmLabelStyle);
-            }
-
-            if (_tooltipStyle == null)
-            {
-                _tooltipStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 11,
-                    wordWrap = true
-                };
-                _tooltipStyle.normal.textColor = new Color(0.85f, 0.85f, 0.85f, 1f);
-                UiTheme.ApplyBodyFont(_tooltipStyle);
+                _nextRosterRefresh = Time.unscaledTime + 0.5f;
+                _players.Clear();
+                _players.AddRange(FindObjectsByType<NetworkedPlayerController>());
+                _players.Sort((a, b) => a.netId.CompareTo(b.netId));
             }
         }
 
@@ -144,302 +115,334 @@ namespace RivalFirms
                 return;
             }
 
-            UiTheme.ApplyDefaultSkinFont();
-            EnsureStyles();
-
-            if (networkManager == null)
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (networkManager == null || local == null)
             {
-                networkManager = FindAnyObjectByType<RivalFirmsNetworkManager>();
-                if (networkManager == null)
-                {
-                    return;
-                }
-            }
-
-            bool isConnected = NetworkClient.isConnected || NetworkServer.active;
-            if (!isConnected)
-            {
-                DrawDisconnectedPanel();
-            }
-            else
-            {
-                bool terminalFocused =
-                    (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen) ||
-                    (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen);
-                if (!terminalFocused)
-                {
-                    DrawConnectedHud();
-                    DrawCrosshairAndPrompt();
-                }
-            }
-        }
-
-        private void DrawDisconnectedPanel()
-        {
-            const float width = 300f;
-            const float height = 548f;
-            Rect panelRect = new Rect(16f, 16f, width, height);
-
-            GUI.Box(panelRect, string.Empty);
-            GUILayout.BeginArea(new Rect(panelRect.x + 12f, panelRect.y + 10f, width - 24f, height - 20f));
-
-            GUILayout.Label("Rival Firms — Connect", _headerStyle);
-            GUILayout.Space(6f);
-
-            if (NetworkClient.active)
-            {
-                GUILayout.Label($"Connecting to {networkManager.networkAddress}...");
-                GUILayout.Space(6f);
-                if (GUILayout.Button("Cancel", GUILayout.Height(28f)))
-                {
-                    networkManager.StopClient();
-                }
-                GUILayout.EndArea();
                 return;
             }
 
-            GUILayout.Label("Player Name:");
-            _playerNameInput = GUILayout.TextField(_playerNameInput, 24);
-            GUILayout.Space(8f);
-
-            if (GUILayout.Button("Host (Local)", GUILayout.Height(28f)))
+            UiTheme.ApplyDefaultSkinFont();
+            if (IsMenuOpen)
             {
-                SavePlayerName();
-                if (networkManager.UseLocalTransport())
-                {
-                    networkManager.StartHost();
-                }
+                GUI.depth = -50;
+                MenuGui.Begin();
+                DrawMenu(local);
+                MenuPages.DrawInviteCard(steamLobby);
+                return;
             }
 
-            GUILayout.Space(8f);
-            GUILayout.Label("Server IP / Address:");
-            addressInput = GUILayout.TextField(addressInput);
-
-            if (GUILayout.Button("Join Localhost", GUILayout.Height(28f)))
+            if ((DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen)
+                && (ITHackerUI.Instance == null || !ITHackerUI.Instance.IsOpen))
             {
-                SavePlayerName();
-                if (networkManager.UseLocalTransport())
-                {
-                    networkManager.networkAddress = string.IsNullOrWhiteSpace(addressInput)
-                        ? "localhost"
-                        : addressInput.Trim();
-                    networkManager.StartClient();
-                }
+                DrawCrosshairAndPrompt(local);
             }
 
-            GUILayout.Space(10f);
-
-            bool steamReady = steamLobby != null && steamLobby.IsSteamAvailable;
-            bool prevEnabled = GUI.enabled;
-            GUI.enabled = steamReady;
-
-            GUIContent steamButtonContent = new GUIContent(
-                "Host Steam Lobby",
-                steamReady
-                    ? "Create a Friends-Only Steam Lobby via FizzySteamworks."
-                    : "Disabled: Steam client is not running or AppID 480 is not initialized.");
-
-            if (GUILayout.Button(steamButtonContent, GUILayout.Height(28f)))
+            if (steamLobby != null && steamLobby.PendingInviteLobby != 0UL)
             {
-                SavePlayerName();
-                steamLobby.HostLobby();
+                MenuGui.Begin();
+                MenuPages.DrawInviteCard(steamLobby);
             }
-
-            GUILayout.Space(6f);
-            GUILayout.Label("Steam Lobby ID:");
-            _lobbyIdInput = GUILayout.TextField(_lobbyIdInput);
-
-            GUIContent joinLobbyButtonContent = new GUIContent(
-                "Join Steam Lobby",
-                steamReady
-                    ? "Join an active Steam Lobby using its 64-bit Lobby ID."
-                    : "Disabled: Steam client is not running or AppID 480 is not initialized.");
-
-            if (GUILayout.Button(joinLobbyButtonContent, GUILayout.Height(28f)))
-            {
-                SavePlayerName();
-                steamLobby.JoinLobbyById(_lobbyIdInput);
-            }
-
-            GUI.enabled = prevEnabled;
-
-            if (!steamReady)
-            {
-                GUILayout.Label("Steam unavailable — start Steam client (AppID 480) to enable Steam lobbies.", _tooltipStyle);
-            }
-            else if (!string.IsNullOrEmpty(GUI.tooltip))
-            {
-                GUILayout.Label(GUI.tooltip, _tooltipStyle);
-            }
-            else if (steamLobby != null && !string.IsNullOrEmpty(steamLobby.LastStatusMessage))
-            {
-                GUILayout.Label(steamLobby.LastStatusMessage, _tooltipStyle);
-            }
-
-            GUILayout.Space(8f);
-            DrawAudioSettingsSection();
-
-            GUILayout.EndArea();
         }
 
-        private void DrawConnectedHud()
+        // ------------------------------------------------------------------
+        // Waiting room and pause menu
+        // ------------------------------------------------------------------
+
+        private void DrawMenu(NetworkedPlayerController local)
         {
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            bool showSteamControls = networkManager.IsUsingSteamTransport && steamLobby != null;
-            bool showPauseControls = local == null || !local.IsCursorLocked;
-            const float width = 320f;
-            float height = showSteamControls ? 225f : 165f;
-            if (showPauseControls)
+            bool lobby = InWaitingRoom;
+            bool host = NetworkServer.active;
+            const float width = 1180f;
+            const float height = 800f;
+            MenuGui.Fill(new Rect(0f, 0f, MenuGui.Width, MenuGui.Height), new Color(0.03f, 0.04f, 0.06f, 0.55f));
+            Rect sheet = new Rect((MenuGui.Width - width) * 0.5f, (MenuGui.Height - height) * 0.5f + 30f, width, height);
+            MenuGui.Sheet(sheet, lobby ? "WAITING ROOM" : "PAUSED", local.firmId == FirmId.FirmB ? MenuGui.Wine : MenuGui.Navy);
+            Rect left = new Rect(sheet.x + 36f, sheet.y + 106f, 530f, height - 140f);
+            Rect right = new Rect(left.xMax + 48f, left.y, width - 72f - 530f - 48f, left.height);
+
+            DrawRosters(left, local, lobby);
+
+            // Buttons sit at the bottom of the left side.
+            float y = left.yMax - 140f;
+            bool devTools = host && DevMode.Enabled;
+            if (devTools)
             {
-                height += 136f;
-            }
-            Rect panelRect = new Rect(16f, 16f, width, height);
-
-            GUI.Box(panelRect, string.Empty);
-            GUILayout.BeginArea(new Rect(panelRect.x + 12f, panelRect.y + 10f, width - 24f, height - 20f));
-
-            FirmId firm = local != null ? local.firmId : FirmId.None;
-
-            string firmText = firm == FirmId.None ? "Assigning Firm..." : FirmNames.Get(firm);
-
-            Color prevColor = _firmLabelStyle.normal.textColor;
-            _firmLabelStyle.normal.textColor = FirmNames.GetUiTextColor(firm);
-
-            GUILayout.Label($"Your Firm: {firmText}", _firmLabelStyle);
-            _firmLabelStyle.normal.textColor = prevColor;
-
-            string mode = NetworkServer.active && NetworkClient.isConnected
-                ? "Host"
-                : (NetworkServer.active ? "Server" : "Client");
-            string transportLabel = networkManager.IsUsingSteamTransport ? "FizzySteamworks" : "KcpTransport";
-            GUILayout.Label($"Status: Connected ({mode} / {transportLabel})");
-
-            GUILayout.Space(6f);
-            GUILayout.Label("Controls: WASD Move | Shift Sprint | Ctrl/C Crouch");
-            GUILayout.Label("E Interact | M Mute Voice | Esc Cursor");
-
-            if (showSteamControls)
-            {
-                GUILayout.Space(6f);
-                bool hasLobbyId = !string.IsNullOrEmpty(steamLobby.CurrentLobbyIdString);
-                string lobbyDisplay = hasLobbyId ? steamLobby.CurrentLobbyIdString : "Pending...";
-                GUILayout.Label($"Steam Lobby: {lobbyDisplay}", _tooltipStyle);
-
-                GUILayout.BeginHorizontal();
-                bool prevEnabled = GUI.enabled;
-                GUI.enabled = steamLobby.IsInLobby;
-                if (GUILayout.Button("Invite Steam Friends", GUILayout.Height(24f)))
-                {
-                    steamLobby.OpenInviteOverlay();
-                }
-
-                GUI.enabled = hasLobbyId;
-                string copyLabel = Time.unscaledTime < _copiedNoticeUntil ? "Copied!" : "Copy Lobby ID";
-                if (GUILayout.Button(copyLabel, GUILayout.Height(24f)))
-                {
-                    GUIUtility.systemCopyBuffer = steamLobby.CurrentLobbyIdString;
-                    _copiedNoticeUntil = Time.unscaledTime + 2f;
-                }
-                GUI.enabled = prevEnabled;
-                GUILayout.EndHorizontal();
+                DrawDevTools(new Rect(left.x, y - 66f, left.width, 48f), local, lobby);
             }
 
-            GUILayout.Space(6f);
-            if (showPauseControls)
+            if (lobby && host)
             {
-                DrawAudioSettingsSection();
-                GUILayout.Space(6f);
+                if (MenuGui.Button(new Rect(left.x, y, left.width, 70f), "Start the first day", MenuGui.ButtonKind.Primary, 28))
+                {
+                    MatchLoopManager.Instance.ServerStartMatch();
+                    local.SetCursorLocked(true);
+                }
+            }
+            else if (MenuGui.Button(new Rect(left.x, y, left.width, 70f), lobby ? "Walk around while you wait" : "Back to work", MenuGui.ButtonKind.Primary, 28))
+            {
+                local.SetCursorLocked(true);
+            }
 
-                GUILayout.BeginHorizontal();
-                if (local != null && GUILayout.Button("Resume", GUILayout.Height(24f)))
+            float third = (left.width - 24f) / 3f;
+            y += 86f;
+            if (lobby && host)
+            {
+                if (MenuGui.Button(new Rect(left.x, y, third, 54f), "Look around", MenuGui.ButtonKind.Secondary, 20))
                 {
                     local.SetCursorLocked(true);
                 }
+            }
+            else if (MenuGui.Button(new Rect(left.x, y, third, 54f), "Controls", MenuGui.ButtonKind.Secondary, 20) && ControlsCheatSheetUI.Instance != null)
+            {
+                ControlsCheatSheetUI.Instance.Open();
+            }
 
-                if (GUILayout.Button(NetworkServer.active ? "Stop Host" : "Disconnect", GUILayout.Height(24f)))
+            if (MenuGui.Button(new Rect(left.x + third + 12f, y, third, 54f), _showSettings ? "Friends" : "Settings", MenuGui.ButtonKind.Secondary, 20))
+            {
+                _showSettings = !_showSettings;
+            }
+
+            if (MenuGui.Button(new Rect(left.x + (third + 12f) * 2f, y, third, 54f), host ? "Close office" : "Leave", MenuGui.ButtonKind.Danger, 20))
+            {
+                Leave();
+                return;
+            }
+
+            if (_showSettings)
+            {
+                MenuGui.Text(new Rect(right.x, right.y, right.width, 40f), "Settings", 32, MenuGui.Ink, MenuGui.Face.Display);
+                MenuPages.DrawSettings(new Rect(right.x, right.y + 54f, right.width, right.height - 54f));
+            }
+            else
+            {
+                DrawInvites(right);
+            }
+        }
+
+        private void DrawRosters(Rect r, NetworkedPlayerController local, bool lobby)
+        {
+            float half = (r.width - 18f) * 0.5f;
+            for (int i = 0; i < 2; i++)
+            {
+                FirmId firm = i == 0 ? FirmId.FirmA : FirmId.FirmB;
+                Color brand = i == 0 ? MenuGui.Navy : MenuGui.Wine;
+                Rect box = new Rect(r.x + i * (half + 18f), r.y, half, 350f);
+                MenuGui.Fill(box, MenuGui.Hex(0xE9E1CE), 6f);
+                MenuGui.Fill(new Rect(box.x, box.y, box.width, 46f), brand, 6f);
+                MenuGui.Text(new Rect(box.x, box.y + 2f, box.width, 46f), FirmNames.GetUpper(firm), 28, MenuGui.Cream, MenuGui.Face.Display, TextAnchor.MiddleCenter);
+                float y = box.y + 56f;
+                int count = 0;
+                foreach (NetworkedPlayerController player in _players)
                 {
-                    if (NetworkServer.active && NetworkClient.isConnected)
+                    if (player == null || player.firmId != firm)
                     {
-                        networkManager.StopHost();
-                    }
-                    else if (NetworkClient.isConnected)
-                    {
-                        networkManager.StopClient();
-                    }
-                    else if (NetworkServer.active)
-                    {
-                        networkManager.StopServer();
+                        continue;
                     }
 
-                    if (steamLobby != null)
+                    count++;
+                    if (count > 6)
                     {
-                        steamLobby.LeaveLobby();
+                        break;
                     }
+
+                    string name = player.displayName.Length > 16 ? player.displayName.Substring(0, 15) + "…" : player.displayName;
+                    bool me = player == local;
+                    if (me)
+                    {
+                        MenuGui.Fill(new Rect(box.x + 6f, y, box.width - 12f, 44f), new Color(MenuGui.Gold.r, MenuGui.Gold.g, MenuGui.Gold.b, 0.35f), 5f);
+                    }
+
+                    MenuGui.Text(new Rect(box.x + 16f, y, box.width - 32f, 44f), name, 20, MenuGui.Ink, anchor: TextAnchor.MiddleLeft);
+                    MenuGui.Text(new Rect(box.x + 16f, y, box.width - 30f, 44f), RoleName(player.role), 15, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
+                    y += 47f;
                 }
-                GUILayout.EndHorizontal();
+
+                if (count == 0)
+                {
+                    MenuGui.Text(new Rect(box.x, box.y + 46f, box.width, 240f), "Nobody yet", 20, MenuGui.InkSoft, anchor: TextAnchor.MiddleCenter);
+                }
             }
 
-            GUILayout.EndArea();
-        }
-
-        private void DrawAudioSettingsSection()
-        {
-            OfficeAmbienceAndFoleyManager audioMgr = OfficeAmbienceAndFoleyManager.EnsureInstance();
-            GameMusicManager musicMgr = GameMusicManager.EnsureInstance();
-
-            float master = audioMgr.MasterVolume;
-            float sfx = audioMgr.SfxVolume;
-            float ambience = audioMgr.AmbienceVolume;
-            float music = musicMgr != null ? musicMgr.MusicVolume : GameMusicManager.DefaultMusicVolume;
-
-            GUILayout.Label("Audio Volume", _tooltipStyle);
-
-            float newMaster = DrawVolumeSliderRow("Master", master);
-            float newSfx = DrawVolumeSliderRow("SFX", sfx);
-            float newAmbience = DrawVolumeSliderRow("Ambience", ambience);
-            float newMusic = DrawVolumeSliderRow("Music", music);
-
-            if (!Mathf.Approximately(newMaster, master)
-                || !Mathf.Approximately(newSfx, sfx)
-                || !Mathf.Approximately(newAmbience, ambience))
+            float belowY = r.y + 364f;
+            if (lobby)
             {
-                audioMgr.SetVolumes(newMaster, newSfx, newAmbience);
+                FirmId other = local.firmId == FirmId.FirmA ? FirmId.FirmB : FirmId.FirmA;
+                if (MenuGui.Button(new Rect(r.x, belowY, r.width, 48f), $"Switch to {FirmNames.Get(other)}", MenuGui.ButtonKind.Secondary, 20))
+                {
+                    local.CmdSwitchFirm(other);
+                }
             }
-
-            if (musicMgr != null && !Mathf.Approximately(newMusic, music))
+            else
             {
-                musicMgr.SetMusicVolume(newMusic);
+                MatchLoopManager match = MatchLoopManager.Instance;
+                string day = match != null ? $"Day {Mathf.Max(1, match.currentDay)} of {Mathf.Max(1, match.totalDays)}. The game keeps going while this is open." : string.Empty;
+                MenuGui.Text(new Rect(r.x, belowY, r.width, 48f), day, 19, MenuGui.InkSoft, anchor: TextAnchor.MiddleCenter);
             }
         }
 
-        private float DrawVolumeSliderRow(string label, float value)
+        private static string RoleName(FirmRole role)
         {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(label, _tooltipStyle, GUILayout.Width(62f));
-            float nextValue = GUILayout.HorizontalSlider(value, 0f, 1f);
-            GUILayout.Label($"{Mathf.RoundToInt(nextValue * 100f)}%", _tooltipStyle, GUILayout.Width(34f));
-            GUILayout.EndHorizontal();
-            return nextValue;
+            return role switch
+            {
+                FirmRole.Boss => "Boss",
+                FirmRole.ITHacker => "IT",
+                FirmRole.Intern => "Intern",
+                _ => "Analyst"
+            };
         }
 
-        private void DrawCrosshairAndPrompt()
+        private static void DrawDevTools(Rect r, NetworkedPlayerController local, bool lobby)
         {
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            if (local == null || !local.IsCursorLocked)
+            float half = (r.width - 98f) * 0.5f;
+            MenuGui.Text(new Rect(r.x, r.y, 80f, r.height), "DEV", 24, MenuGui.InkSoft, MenuGui.Face.Display, TextAnchor.MiddleLeft);
+            if (MenuGui.Button(new Rect(r.x + 60f, r.y, half + 13f, r.height), "Test Double Agent", MenuGui.ButtonKind.Quiet, 19))
+            {
+                local.CmdDevToggleDoubleAgent();
+            }
+
+            bool before = GUI.enabled;
+            GUI.enabled = before && !lobby;
+            if (MenuGui.Button(new Rect(r.xMax - half - 13f, r.y, half + 13f, r.height), "Skip to next phase", MenuGui.ButtonKind.Quiet, 19))
+            {
+                MatchLoopManager.Instance.ServerAdvancePhaseNow();
+            }
+
+            GUI.enabled = before;
+        }
+
+        private void DrawInvites(Rect r)
+        {
+            bool steamGame = networkManager.IsUsingSteamTransport && steamLobby != null && steamLobby.IsInLobby;
+            if (!steamGame)
+            {
+                MenuGui.Text(new Rect(r.x, r.y, r.width, 40f), "Local test", 32, MenuGui.Ink, MenuGui.Face.Display);
+                MenuGui.Text(
+                    new Rect(r.x, r.y + 50f, r.width, 160f),
+                    NetworkServer.active
+                        ? "This office isn't on Steam, so friends can't be invited. Anyone on the same Wi-Fi can join with this address:"
+                        : "You joined over the local network.",
+                    21, MenuGui.InkSoft, wrap: true);
+                if (NetworkServer.active)
+                {
+                    string address = MenuPages.LocalAddress();
+                    Rect box = new Rect(r.x, r.y + 160f, r.width, 74f);
+                    MenuGui.Fill(box, Color.white, 6f);
+                    MenuGui.Text(new Rect(box.x + 20f, box.y, box.width, box.height), address, 34, MenuGui.Ink, MenuGui.Face.Mono, TextAnchor.MiddleLeft);
+                    MenuPages.CopyButton(new Rect(box.xMax - 128f, box.y + 11f, 116f, 52f), "Copy", address);
+                }
+
+                return;
+            }
+
+            MenuGui.Text(new Rect(r.x, r.y, r.width, 40f), "Invite friends", 32, MenuGui.Ink, MenuGui.Face.Display);
+            Rect code = new Rect(r.x, r.y + 50f, r.width, 74f);
+            MenuGui.Fill(code, Color.white, 6f);
+            MenuGui.Text(new Rect(code.x + 20f, code.y, 90f, code.height), "Code", 20, MenuGui.InkSoft, anchor: TextAnchor.MiddleLeft);
+            MenuGui.Text(new Rect(code.x + 84f, code.y, code.width, code.height), steamLobby.JoinCode, 36, MenuGui.Ink, MenuGui.Face.Mono, TextAnchor.MiddleLeft);
+            MenuPages.CopyButton(new Rect(code.xMax - 128f, code.y + 11f, 116f, 52f), "Copy", steamLobby.JoinCode);
+
+            bool overlay = steamLobby.IsOverlayAvailable;
+            MenuPages.DrawFriends(new Rect(r.x, r.y + 140f, r.width, r.height - 140f - (overlay ? 124f : 58f)), steamLobby, inviting: true);
+            if (overlay && MenuGui.Button(new Rect(r.x, r.yMax - 112f, r.width, 50f), "Open Steam's invite window", MenuGui.ButtonKind.Secondary, 20))
+            {
+                steamLobby.OpenInviteOverlay();
+            }
+
+            bool problem = steamLobby.LastStatusIsError && !string.IsNullOrEmpty(steamLobby.LastStatusMessage);
+            string note = problem ? steamLobby.LastStatusMessage
+                : DevMode.Available ? "Friends need this same build open to get the invite. Steam shows it as Spacewar."
+                : "Friends get a Steam message with a button to join.";
+            MenuGui.Text(new Rect(r.x, r.yMax - 50f, r.width, 54f), note, 18, problem ? MenuGui.Wine : MenuGui.InkSoft, wrap: true);
+        }
+
+        private void Leave()
+        {
+            if (steamLobby != null)
+            {
+                steamLobby.LeaveLobby();
+                steamLobby.ClearStatus();
+            }
+
+            networkManager.LeaveGame();
+        }
+
+        // ------------------------------------------------------------------
+        // Crosshair and prompt
+        // ------------------------------------------------------------------
+
+        /// <summary>Thin ring broken into four arcs.</summary>
+        private static Texture2D CreateCrosshair()
+        {
+            const int size = 48;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x - (size - 1) * 0.5f;
+                    float dy = y - (size - 1) * 0.5f;
+                    float ring = Mathf.Clamp01(2.6f - Mathf.Abs(Mathf.Sqrt(dx * dx + dy * dy) - 19f));
+                    bool gap = Mathf.Min(Mathf.Abs(dx), Mathf.Abs(dy)) < 5f;
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, gap ? 0f : ring));
+                }
+            }
+
+            texture.Apply();
+            return texture;
+        }
+
+        private void DrawCrosshairAndPrompt(NetworkedPlayerController local)
+        {
+            if (!local.IsCursorLocked)
             {
                 return;
+            }
+
+            if (_promptStyle == null)
+            {
+                _promptStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 14,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                UiTheme.ApplyBodyFont(_promptStyle);
             }
 
             float cx = Screen.width * 0.5f;
             float cy = Screen.height * 0.5f;
-
-            GUI.Box(new Rect(cx - 2f, cy - 2f, 4f, 4f), string.Empty);
-
-            if (!string.IsNullOrEmpty(local.HoveredPrompt))
+            if (_crosshairTex == null)
             {
-                string prompt = $"[E] {local.HoveredPrompt}";
-                GUI.Box(new Rect(cx - 120f, cy + 20f, 240f, 28f), prompt, _promptStyle);
+                _crosshairTex = CreateCrosshair();
             }
+
+            bool hasTarget = !string.IsNullOrEmpty(local.HoveredPrompt);
+            Color previousColor = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, hasTarget ? 1f : 0.55f);
+            GUI.DrawTexture(new Rect(cx - 12f, cy - 12f, 24f, 24f), _crosshairTex);
+            GUI.color = previousColor;
+            if (!hasTarget)
+            {
+                return;
+            }
+
+            // Key cap followed by what it does.
+            Vector2 size = _promptStyle.CalcSize(new GUIContent(local.HoveredPrompt));
+            float x = cx - (size.x + 34f) * 0.5f;
+            Rect key = new Rect(x, cy + 26f, 26f, 26f);
+            GUI.color = new Color(0.55f, 0.54f, 0.50f);
+            GUI.DrawTexture(new Rect(key.x, key.y + 3f, key.width, key.height), Texture2D.whiteTexture);
+            GUI.color = new Color(0.93f, 0.92f, 0.88f);
+            GUI.DrawTexture(key, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            _promptStyle.normal.textColor = new Color(0.12f, 0.12f, 0.12f);
+            GUI.Label(key, "E", _promptStyle);
+            Rect text = new Rect(key.xMax + 8f, key.y, size.x + 8f, key.height);
+            _promptStyle.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
+            GUI.Label(new Rect(text.x + 1.5f, text.y + 1.5f, text.width, text.height), local.HoveredPrompt, _promptStyle);
+            _promptStyle.normal.textColor = Color.white;
+            GUI.Label(text, local.HoveredPrompt, _promptStyle);
+            GUI.color = previousColor;
         }
     }
 }

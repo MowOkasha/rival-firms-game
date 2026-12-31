@@ -21,6 +21,11 @@ namespace RivalFirms
 
         public bool IsOpen { get; private set; }
 
+        public void Open()
+        {
+            IsOpen = true;
+        }
+
         private bool _stylesInitialized;
         private Texture2D _backdropTex;
         private Texture2D _panelBgTex;
@@ -52,7 +57,8 @@ namespace RivalFirms
             ("R", "Use Held Item (Drink Coffee / Disguise / Spy Camera Snap)"),
             ("F / LMB", "Boss Slap / Bonk Mallet / Spy Camera Snap"),
             ("B", "Burner Phone (Double Agent / Boss)"),
-            ("Hold T", "Hand Signs Wheel (NYSE Buy/Sell/Hold + Comedy Gestures)"),
+            ("Hold Middle Mouse", "Point at Something"),
+            ("Hold T", "Hand Signs Wheel (Point, NYSE Buy/Sell/Hold, Comedy Gestures)"),
             ("M", "Mute / Unmute 3D Voice"),
             ("Esc", "Unlock / Lock Cursor"),
             ("Tab / F1", "Toggle Controls & Role Guide")
@@ -136,7 +142,7 @@ namespace RivalFirms
 
             // Header
             GUILayout.BeginHorizontal();
-            GUILayout.Label("RIVAL FIRMS — ROLE & CONTROLS GUIDE", _titleStyle);
+            GUILayout.Label("STOCK & AWE — ROLE & CONTROLS GUIDE", _titleStyle);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Close [Tab]", _closeBtnStyle, GUILayout.Width(96f), GUILayout.Height(26f)))
             {
@@ -242,8 +248,8 @@ namespace RivalFirms
                     "Monitor live stock prices and emails at your Desk PC, flag suspicious tips for IT, execute profitable trades, " +
                     "and watch out for infiltrators, bonked colleagues, fires, or sabotaged equipment.",
                 FirmRole.Intern =>
-                    "You were demoted and locked out of Desk PC trading! Redeem yourself back to Analyst by extinguishing an office fire, " +
-                    "repairing a cut Breaker Panel, or rescuing a bonked colleague — or wait for a rival Boss to poach you.",
+                    "You were demoted and locked out of Desk PC trading! Earn your job back by extinguishing an office fire, " +
+                    "repairing a cut Breaker Panel, checking IDs [E] to catch an intruder, or rescuing a bonked colleague — or wait for a rival Boss to poach you.",
                 _ =>
                     $"Join {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} in the Lobby and help your firm outperform the competition across the 4-day Fiscal Quarter."
             };

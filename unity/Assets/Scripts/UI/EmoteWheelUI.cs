@@ -7,16 +7,16 @@ namespace RivalFirms
 {
     /// <summary>
     /// Fortnite-style Hold-to-Open circular radial Hand Signs emote wheel (IMGUI).
-    /// Hold [T] to open, move mouse to highlight one of 8 slices (4 NYSE + 4 Comedy),
+    /// Hold [T] to open, move mouse to highlight one of 9 slices (Point + 4 NYSE + 4 Comedy),
     /// release [T] or Left-Click a slice to trigger the emote, or press [Esc] to cancel.
     /// </summary>
     public class EmoteWheelUI : MonoBehaviour
     {
         private const int WheelTexSize = 256;
         private const int HubTexSize = 128;
-        private const int SliceCount = 8;
-        private const float SliceAngleDeg = 360f / SliceCount; // 45 deg
-        private const float HalfSliceAngleDeg = SliceAngleDeg * 0.5f; // 22.5 deg
+        private const int SliceCount = 9;
+        private const float SliceAngleDeg = 360f / SliceCount;
+        private const float HalfSliceAngleDeg = SliceAngleDeg * 0.5f;
         private const float CenterDeadzonePx = 36f;
 
         // Normalized radial ring bounds in [0..1] of texture half-size
@@ -331,7 +331,7 @@ namespace RivalFirms
             // 1. Base circular radial ring disc with dividers
             GUI.DrawTexture(wheelRect, _wheelBaseTex);
 
-            // 2. Highlighted 45-degree wedge overlay tinted with the hovered emote's accent color
+            // 2. Highlighted wedge overlay tinted with the hovered emote's accent color
             if (HoveredSliceIndex >= 0 && HoveredSliceIndex < count && _wedgeHighlightTextures != null)
             {
                 Color accent = HandEmoteMetadata.GetAccentColor(HoveredEmote);
@@ -365,7 +365,7 @@ namespace RivalFirms
             bool isNyse = IsNyseEmote(emote);
             string displayName = HandEmoteMetadata.GetDisplayName(emote);
             string shortTag = HandEmoteMetadata.GetShortTag(emote);
-            string categoryLabel = isNyse ? "NYSE" : "COMEDY";
+            string categoryLabel = shortTag;
 
             // Colored category pill badge
             float badgeWidth = 58f;
@@ -553,7 +553,7 @@ namespace RivalFirms
                     float borderBlend = Mathf.Clamp01(Mathf.Max(outerBorder, innerBorder));
                     col = Color.Lerp(col, borderColor, borderBlend * 0.75f);
 
-                    // 8 anti-aliased radial divider lines at 22.5 + k * 45 deg
+                    // Anti-aliased radial divider lines between slices
                     float angleDeg = Mathf.Atan2(dx, dyUp) * Mathf.Rad2Deg;
                     if (angleDeg < 0f)
                     {

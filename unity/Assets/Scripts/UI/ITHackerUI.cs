@@ -6,8 +6,8 @@ using UnityEngine.InputSystem;
 namespace RivalFirms
 {
     /// <summary>
-    /// Interactive IT / Hacker Server Room Terminal UI (IMGUI) rendered as a
-    /// Retro Windows 95 / Corporate OS Desktop inside a 4:3 Monitor Bezel.
+    /// Interactive IT / Hacker Server Room Terminal UI (IMGUI), a Retro Windows 95 / Corporate OS desktop
+    /// drawn onto the glass of the 3D monitor. Hacks run on the server in HackSessionController.
     /// App 1 (NetSec.exe): Network Defense &amp; Header Scan (Power, Firewall, Backdoor Alarm, Intrusion Trace &amp; Kick, Flagged Email Verification).
     /// App 2 (RivalHack.exe): Rival Network Hack (Timed breach progress bar + 2-button hex calibration minigame -> Live Rival Inbox, Portfolio spy &amp; Scandal Audit).
     /// </summary>
@@ -18,25 +18,6 @@ namespace RivalFirms
             NetworkDefense = 0,
             RivalHack = 1
         }
-
-        private enum HackPhase
-        {
-            Idle = 0,
-            Breaching = 1,
-            Connected = 2
-        }
-
-        private const float BaseHackDurationSeconds = 6f;
-        private const float FirewallHackDurationSeconds = 11f;
-        private const float BaseConnectedSafeSeconds = 15f;
-        private const float FirewallConnectedSafeSeconds = 8f;
-        private const float CalibrationBoost = 0.25f;
-        private const float CalibrationMissPenalty = 0.10f;
-
-        private static readonly string[] HexCodes =
-        {
-            "0x7F", "0xA4", "0x3C", "0xE9", "0x5B", "0x92", "0xD1", "0x4E", "0xC8", "0x1A"
-        };
 
         public static ITHackerUI Instance { get; private set; }
 
@@ -52,19 +33,12 @@ namespace RivalFirms
         private TerminalTab _activeTab = TerminalTab.NetworkDefense;
         private TerminalTab _pendingTab = TerminalTab.NetworkDefense;
         private bool _pendingClose;
+        private bool _drawingIdle;
+        private MonitorScreen _monitor;
+        private RenderTexture _liveTexture;
 
         private Vector2 _defenseScrollPos;
         private Vector2 _rivalInboxScrollPos;
-
-        // Offense minigame state
-        private HackPhase _hackPhase = HackPhase.Idle;
-        private float _hackProgress;
-        private float _connectedTimeRemaining;
-        private bool _connectedAlertSent;
-        private string _targetHexCode = "0x7F";
-        private string _leftButtonHex = "0x7F";
-        private string _rightButtonHex = "0xA4";
-        private bool _correctIsLeft = true;
 
         private NetworkedPlayerController _subscribedPlayer;
         private string _feedbackMessage = string.Empty;
@@ -73,14 +47,6 @@ namespace RivalFirms
 
         // Cached IMGUI textures (created lazily on first OnGUI, destroyed in OnDestroy)
         private bool _stylesInitialized;
-        private Texture2D _bezelFirmATex;
-        private Texture2D _bezelFirmBTex;
-        private Texture2D _bezelHighlightLightTex;
-        private Texture2D _bezelShadowLightTex;
-        private Texture2D _bezelHighlightDarkTex;
-        private Texture2D _bezelShadowDarkTex;
-        private Texture2D _crtRecessTex;
-        private Texture2D _ledGreenTex;
         private Texture2D _wallpaperFirmATex;
         private Texture2D _wallpaperFirmBTex;
         private Texture2D _winBodyTex;
@@ -122,6 +88,7 @@ namespace RivalFirms
         private GUIStyle _sectionStyle;
         private GUIStyle _alertSectionStyle;
         private GUIStyle _cardStyle;
+        private GUIStyle _paneStyle;
         private GUIStyle _bodyStyle;
         private GUIStyle _metaStyle;
         private GUIStyle _badgeStyle;
@@ -146,20 +113,13 @@ namespace RivalFirms
         private void OnDestroy()
         {
             UnsubscribePlayerFeedback();
+            DetachMonitor();
 
             if (Instance == this)
             {
                 Instance = null;
             }
 
-            DestroyTexture(ref _bezelFirmATex);
-            DestroyTexture(ref _bezelFirmBTex);
-            DestroyTexture(ref _bezelHighlightLightTex);
-            DestroyTexture(ref _bezelShadowLightTex);
-            DestroyTexture(ref _bezelHighlightDarkTex);
-            DestroyTexture(ref _bezelShadowDarkTex);
-            DestroyTexture(ref _crtRecessTex);
-            DestroyTexture(ref _ledGreenTex);
             DestroyTexture(ref _wallpaperFirmATex);
             DestroyTexture(ref _wallpaperFirmBTex);
             DestroyTexture(ref _winBodyTex);
@@ -201,7 +161,13 @@ namespace RivalFirms
             }
 
             EnsurePlayerFeedbackSubscription();
-            UpdateHackSimulation(Time.deltaTime);
+
+            // A cut breaker kills the terminal even while someone is using it.
+            if (FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(_activeFirm))
+            {
+                Close(relockCursor: true);
+                return;
+            }
 
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
@@ -209,8 +175,9 @@ namespace RivalFirms
             }
         }
 
-        public void Open(FirmId firm)
+        public void Open(FirmId firm, MonitorScreen monitor = null)
         {
+            AttachMonitor(monitor);
             _activeFirm = firm;
             _activeTab = TerminalTab.NetworkDefense;
             _pendingTab = TerminalTab.NetworkDefense;
@@ -232,7 +199,8 @@ namespace RivalFirms
             IsOpen = false;
             _pendingClose = false;
             NetworkedPlayerController.IsAnyUiModalOpen = false;
-            ResetHackSession();
+            DetachMonitor();
+            Disconnect();
 
             if (relockCursor)
             {
@@ -257,109 +225,26 @@ namespace RivalFirms
         /// </summary>
         public void ForceKickFromHack()
         {
-            ResetHackSession();
             ShowFeedback(false, "CONNECTION TERMINATED — Rival IT traced and kicked you!");
             Close(relockCursor: true);
         }
 
-        private void UpdateHackSimulation(float dt)
+        private static HackSessionController Hack
         {
-            FirmId rivalFirm = GetRivalFirm();
-            bool rivalFirewall = FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.HasFirewall(rivalFirm);
-
-            if (_hackPhase == HackPhase.Breaching)
+            get
             {
-                float duration = rivalFirewall ? FirewallHackDurationSeconds : BaseHackDurationSeconds;
-                _hackProgress = Mathf.Clamp01(_hackProgress + dt / duration);
-
-                if (_hackProgress >= 1f)
-                {
-                    _hackPhase = HackPhase.Connected;
-                    _connectedTimeRemaining = rivalFirewall ? FirewallConnectedSafeSeconds : BaseConnectedSafeSeconds;
-                    _connectedAlertSent = false;
-                    ShowFeedback(true, $"BREACH SUCCESSFUL! Viewing {rivalFirm} live inbox.");
-                }
-            }
-            else if (_hackPhase == HackPhase.Connected)
-            {
-                if (_connectedTimeRemaining > 0f)
-                {
-                    _connectedTimeRemaining = Mathf.Max(0f, _connectedTimeRemaining - dt);
-                    if (_connectedTimeRemaining <= 0f && !_connectedAlertSent)
-                    {
-                        _connectedAlertSent = true;
-                        NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-                        if (local != null)
-                        {
-                            local.CmdReportHackIntrusion(rivalFirm);
-                        }
-                        ShowFeedback(false, "STAYED CONNECTED TOO LONG — Intrusion Alert triggered on rival IT!");
-                    }
-                }
-            }
-        }
-
-        private void StartHackBreach()
-        {
-            _hackPhase = HackPhase.Breaching;
-            _hackProgress = 0f;
-            _connectedAlertSent = false;
-            RollCalibrationPrompt();
-        }
-
-        private void ResetHackSession()
-        {
-            _hackPhase = HackPhase.Idle;
-            _hackProgress = 0f;
-            _connectedTimeRemaining = 0f;
-            _connectedAlertSent = false;
-        }
-
-        private void RollCalibrationPrompt()
-        {
-            int targetIdx = UnityEngine.Random.Range(0, HexCodes.Length);
-            int decoyIdx = (targetIdx + UnityEngine.Random.Range(1, HexCodes.Length)) % HexCodes.Length;
-
-            _targetHexCode = HexCodes[targetIdx];
-            _correctIsLeft = UnityEngine.Random.value >= 0.5f;
-            _leftButtonHex = _correctIsLeft ? _targetHexCode : HexCodes[decoyIdx];
-            _rightButtonHex = _correctIsLeft ? HexCodes[decoyIdx] : _targetHexCode;
-        }
-
-        private void HandleCalibrationClick(bool clickedLeft)
-        {
-            if (_hackPhase != HackPhase.Breaching)
-            {
-                return;
-            }
-
-            if (clickedLeft == _correctIsLeft)
-            {
-                _hackProgress = Mathf.Clamp01(_hackProgress + CalibrationBoost);
-                ShowFeedback(true, $"Packet aligned ({_targetHexCode})! +25% breach progress.");
-                if (_hackProgress >= 1f)
-                {
-                    FirmId rivalFirm = GetRivalFirm();
-                    bool rivalFirewall = FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.HasFirewall(rivalFirm);
-                    _hackPhase = HackPhase.Connected;
-                    _connectedTimeRemaining = rivalFirewall ? FirewallConnectedSafeSeconds : BaseConnectedSafeSeconds;
-                    _connectedAlertSent = false;
-                    ShowFeedback(true, $"BREACH SUCCESSFUL! Viewing {rivalFirm} live inbox.");
-                    return;
-                }
-            }
-            else
-            {
-                _hackProgress = Mathf.Max(0f, _hackProgress - CalibrationMissPenalty);
                 NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-                if (local != null)
-                {
-                    local.CmdReportHackIntrusion(GetRivalFirm());
-                }
-                ShowFeedback(false, "CALIBRATION MISMATCH! Intrusion Alert triggered on rival IT!");
+                return local != null ? local.GetComponent<HackSessionController>() : null;
             }
+        }
 
-            RollCalibrationPrompt();
+        private static void Disconnect()
+        {
+            HackSessionController hack = Hack;
+            if (hack != null && hack.Phase != HackPhase.Idle && NetworkClient.active)
+            {
+                hack.CmdDisconnect();
+            }
         }
 
         private FirmId GetRivalFirm()
@@ -406,12 +291,7 @@ namespace RivalFirms
                 return;
             }
 
-            // Hide monitor OS while holding Right-Click to peek around the 3D office.
-            if (NetworkedPlayerController.LocalPlayer != null && NetworkedPlayerController.LocalPlayer.IsLookingAroundWhileSeated)
-            {
-                return;
-            }
-
+            // Apply tab/close changes at the start of Layout so Layout & Repaint draw identical controls.
             if (Event.current.type == EventType.Layout)
             {
                 _activeTab = _pendingTab;
@@ -429,56 +309,84 @@ namespace RivalFirms
             }
 
             UiTheme.ApplyDefaultSkinFont();
+
+            if (_monitor != null && _liveTexture != null)
+            {
+                if (Event.current.type == EventType.Layout)
+                {
+                    RenderTexture before = _liveTexture;
+                    MonitorGui.EnsureTexture(ref _liveTexture, _monitor.Aspect, "LiveMonitorSession");
+                    if (_liveTexture != before)
+                    {
+                        _monitor.SetLiveTexture(_liveTexture);
+                    }
+                }
+
+                NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+                Rect glass = MonitorGui.Begin(_liveTexture, _monitor.Aspect, _monitor, local != null ? local.ViewCamera : null);
+                DrawDesktop(glass);
+                MonitorGui.End(_liveTexture);
+                return;
+            }
+
+            // Terminals without a 3D monitor fall back to a plain window.
+            float height = Mathf.Clamp(Screen.height * 0.84f, 520f, 860f);
+            float width = Mathf.Min(Screen.width - 120f, height * 1.24f);
+            DrawDesktop(new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height));
+        }
+
+        private void AttachMonitor(MonitorScreen monitor)
+        {
+            DetachMonitor();
+            if (monitor == null || monitor.mainScreen == null)
+            {
+                return;
+            }
+
+            _monitor = monitor;
+            _liveTexture = MonitorGui.CreateTexture(monitor.Aspect, "LiveMonitorSession");
+            _monitor.SetLiveTexture(_liveTexture);
+        }
+
+        private void DetachMonitor()
+        {
+            if (_monitor != null)
+            {
+                _monitor.SetLiveTexture(null);
+                _monitor = null;
+            }
+
+            if (_liveTexture != null)
+            {
+                _liveTexture.Release();
+                Destroy(_liveTexture);
+                _liveTexture = null;
+            }
+        }
+
+        /// <summary>Draws the unattended defense desktop. Never shows mail or messages.</summary>
+        public void DrawIdle(Rect screenRect, FirmId firm)
+        {
+            (FirmId activeFirm, TerminalTab tab, TerminalTab pendingTab, bool pendingClose, Vector2 scroll, string message) =
+                (_activeFirm, _activeTab, _pendingTab, _pendingClose, _defenseScrollPos, _feedbackMessage);
+
+            _activeFirm = firm;
+            _activeTab = TerminalTab.NetworkDefense;
+            _defenseScrollPos = Vector2.zero;
+            _feedbackMessage = string.Empty;
+            _drawingIdle = true;
+
+            DrawDesktop(screenRect);
+
+            _drawingIdle = false;
+            (_activeFirm, _activeTab, _pendingTab, _pendingClose, _defenseScrollPos, _feedbackMessage) =
+                (activeFirm, tab, pendingTab, pendingClose, scroll, message);
+        }
+
+        private void DrawDesktop(Rect screenRect)
+        {
             EnsureStyles();
-
-            // Centered 4:3 CRT / Monitor Bezel geometry.
-            float monitorH = Mathf.Clamp(Screen.height * 0.84f, 520f, 860f);
-            float monitorW = Mathf.Min(Screen.width - 120f, monitorH * 1.24f);
-            float monitorX = (Screen.width - monitorW) * 0.5f;
-            float monitorY = (Screen.height - monitorH) * 0.5f;
-
-            Rect outerBezelRect = new Rect(monitorX, monitorY, monitorW, monitorH);
-            const float outerBezelThickness = 22f;
-            const float crtRecessThickness = 8f;
-
-            Rect recessRect = new Rect(
-                outerBezelRect.x + outerBezelThickness,
-                outerBezelRect.y + outerBezelThickness,
-                outerBezelRect.width - outerBezelThickness * 2f,
-                outerBezelRect.height - outerBezelThickness * 2f);
-
-            Rect screenRect = new Rect(
-                recessRect.x + crtRecessThickness,
-                recessRect.y + crtRecessThickness,
-                recessRect.width - crtRecessThickness * 2f,
-                recessRect.height - crtRecessThickness * 2f);
-
             bool isColdman = _activeFirm == FirmId.FirmB;
-
-            // 1. Chunky Outer Monitor Bezel + 3D plastic rim + LED indicator
-            GUI.DrawTexture(outerBezelRect, isColdman ? _bezelFirmBTex : _bezelFirmATex);
-            DrawBevel(
-                outerBezelRect,
-                isColdman ? _bezelHighlightDarkTex : _bezelHighlightLightTex,
-                isColdman ? _bezelShadowDarkTex : _bezelShadowLightTex,
-                3f);
-
-            string monitorBrand = isColdman ? "COLDMAN NETSEC-CRT 95" : "JK MORGAN SERVER-CRT 95";
-            Rect brandRect = new Rect(outerBezelRect.x + 24f, outerBezelRect.yMax - 20f, outerBezelRect.width - 68f, 18f);
-            Color prevBrandColor = _bezelBrandStyle.normal.textColor;
-            _bezelBrandStyle.normal.textColor = isColdman
-                ? new Color(0.62f, 0.68f, 0.78f, 1f)
-                : new Color(0.32f, 0.30f, 0.26f, 1f);
-            GUI.Label(brandRect, monitorBrand, _bezelBrandStyle);
-            _bezelBrandStyle.normal.textColor = prevBrandColor;
-
-            Rect ledRect = new Rect(outerBezelRect.xMax - 36f, outerBezelRect.yMax - 14f, 10f, 6f);
-            GUI.DrawTexture(ledRect, _ledGreenTex);
-
-            // 2. Inner dark CRT glass recess
-            GUI.DrawTexture(recessRect, _crtRecessTex);
-
-            // 3. Retro Desktop Wallpaper
             GUI.DrawTexture(screenRect, isColdman ? _wallpaperFirmBTex : _wallpaperFirmATex);
 
             // 4. Desktop work area & bottom taskbar (32px tall)
@@ -498,7 +406,14 @@ namespace RivalFirms
                 desktopAreaRect.y + 10f,
                 desktopAreaRect.width - iconColWidth - 20f,
                 desktopAreaRect.height - 20f);
-            DrawApplicationWindow(appWindowRect, flaggedCount);
+            if (_drawingIdle)
+            {
+                MonitorGui.DrawFirmLogo(appWindowRect, _activeFirm);
+            }
+            else
+            {
+                DrawApplicationWindow(appWindowRect, flaggedCount);
+            }
 
             // 7. Classic Bottom Taskbar
             DrawTaskbar(taskbarRect, flaggedCount);
@@ -620,7 +535,7 @@ namespace RivalFirms
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(
-                isDefense ? "MODULE: DEFENSE & HEADER SCAN" : $"MODULE: RIVAL INTRUSION ({GetRivalFirm()})",
+                isDefense ? "MODULE: DEFENSE & HEADER SCAN" : $"MODULE: RIVAL INTRUSION ({FirmNames.GetUpper(GetRivalFirm())})",
                 _metaStyle);
             GUILayout.FlexibleSpace();
             GUILayout.Label("NETSEC OS v4.2", _subHeaderStyle);
@@ -635,12 +550,7 @@ namespace RivalFirms
             }
 
             // Sunken light/white content pane (#F8F7F2)
-            Rect paneReserve = GUILayoutUtility.GetRect(10f, 10f, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
-            GUI.DrawTexture(paneReserve, _winContentBgTex);
-            DrawBevel(paneReserve, _bevelMidTex, _bevelWhiteTex, 2f);
-
-            Rect contentAreaRect = new Rect(paneReserve.x + 6f, paneReserve.y + 6f, paneReserve.width - 12f, paneReserve.height - 12f);
-            GUILayout.BeginArea(contentAreaRect);
+            GUILayout.BeginVertical(_paneStyle, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
             if (_activeTab == TerminalTab.NetworkDefense)
             {
                 DrawNetworkDefenseTab();
@@ -649,7 +559,11 @@ namespace RivalFirms
             {
                 DrawRivalHackTab();
             }
-            GUILayout.EndArea();
+            GUILayout.EndVertical();
+            if (Event.current.type == EventType.Repaint)
+            {
+                DrawBevel(GUILayoutUtility.GetLastRect(), _bevelMidTex, _bevelWhiteTex, 2f);
+            }
 
             GUILayout.EndArea();
         }
@@ -765,7 +679,7 @@ namespace RivalFirms
             _defenseScrollPos = GUILayout.BeginScrollView(_defenseScrollPos);
 
             int shown = 0;
-            if (market != null && market.Emails != null)
+            if (!_drawingIdle && market != null && market.Emails != null)
             {
                 for (int i = market.Emails.Count - 1; i >= 0; i--)
                 {
@@ -822,7 +736,7 @@ namespace RivalFirms
 
             if (shown == 0)
             {
-                GUILayout.Label("No emails have been flagged for IT Header Scan yet. Analysts can flag suspicious tips from their Desk PC.", _metaStyle);
+                GUILayout.Label(_drawingIdle ? "Sign in to view flagged mail." : "No emails have been flagged for IT Header Scan yet. Analysts can flag suspicious tips from their Desk PC.", _metaStyle);
             }
 
             GUILayout.EndScrollView();
@@ -832,10 +746,13 @@ namespace RivalFirms
         {
             FirmId rivalFirm = GetRivalFirm();
             bool rivalFirewall = FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.HasFirewall(rivalFirm);
+            HackSessionController hack = Hack;
+            HackPhase phase = hack != null ? hack.Phase : HackPhase.Idle;
+            string rivalName = FirmNames.GetUpper(rivalFirm);
 
             GUILayout.BeginVertical(_cardStyle);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"TARGET: {rivalFirm} CORPORATE NETWORK", _sectionStyle);
+            GUILayout.Label($"TARGET: {rivalName} CORPORATE NETWORK", _sectionStyle);
             GUILayout.FlexibleSpace();
             DrawBadge(
                 rivalFirewall ? "RIVAL FIREWALL DETECTED (SLOWER BREACH)" : "STANDARD SECURITY",
@@ -845,7 +762,7 @@ namespace RivalFirms
 
             GUILayout.Space(8f);
 
-            if (_hackPhase == HackPhase.Idle)
+            if (phase == HackPhase.Idle)
             {
                 GUILayout.BeginVertical(_cardStyle);
                 GUILayout.Label("Tap into the rival firm's mail server to read their live insider tips and Daily Digest.", _bodyStyle);
@@ -854,44 +771,47 @@ namespace RivalFirms
 
                 if (GUILayout.Button("INITIATE RIVAL NETWORK BREACH", _actionBtnStyle, GUILayout.Height(38f)))
                 {
-                    StartHackBreach();
+                    if (hack != null)
+                    {
+                        hack.CmdStartBreach();
+                    }
                 }
                 GUILayout.EndVertical();
                 return;
             }
 
-            if (_hackPhase == HackPhase.Breaching)
+            if (phase == HackPhase.Breaching)
             {
                 GUILayout.BeginVertical(_cardStyle);
-                GUILayout.Label($"BREACHING {rivalFirm} FIREWALL... {Mathf.RoundToInt(_hackProgress * 100f)}%", _sectionStyle);
+                GUILayout.Label($"BREACHING {rivalName} FIREWALL... {Mathf.RoundToInt(hack.Progress * 100f)}%", _sectionStyle);
                 GUILayout.Space(6f);
 
                 Rect barRect = GUILayoutUtility.GetRect(10f, 24f, GUILayout.ExpandWidth(true));
                 GUI.DrawTexture(barRect, _progressBgTex);
-                Rect fillRect = new Rect(barRect.x, barRect.y, barRect.width * Mathf.Clamp01(_hackProgress), barRect.height);
+                Rect fillRect = new Rect(barRect.x, barRect.y, barRect.width * Mathf.Clamp01(hack.Progress), barRect.height);
                 GUI.DrawTexture(fillRect, _progressFillTex);
                 DrawBevel(barRect, _bevelMidTex, _bevelWhiteTex, 1.5f);
 
                 GUILayout.Space(14f);
-                GUILayout.Label($"PACKET CALIBRATION — CLICK MATCHING HEX CODE:  [ {_targetHexCode} ]", _hexPromptStyle);
+                GUILayout.Label($"PACKET CALIBRATION — CLICK MATCHING HEX CODE:  [ {hack.TargetCode} ]", _hexPromptStyle);
                 GUILayout.Space(8f);
 
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button(_leftButtonHex, _actionBtnStyle, GUILayout.Height(44f)))
+                if (GUILayout.Button(hack.LeftCode, _actionBtnStyle, GUILayout.Height(44f)))
                 {
-                    HandleCalibrationClick(clickedLeft: true);
+                    hack.CmdCalibrate(pickedLeft: true);
                 }
                 GUILayout.Space(14f);
-                if (GUILayout.Button(_rightButtonHex, _actionBtnStyle, GUILayout.Height(44f)))
+                if (GUILayout.Button(hack.RightCode, _actionBtnStyle, GUILayout.Height(44f)))
                 {
-                    HandleCalibrationClick(clickedLeft: false);
+                    hack.CmdCalibrate(pickedLeft: false);
                 }
                 GUILayout.EndHorizontal();
 
                 GUILayout.Space(12f);
                 if (GUILayout.Button("ABORT BREACH", _dangerBtnStyle, GUILayout.Width(150f), GUILayout.Height(28f)))
                 {
-                    ResetHackSession();
+                    Disconnect();
                 }
                 GUILayout.EndVertical();
                 return;
@@ -899,27 +819,23 @@ namespace RivalFirms
 
             // Connected: Show Rival Firm's Live Inbox + Auto-Alert Countdown + Audit Books for Scandal
             GUILayout.BeginHorizontal(_cardStyle);
-            if (_connectedAlertSent)
+            if (hack.AlertSent)
             {
                 DrawBadge("INTRUSION ALERT ACTIVE — RIVAL IT CAN TRACE & KICK YOU!", HexColor(0xB8, 0x16, 0x16));
             }
             else
             {
-                DrawBadge($"STEALTH WINDOW: {_connectedTimeRemaining:0.0}s BEFORE AUTO-ALERT", HexColor(0x9E, 0x5B, 0x00));
+                DrawBadge($"STEALTH WINDOW: {hack.StealthRemaining:0.0}s BEFORE AUTO-ALERT", HexColor(0x9E, 0x5B, 0x00));
             }
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("AUDIT BOOKS FOR SCANDAL", _dangerBtnStyle, GUILayout.Width(190f), GUILayout.Height(26f)))
             {
-                NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-                if (local != null)
-                {
-                    local.CmdAuditRivalBooks(rivalFirm);
-                }
+                hack.CmdAuditBooks();
             }
             GUILayout.Space(6f);
             if (GUILayout.Button("DISCONNECT", _dangerBtnStyle, GUILayout.Width(105f), GUILayout.Height(26f)))
             {
-                ResetHackSession();
+                Disconnect();
                 ShowFeedback(true, "Disconnected from rival network.");
             }
             GUILayout.EndHorizontal();
@@ -932,7 +848,7 @@ namespace RivalFirms
             DrawRivalPortfolioPanel(market, rivalFirm);
 
             GUILayout.Space(6f);
-            GUILayout.Label($"{rivalFirm} LIVE INBOX (INTERCEPTED)", _sectionStyle);
+            GUILayout.Label($"{rivalName} LIVE INBOX (INTERCEPTED)", _sectionStyle);
 
             _rivalInboxScrollPos = GUILayout.BeginScrollView(_rivalInboxScrollPos);
 
@@ -952,9 +868,9 @@ namespace RivalFirms
                     GUILayout.BeginHorizontal();
                     GUILayout.Label(email.subject ?? "(No Subject)", _sectionStyle);
                     GUILayout.FlexibleSpace();
-                    if (email.isForged)
+                    if (email.isVerifiedByIT && email.verifiedResultIsForged)
                     {
-                        DrawBadge("FORGED", HexColor(0xB8, 0x16, 0x16));
+                        DrawBadge("THEIR IT CAUGHT A FORGERY", HexColor(0xB8, 0x16, 0x16));
                     }
                     else if (email.isInsiderTip)
                     {
@@ -972,7 +888,7 @@ namespace RivalFirms
 
             if (shown == 0)
             {
-                GUILayout.Label($"No messages found in {rivalFirm}'s inbox yet.", _metaStyle);
+                GUILayout.Label($"No messages found in {rivalName}'s inbox yet.", _metaStyle);
             }
 
             GUILayout.EndScrollView();
@@ -981,7 +897,7 @@ namespace RivalFirms
         private void DrawRivalPortfolioPanel(MarketManager market, FirmId rivalFirm)
         {
             GUILayout.BeginVertical(_cardStyle);
-            GUILayout.Label($"RIVAL PORTFOLIO & RECENT TRADES ({rivalFirm})", _sectionStyle);
+            GUILayout.Label($"RIVAL PORTFOLIO & RECENT TRADES ({FirmNames.GetUpper(rivalFirm)})", _sectionStyle);
 
             if (market == null)
             {
@@ -1036,7 +952,7 @@ namespace RivalFirms
 
                     tradesShown++;
                     string verb = rec.isBuy ? "BUY" : "SELL";
-                    string tag = rec.isForged ? " [COOKED]" : (rec.isMegaBet ? " [MEGA]" : string.Empty);
+                    string tag = rec.isScandalLeaked ? " [COOKED]" : (rec.isMegaBet ? " [MEGA]" : string.Empty);
                     string trader = string.IsNullOrWhiteSpace(rec.playerName) ? "Employee" : rec.playerName;
                     GUILayout.Label(
                         $"• D{rec.dayNumber} {verb} {rec.shares} {rec.ticker} (${rec.dollarAmount:N0}) — {trader}{tag}",
@@ -1097,18 +1013,10 @@ namespace RivalFirms
             }
 
             // Monitor bezel & CRT palette
-            _bezelFirmATex = MakeSolidTexture(HexColor(0xB5, 0xAC, 0x98));       // #B5AC98 warm retro beige
-            _bezelFirmBTex = MakeSolidTexture(HexColor(0x23, 0x27, 0x30));       // #232730 sleek dark slate
-            _bezelHighlightLightTex = MakeSolidTexture(HexColor(0xD4, 0xCC, 0xBA));
-            _bezelShadowLightTex = MakeSolidTexture(HexColor(0x74, 0x6D, 0x5E));
-            _bezelHighlightDarkTex = MakeSolidTexture(HexColor(0x3B, 0x41, 0x4F));
-            _bezelShadowDarkTex = MakeSolidTexture(HexColor(0x0E, 0x10, 0x15));
-            _crtRecessTex = MakeSolidTexture(HexColor(0x12, 0x14, 0x18));        // #121418 dark CRT recess
-            _ledGreenTex = MakeSolidTexture(HexColor(0x2E, 0xD5, 0x56));
 
             // Desktop wallpapers
-            _wallpaperFirmATex = MakeSolidTexture(HexColor(0x7C, 0x98, 0x9B));   // #7C989B Win95 gray-teal
-            _wallpaperFirmBTex = MakeSolidTexture(HexColor(0x1C, 0x25, 0x32));   // #1C2532 Coldman dark slate-blue
+            _wallpaperFirmATex = MakeSolidTexture(HexColor(0xD6, 0xD9, 0xD2));   // light warm grey desktop
+            _wallpaperFirmBTex = MakeSolidTexture(HexColor(0xCB, 0xD1, 0xD9));   // light cool grey desktop
 
             // Windows 95 chrome & content surfaces
             _winBodyTex = MakeSolidTexture(HexColor(0xD4, 0xD0, 0xC8));          // #D4D0C8 silver-gray
@@ -1188,7 +1096,7 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.UpperCenter
             };
-            _desktopIconLabelStyle.normal.textColor = Color.white;
+            _desktopIconLabelStyle.normal.textColor = HexColor(0x22, 0x26, 0x2C);
             UiTheme.ApplyBodyFont(_desktopIconLabelStyle);
 
             _desktopBadgeStyle = new GUIStyle(GUI.skin.label)
@@ -1262,6 +1170,8 @@ namespace RivalFirms
             _alertSectionStyle = new GUIStyle(_sectionStyle);
             _alertSectionStyle.normal.textColor = Color.white;
 
+            _paneStyle = new GUIStyle { padding = new RectOffset(8, 8, 8, 8) };
+            _paneStyle.normal.background = _winContentBgTex;
             _cardStyle = new GUIStyle(GUI.skin.box)
             {
                 padding = new RectOffset(10, 10, 8, 8)

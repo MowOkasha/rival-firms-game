@@ -3,7 +3,27 @@ guid: 46680a1a064974cf99e16edbe51be232
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_BlackSteel
+    second: {fileID: 2100000, guid: 7a3083d2048284310a31a593ee24d2c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_DeskWhite
+    second: {fileID: 2100000, guid: 6ab14a284c9f148f2a6d51bc7b81ee27, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_EmissiveChartBlue
+    second: {fileID: 2100000, guid: 63b89288a735d416ab3f40b743162b93, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_MeshDark
+    second: {fileID: 2100000, guid: 4d6ccb669be2147179a2cb299943053c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

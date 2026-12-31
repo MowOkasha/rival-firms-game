@@ -3,7 +3,27 @@ guid: 2ec4eb80230324181a7cab341c28ee51
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_DoorGlass
+    second: {fileID: 2100000, guid: 61ed84f4b671947e19156589f45ffbb2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_DoorKick
+    second: {fileID: 2100000, guid: 8447dcef7936449559cef19f4c21d24e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_DoorWood
+    second: {fileID: 2100000, guid: f2b35f218646640a88705e0054c0d47e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_Trim
+    second: {fileID: 2100000, guid: ab320afca3bd4438792e72929d39cc16, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

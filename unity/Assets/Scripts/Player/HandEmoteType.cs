@@ -15,7 +15,8 @@ namespace RivalFirms
         ThumbsUp = 5,
         ThumbsDown = 6,
         Shhh = 7,
-        MiddleFinger = 8
+        MiddleFinger = 8,
+        Point = 9
     }
 
     /// <summary>
@@ -25,6 +26,7 @@ namespace RivalFirms
     {
         public static readonly HandEmoteType[] WheelOrder =
         {
+            HandEmoteType.Point,
             HandEmoteType.NyseBuy,
             HandEmoteType.NyseSell,
             HandEmoteType.NyseHold,
@@ -47,6 +49,7 @@ namespace RivalFirms
                 case HandEmoteType.ThumbsDown:   return "Thumbs Down";
                 case HandEmoteType.Shhh:         return "Shhh!";
                 case HandEmoteType.MiddleFinger: return "The Bird";
+                case HandEmoteType.Point:        return "Point";
                 default:                         return "None";
             }
         }
@@ -66,6 +69,9 @@ namespace RivalFirms
                 case HandEmoteType.Shhh:
                 case HandEmoteType.MiddleFinger:
                     return "COMEDY";
+
+                case HandEmoteType.Point:
+                    return "BASIC";
 
                 default:
                     return string.Empty;
@@ -100,6 +106,7 @@ namespace RivalFirms
                 case HandEmoteType.ThumbsDown:   return new Color(0.94f, 0.42f, 0.22f, 1f);
                 case HandEmoteType.Shhh:         return new Color(0.68f, 0.54f, 0.96f, 1f);
                 case HandEmoteType.MiddleFinger: return new Color(0.96f, 0.22f, 0.46f, 1f);
+                case HandEmoteType.Point:        return new Color(0.95f, 0.93f, 0.86f, 1f);
                 default:                         return Color.white;
             }
         }

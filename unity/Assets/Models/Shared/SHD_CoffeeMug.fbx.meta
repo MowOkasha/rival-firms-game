@@ -3,7 +3,12 @@ guid: f64dcc98b380043a394365859f30dcd5
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_Ceramic
+    second: {fileID: 2100000, guid: 40bc7914617ba452982c68e04ca13521, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -98,7 +98,6 @@ namespace RivalFirms
 
             _builder.Clear();
             _builder.Append("BOARDROOM STAND-UP | DAY ").Append(day).Append("  (").Append(firmLabel).Append(")\n");
-            _builder.Append("--------------------------------------------------\n");
 
             if (market != null)
             {
@@ -167,6 +166,12 @@ namespace RivalFirms
             if (systems == null)
             {
                 return "Unassigned";
+            }
+
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (local == null || local.firmId != ownerFirm)
+            {
+                return "[CONFIDENTIAL]";
             }
 
             uint saboteurNetId = systems.GetAssignedSaboteurNetId(ownerFirm);

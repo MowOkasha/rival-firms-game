@@ -24,6 +24,9 @@ namespace RivalFirms
         // Server-only map of Intern netId -> Rival FirmId that sent a pending poach offer.
         private readonly Dictionary<uint, FirmId> _pendingPoachOffers = new Dictionary<uint, FirmId>();
 
+        // Server-only: the job each Intern held before being demoted, so they get it back.
+        private readonly Dictionary<uint, FirmRole> _roleBeforeDemotion = new Dictionary<uint, FirmRole>();
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -45,7 +48,19 @@ namespace RivalFirms
         [Server]
         public void ServerResetForNewMatch()
         {
+            // Nobody starts a fresh match still demoted from the last one.
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity != null
+                    && identity.TryGetComponent(out NetworkedPlayerController player)
+                    && player.role == FirmRole.Intern)
+                {
+                    player.role = ServerResolveReinstatedRole(player);
+                }
+            }
+
             _pendingPoachOffers.Clear();
+            _roleBeforeDemotion.Clear();
         }
 
         [Server]
@@ -98,6 +113,7 @@ namespace RivalFirms
                 severanceCharged = MarketManager.Instance.ServerDeductLiquidCash(boss.firmId, LoyalSeveranceCost);
             }
 
+            _roleBeforeDemotion[target.netId] = target.role;
             target.role = FirmRole.Intern;
 
             if (target.TryGetComponent(out PlayerInventory inventory))
@@ -113,6 +129,7 @@ namespace RivalFirms
             if (MarketManager.Instance != null)
             {
                 MarketManager.Instance.ServerRecordDailyStat("demotion");
+                MarketManager.Instance.ServerRecordDrama($"{NameOf(target)} was demoted to Intern at {FormatFirm(target.firmId)}.");
             }
 
             if (target.connectionToClient != null)
@@ -120,7 +137,7 @@ namespace RivalFirms
                 target.TargetTradeFeedback(
                     target.connectionToClient,
                     false,
-                    "You were demoted to Intern! Extinguish fires or repair breakers for redemption, or wait for a rival Poach offer.");
+                    "You were demoted to Intern! Put out fires, fix breakers, free bonked colleagues or catch intruders for redemption, or wait for a rival Poach offer.");
             }
 
             string targetLabel = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
@@ -155,7 +172,9 @@ namespace RivalFirms
                 return false;
             }
 
-            target.role = FirmRole.Analyst;
+            FirmRole restoredRole = ServerResolveReinstatedRole(target);
+            target.role = restoredRole;
+            _roleBeforeDemotion.Remove(target.netId);
             _pendingPoachOffers.Remove(target.netId);
 
             if (target.TryGetComponent(out PlayerInventory inventory))
@@ -165,17 +184,54 @@ namespace RivalFirms
 
             string cleanReason = string.IsNullOrWhiteSpace(reason) ? "Reinstated" : reason.Trim();
             string targetLabel = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
+            string roleLabel = restoredRole == FirmRole.ITHacker ? "IT/Hacker" : "Analyst";
+
+            if (MarketManager.Instance != null)
+            {
+                MarketManager.Instance.ServerRecordDrama($"{targetLabel} got their job back at {FormatFirm(target.firmId)}.");
+            }
 
             if (target.connectionToClient != null)
             {
                 target.TargetTradeFeedback(
                     target.connectionToClient,
                     true,
-                    $"Reinstated to Analyst! ({cleanReason})");
+                    $"Reinstated to {roleLabel}! ({cleanReason})");
             }
 
-            feedback = $"Reinstated {targetLabel} to Analyst ({cleanReason}).";
+            feedback = $"Reinstated {targetLabel} to {roleLabel} ({cleanReason}).";
             return true;
+        }
+
+        /// <summary>
+        /// Interns return to their old job. IT only comes back if nobody else in the firm holds it.
+        /// </summary>
+        [Server]
+        private FirmRole ServerResolveReinstatedRole(NetworkedPlayerController target)
+        {
+            if (!_roleBeforeDemotion.TryGetValue(target.netId, out FirmRole previous) || previous != FirmRole.ITHacker)
+            {
+                return FirmRole.Analyst;
+            }
+
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity != null
+                    && identity.TryGetComponent(out NetworkedPlayerController other)
+                    && other != target
+                    && other.firmId == target.firmId
+                    && other.role == FirmRole.ITHacker)
+                {
+                    return FirmRole.Analyst;
+                }
+            }
+
+            return FirmRole.ITHacker;
+        }
+
+        private static string NameOf(NetworkedPlayerController player)
+        {
+            return string.IsNullOrWhiteSpace(player.displayName) ? "An employee" : player.displayName;
         }
 
         [Server]
@@ -264,6 +320,7 @@ namespace RivalFirms
             FirmId originalFirm = intern.firmId;
             intern.firmId = offeringFirm;
             intern.role = FirmRole.Analyst;
+            _roleBeforeDemotion.Remove(intern.netId);
 
             if (intern.TryGetComponent(out PlayerInventory inventory))
             {
@@ -318,6 +375,7 @@ namespace RivalFirms
             if (MarketManager.Instance != null)
             {
                 MarketManager.Instance.ServerRecordDailyStat("poach");
+                MarketManager.Instance.ServerRecordDrama($"{NameOf(intern)} left {FormatFirm(originalFirm)} for {FormatFirm(offeringFirm)}.");
             }
         }
 
@@ -331,7 +389,7 @@ namespace RivalFirms
         }
 
         [Server]
-        private void ServerTeleportPlayerToFirmSpawn(NetworkedPlayerController player, FirmId targetFirm)
+        public void ServerTeleportPlayerToFirmSpawn(NetworkedPlayerController player, FirmId targetFirm)
         {
             if (player == null)
             {

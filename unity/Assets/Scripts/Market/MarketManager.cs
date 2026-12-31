@@ -20,6 +20,9 @@ namespace RivalFirms
         public const float CookedBooksFakeAmount = 5000f;
         public const float ScandalBannerDurationSeconds = 10f;
         public const float MinStockPrice = 1f;
+        public const int DailySalary = 1000;
+        public const int EmployeeOfTheDayBonus = 1500;
+        private const int MaxDramaLines = 12;
 
         public static MarketManager Instance { get; private set; }
 
@@ -45,8 +48,23 @@ namespace RivalFirms
 
         public readonly SyncList<StockState> Stocks = new SyncList<StockState>();
         public readonly SyncList<FirmFinanceState> FirmFinances = new SyncList<FirmFinanceState>();
-        public readonly SyncList<MarketEmail> Emails = new SyncList<MarketEmail>();
         public readonly SyncList<TradeRecord> TradeLog = new SyncList<TradeRecord>();
+
+        /// <summary>
+        /// This client's private view of the inboxes it may read (own firm, stolen identity, or an active hack).
+        /// Filled only by TargetRpc.
+        /// </summary>
+        public readonly List<MarketEmail> Emails = new List<MarketEmail>();
+
+        // SERVER-ONLY secrets: full mail store plus which emails and trades are forged.
+        private readonly List<MarketEmail> _serverEmails = new List<MarketEmail>();
+        private readonly HashSet<int> _serverForgedEmailIds = new HashSet<int>();
+        private readonly HashSet<int> _serverForgedTradeIds = new HashSet<int>();
+
+        // SERVER-ONLY: bitmask of inboxes last sent to each connection (1 = Firm A, 2 = Firm B).
+        private readonly Dictionary<int, int> _sentInboxMasks = new Dictionary<int, int>();
+        private const float InboxAccessPollSeconds = 0.25f;
+        private float _nextInboxAccessPoll;
 
         public event Action OnMarketUpdated;
         public event Action OnEmailsUpdated;
@@ -80,6 +98,7 @@ namespace RivalFirms
         private int _bribesToday;
         private int _bailoutsToday;
         private int _evidenceFinesToday;
+        private readonly List<string> _dramaToday = new List<string>();
 
         private void Awake()
         {
@@ -93,7 +112,6 @@ namespace RivalFirms
 
             Stocks.Callback += HandleStocksChanged;
             FirmFinances.Callback += HandleFinancesChanged;
-            Emails.Callback += HandleEmailsChanged;
             TradeLog.Callback += HandleTradesChanged;
         }
 
@@ -101,7 +119,6 @@ namespace RivalFirms
         {
             Stocks.Callback -= HandleStocksChanged;
             FirmFinances.Callback -= HandleFinancesChanged;
-            Emails.Callback -= HandleEmailsChanged;
             TradeLog.Callback -= HandleTradesChanged;
 
             if (Instance == this)
@@ -123,6 +140,7 @@ namespace RivalFirms
         public override void OnStartServer()
         {
             base.OnStartServer();
+            _sentInboxMasks.Clear();
 
             if (Stocks.Count == 0 || FirmFinances.Count == 0)
             {
@@ -143,6 +161,12 @@ namespace RivalFirms
             if (!isServer)
             {
                 return;
+            }
+
+            if (Time.unscaledTime >= _nextInboxAccessPoll)
+            {
+                _nextInboxAccessPoll = Time.unscaledTime + InboxAccessPollSeconds;
+                ServerRefreshInboxAccess();
             }
 
             if (MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.Workday)
@@ -224,7 +248,11 @@ namespace RivalFirms
             FirmFinances.Add(CreateStartingFirmFinance(FirmId.FirmA));
             FirmFinances.Add(CreateStartingFirmFinance(FirmId.FirmB));
 
-            Emails.Clear();
+            _serverEmails.Clear();
+            _serverForgedEmailIds.Clear();
+            _serverForgedTradeIds.Clear();
+            _sentInboxMasks.Clear();
+            ServerRefreshInboxAccess();
             TradeLog.Clear();
         }
 
@@ -276,6 +304,9 @@ namespace RivalFirms
                 string bribeGossip = _bribesToday > 0
                     ? $"\nLobby Gossip: Anonymous whispers say the Lobby Secretary pocketed {_bribesToday} under-the-table bribe(s) for temporary Visitor Keycards yesterday!"
                     : string.Empty;
+                string gossip = _dramaToday.Count > 0
+                    ? "\n\nAROUND THE OFFICE:\n- " + string.Join("\n- ", _dramaToday)
+                    : string.Empty;
                 string body =
                     $"Good morning {firmLabel}!\n" +
                     $"Yesterday (Day {previousDay}) Net Worth Change: {deltaSign}${Mathf.Abs(delta):N0} (Current Net Worth: ${finance.netWorth:N0}).\n" +
@@ -284,9 +315,9 @@ namespace RivalFirms
                     $"Office Drama Recap: {_breakerCutsToday} breaker cut(s), {_firesToday} breakroom fire(s), " +
                     $"{_cookedBooksToday} suspicious printed receipt(s), {_demotionsToday} demotion(s), " +
                     $"{_poachesToday} rival poach(es), {_scandalsToday} market scandal(s), " +
-                    $"{_bailoutsToday} caught Saboteur bailout(s), {_evidenceFinesToday} stand-up camera fine(s). Stay sharp on the floor!{bribeGossip}";
+                    $"{_bailoutsToday} caught Saboteur bailout(s), {_evidenceFinesToday} stand-up camera fine(s). Stay sharp on the floor!{bribeGossip}{gossip}";
 
-                Emails.Add(new MarketEmail
+                ServerDeliverEmail(new MarketEmail
                 {
                     emailId = _nextEmailId++,
                     targetFirm = finance.firmId,
@@ -296,7 +327,6 @@ namespace RivalFirms
                     subject = $"Day {dayNumber} Morning Digest — {firmLabel} Recap",
                     body = body,
                     isInsiderTip = false,
-                    isForged = false,
                     isFlaggedForIT = false,
                     isVerifiedByIT = false,
                     verifiedResultIsForged = false,
@@ -388,6 +418,10 @@ namespace RivalFirms
             int dayNumber = MatchLoopManager.Instance != null ? MatchLoopManager.Instance.currentDay : 1;
             string actorName = string.IsNullOrWhiteSpace(player.EffectiveDisplayName) ? "Employee" : player.EffectiveDisplayName;
 
+            // Price it like a real order so the amount on the Performance Board doesn't give the forgery away.
+            float fakeAmount = fakeShares * stock.currentPrice;
+            _serverForgedTradeIds.Add(_nextTradeRecordId);
+
             // Forged trade adds $0 real cash to the firm, but inflates the Performance Board and leaves a scandal trail!
             TradeLog.Add(new TradeRecord
             {
@@ -396,16 +430,15 @@ namespace RivalFirms
                 playerName = actorName,
                 ticker = stock.ticker,
                 isBuy = true,
-                dollarAmount = CookedBooksFakeAmount,
+                dollarAmount = fakeAmount,
                 shares = fakeShares,
                 dayNumber = dayNumber,
                 isMegaBet = false,
-                isForged = true,
                 isScandalLeaked = false
             });
 
             _cookedBooksToday++;
-            feedback = $"Cooked the books! Printed forged ${CookedBooksFakeAmount:N0} {stock.ticker} BUY receipt (+$0 real cash).";
+            feedback = $"Cooked the books! Printed forged ${fakeAmount:N0} {stock.ticker} BUY receipt (+$0 real cash).";
             return true;
         }
 
@@ -431,7 +464,7 @@ namespace RivalFirms
             for (int i = 0; i < TradeLog.Count; i++)
             {
                 TradeRecord record = TradeLog[i];
-                if (record.firmId == targetFirm && record.isForged && !record.isScandalLeaked)
+                if (record.firmId == targetFirm && !record.isScandalLeaked && _serverForgedTradeIds.Contains(record.recordId))
                 {
                     record.isScandalLeaked = true;
                     TradeLog[i] = record;
@@ -481,6 +514,7 @@ namespace RivalFirms
             FirmFinances[firmIndex] = finance;
 
             ServerRecordDailyStat("bailout");
+            ServerRecordDrama($"{(string.IsNullOrWhiteSpace(offenderName) ? "A saboteur" : offenderName)} was unmasked wearing a stolen suit.");
 
             string firmLabel = offenderFirm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(offenderFirm);
             string offenderLabel = string.IsNullOrWhiteSpace(offenderName) ? "THEIR SABOTEUR" : offenderName.ToUpperInvariant();
@@ -511,6 +545,7 @@ namespace RivalFirms
             FirmFinances[firmIndex] = finance;
 
             ServerRecordDailyStat("evidence");
+            ServerRecordDrama($"{(string.IsNullOrWhiteSpace(suspectName) ? "Someone" : suspectName)} was caught on camera.");
 
             string firmLabel = offenderFirm == FirmId.None ? "RIVAL FIRM" : FirmNames.GetUpper(offenderFirm);
             string suspectLabel = string.IsNullOrWhiteSpace(suspectName) ? "SUSPECT" : suspectName.ToUpperInvariant();
@@ -548,6 +583,7 @@ namespace RivalFirms
             _bribesToday = 0;
             _bailoutsToday = 0;
             _evidenceFinesToday = 0;
+            _dramaToday.Clear();
         }
 
         [Server]
@@ -682,8 +718,7 @@ namespace RivalFirms
                 dollarAmount = actualAmount,
                 shares = executedShares,
                 dayNumber = dayNumber,
-                isMegaBet = isMegaBet,
-                isForged = false
+                isMegaBet = isMegaBet
             });
 
             string verb = isBuy ? "Bought" : "Sold";
@@ -707,9 +742,9 @@ namespace RivalFirms
                 return false;
             }
 
-            for (int i = 0; i < Emails.Count; i++)
+            for (int i = 0; i < _serverEmails.Count; i++)
             {
-                MarketEmail email = Emails[i];
+                MarketEmail email = _serverEmails[i];
                 if (email.emailId != emailId)
                 {
                     continue;
@@ -726,7 +761,8 @@ namespace RivalFirms
                 }
 
                 email.isFlaggedForIT = true;
-                Emails[i] = email;
+                _serverEmails[i] = email;
+                ServerPushEmail(email);
                 return true;
             }
 
@@ -766,7 +802,8 @@ namespace RivalFirms
 
             int dayNumber = MatchLoopManager.Instance != null ? MatchLoopManager.Instance.currentDay : 1;
 
-            Emails.Add(new MarketEmail
+            _serverForgedEmailIds.Add(_nextEmailId);
+            ServerDeliverEmail(new MarketEmail
             {
                 emailId = _nextEmailId++,
                 targetFirm = targetFirm,
@@ -776,7 +813,6 @@ namespace RivalFirms
                 subject = forgedSubject,
                 body = forgedBody,
                 isInsiderTip = true,
-                isForged = true,
                 isFlaggedForIT = false,
                 isVerifiedByIT = false,
                 verifiedResultIsForged = false,
@@ -809,9 +845,9 @@ namespace RivalFirms
                 return false;
             }
 
-            for (int i = 0; i < Emails.Count; i++)
+            for (int i = 0; i < _serverEmails.Count; i++)
             {
-                MarketEmail email = Emails[i];
+                MarketEmail email = _serverEmails[i];
                 if (email.emailId != emailId)
                 {
                     continue;
@@ -824,10 +860,12 @@ namespace RivalFirms
                 }
 
                 email.isVerifiedByIT = true;
-                email.verifiedResultIsForged = email.isForged;
-                Emails[i] = email;
+                bool isForged = _serverForgedEmailIds.Contains(email.emailId);
+                email.verifiedResultIsForged = isForged;
+                _serverEmails[i] = email;
+                ServerPushEmail(email);
 
-                feedback = email.isForged
+                feedback = isForged
                     ? "HEADER SCAN RESULT: FORGED EMAIL DETECTED!"
                     : "HEADER SCAN RESULT: VERIFIED LEGIT.";
                 return true;
@@ -849,6 +887,229 @@ namespace RivalFirms
                 "BOOM" => "press@napalm-t0ys.co",
                 _ => $"int3l@{(string.IsNullOrEmpty(ticker) ? "mark3t" : ticker.ToLowerInvariant())}-w1re.biz"
             };
+        }
+
+        // ------------------------------------------------------------------
+        // Private inbox delivery
+        // ------------------------------------------------------------------
+
+        [Server]
+        private void ServerDeliverEmail(MarketEmail email)
+        {
+            _serverEmails.Add(email);
+            ServerPushEmail(email);
+        }
+
+        [Server]
+        private void ServerPushEmail(MarketEmail email)
+        {
+            int bit = InboxBit(email.targetFirm);
+            foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
+            {
+                if (conn != null
+                    && conn.isReady
+                    && _sentInboxMasks.TryGetValue(conn.connectionId, out int mask)
+                    && (mask & bit) != 0)
+                {
+                    TargetUpsertEmail(conn, email);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Re-sends a player's inbox whenever what they may read changes: joining, switching firm,
+        /// putting on or losing a stolen identity, and starting or ending a hack.
+        /// </summary>
+        [Server]
+        public void ServerRefreshInboxAccess()
+        {
+            foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
+            {
+                if (conn == null || !conn.isReady || conn.identity == null
+                    || !conn.identity.TryGetComponent(out NetworkedPlayerController player))
+                {
+                    continue;
+                }
+
+                int mask = InboxBit(player.firmId) | InboxBit(player.EffectiveFirm);
+                if (player.TryGetComponent(out HackSessionController hack))
+                {
+                    mask |= InboxBit(hack.ServerBreachedFirm);
+                }
+
+                if (_sentInboxMasks.TryGetValue(conn.connectionId, out int sent) && sent == mask)
+                {
+                    continue;
+                }
+
+                _sentInboxMasks[conn.connectionId] = mask;
+                TargetReplaceInbox(conn, _serverEmails.FindAll(e => (InboxBit(e.targetFirm) & mask) != 0).ToArray());
+            }
+        }
+
+        [Server]
+        public void ServerForgetConnection(int connectionId)
+        {
+            _sentInboxMasks.Remove(connectionId);
+        }
+
+        private static int InboxBit(FirmId firm)
+        {
+            return firm switch
+            {
+                FirmId.FirmA => 1,
+                FirmId.FirmB => 2,
+                _ => 0
+            };
+        }
+
+        [TargetRpc]
+        private void TargetReplaceInbox(NetworkConnectionToClient target, MarketEmail[] emails)
+        {
+            Emails.Clear();
+            if (emails != null)
+            {
+                Emails.AddRange(emails);
+            }
+
+            OnEmailsUpdated?.Invoke();
+        }
+
+        [TargetRpc]
+        private void TargetUpsertEmail(NetworkConnectionToClient target, MarketEmail email)
+        {
+            int index = Emails.FindIndex(e => e.emailId == email.emailId);
+            if (index >= 0)
+            {
+                Emails[index] = email;
+            }
+            else
+            {
+                Emails.Add(email);
+            }
+
+            OnEmailsUpdated?.Invoke();
+        }
+
+        /// <summary>Server-only id of the newest email sent to a firm, or 0.</summary>
+        [Server]
+        public int ServerGetLatestEmailId(FirmId firm)
+        {
+            for (int i = _serverEmails.Count - 1; i >= 0; i--)
+            {
+                if (_serverEmails[i].targetFirm == firm)
+                {
+                    return _serverEmails[i].emailId;
+                }
+            }
+
+            return 0;
+        }
+
+        /// <summary>Server-only list of everyone who cooked the books this match, for the end-of-match reveal.</summary>
+        [Server]
+        public List<string> ServerGetForgerNames()
+        {
+            List<string> names = new List<string>();
+            for (int i = 0; i < TradeLog.Count; i++)
+            {
+                TradeRecord record = TradeLog[i];
+                string name = string.IsNullOrWhiteSpace(record.playerName) ? "Unknown Employee" : record.playerName.Trim();
+                if (_serverForgedTradeIds.Contains(record.recordId) && !names.Contains(name))
+                {
+                    names.Add(name);
+                }
+            }
+
+            return names;
+        }
+
+        // ------------------------------------------------------------------
+        // Payroll & office gossip
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// End-of-day payroll. Everyone except Interns earns a salary, and each firm's top reported
+        /// trader gets the Employee of the Day bonus. Forged receipts count, which is why people print them.
+        /// Personal pay comes from corporate, so firm Net Worth is unaffected.
+        /// </summary>
+        [Server]
+        public void ServerRunPayroll(int dayNumber)
+        {
+            ServerPayFirm(FirmId.FirmA, dayNumber);
+            ServerPayFirm(FirmId.FirmB, dayNumber);
+        }
+
+        [Server]
+        private void ServerPayFirm(FirmId firm, int dayNumber)
+        {
+            Dictionary<string, float> volumeByName = new Dictionary<string, float>();
+            for (int i = 0; i < TradeLog.Count; i++)
+            {
+                TradeRecord record = TradeLog[i];
+                if (record.firmId == firm && record.dayNumber == dayNumber && !record.isMegaBet && !record.isScandalLeaked)
+                {
+                    string key = record.playerName ?? string.Empty;
+                    volumeByName.TryGetValue(key, out float soFar);
+                    volumeByName[key] = soFar + record.dollarAmount;
+                }
+            }
+
+            NetworkedPlayerController star = null;
+            float starVolume = 0f;
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity == null || !identity.TryGetComponent(out NetworkedPlayerController player) || player.firmId != firm)
+                {
+                    continue;
+                }
+
+                if (player.role == FirmRole.Intern || player.role == FirmRole.Unassigned)
+                {
+                    if (player.connectionToClient != null)
+                    {
+                        player.TargetTradeFeedback(player.connectionToClient, false, "Payday: Interns are unpaid. Earn your job back!");
+                    }
+                    continue;
+                }
+
+                player.careerEarnings += DailySalary;
+                if (player.role != FirmRole.Boss
+                    && volumeByName.TryGetValue(player.displayName ?? string.Empty, out float volume)
+                    && volume > starVolume)
+                {
+                    star = player;
+                    starVolume = volume;
+                }
+            }
+
+            if (star == null)
+            {
+                return;
+            }
+
+            star.careerEarnings += EmployeeOfTheDayBonus;
+            ServerRecordDrama($"{star.displayName} is Employee of the Day at {FirmNames.Get(firm)} (${starVolume:N0} in reported trades).");
+            if (star.connectionToClient != null)
+            {
+                star.TargetTradeFeedback(star.connectionToClient, true, $"Employee of the Day! +${EmployeeOfTheDayBonus:N0} personal bonus.");
+            }
+        }
+
+        /// <summary>Adds a named story to the next morning's Daily Digest.</summary>
+        [Server]
+        public void ServerRecordDrama(string line)
+        {
+            if (!string.IsNullOrWhiteSpace(line) && _dramaToday.Count < MaxDramaLines)
+            {
+                _dramaToday.Add(line.Trim());
+            }
+        }
+
+        [Server]
+        public void ServerAnnounceHeadline(string headline)
+        {
+            RpcAnnounceHeadline(headline);
         }
 
         [Server]
@@ -996,7 +1257,7 @@ namespace RivalFirms
             string body,
             string ticker)
         {
-            Emails.Add(new MarketEmail
+            ServerDeliverEmail(new MarketEmail
             {
                 emailId = _nextEmailId++,
                 targetFirm = targetFirm,
@@ -1006,7 +1267,6 @@ namespace RivalFirms
                 subject = subject,
                 body = body,
                 isInsiderTip = true,
-                isForged = false,
                 isFlaggedForIT = false,
                 isVerifiedByIT = false,
                 verifiedResultIsForged = false,
@@ -1289,10 +1549,6 @@ namespace RivalFirms
             OnMarketUpdated?.Invoke();
         }
 
-        private void HandleEmailsChanged(SyncList<MarketEmail>.Operation op, int index, MarketEmail oldItem, MarketEmail newItem)
-        {
-            OnEmailsUpdated?.Invoke();
-        }
 
         private void HandleTradesChanged(SyncList<TradeRecord>.Operation op, int index, TradeRecord oldItem, TradeRecord newItem)
         {

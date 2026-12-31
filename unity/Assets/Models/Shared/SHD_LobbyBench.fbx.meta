@@ -3,7 +3,22 @@ guid: 06efa30bc01b54e9ca0d689312e4761e
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_BrownLeather
+    second: {fileID: 2100000, guid: 63aec00be408f46efa29fbb672d7b732, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_DarkMetal
+    second: {fileID: 2100000, guid: 7a69c567a62814f0c9789bc18546853d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_DarkWood
+    second: {fileID: 2100000, guid: 16bccf559804140069c60b8c139355f2, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

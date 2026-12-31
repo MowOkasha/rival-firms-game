@@ -102,8 +102,7 @@ namespace RivalFirms
             _builder.Clear();
             string firmLabel = FormatFirmLabel(ownerFirm);
 
-            _builder.Append("PERFORMANCE BOARD | ").Append(firmLabel).Append('\n');
-            _builder.Append("--------------------------------------------------");
+            _builder.Append("TODAY'S TRADES  ").Append(firmLabel).Append('\n');
 
             MarketManager market = MarketManager.Instance;
             if (market == null || market.TradeLog == null)
@@ -123,15 +122,20 @@ namespace RivalFirms
                 }
 
                 string player = string.IsNullOrWhiteSpace(record.playerName) ? "Employee" : record.playerName;
+                if (player.Length > 10)
+                {
+                    player = player.Substring(0, 10);
+                }
+
                 string action = record.isBuy ? "BUY" : "SELL";
                 string ticker = string.IsNullOrWhiteSpace(record.ticker) ? "----" : record.ticker;
 
                 _builder.Append('\n')
-                    .Append("Day ")
+                    .Append('D')
                     .Append(record.dayNumber)
-                    .Append(" | ")
+                    .Append(' ')
                     .Append(player)
-                    .Append(" | ")
+                    .Append(' ')
                     .Append(action)
                     .Append(' ')
                     .Append(ticker)
@@ -140,7 +144,7 @@ namespace RivalFirms
 
                 if (record.isMegaBet)
                 {
-                    _builder.Append(" [MEGA]");
+                    _builder.Append(" MEGA");
                 }
 
                 shown++;

@@ -3,7 +3,17 @@ guid: e7183c6a7bf774f7b9bce2fe3021e557
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_LeatherBeige
+    second: {fileID: 2100000, guid: 967119e9c4d8a4e06b7965703efdcabf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WoodMahogany
+    second: {fileID: 2100000, guid: c5c49e4473fd949c7adce4d0db31c63e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

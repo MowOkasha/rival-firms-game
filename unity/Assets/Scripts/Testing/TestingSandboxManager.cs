@@ -156,6 +156,12 @@ namespace RivalFirms
             {
                 controller.firmId = firm;
                 controller.role = role;
+
+                // Nobody owns a dummy, so the server moves it.
+                if (controller.TryGetComponent(out NetworkTransformBase dummyTransform))
+                {
+                    dummyTransform.syncDirection = SyncDirection.ServerToClient;
+                }
                 controller.displayName = displayName;
                 _dummies.Add(controller);
             }
@@ -636,12 +642,7 @@ namespace RivalFirms
                 return;
             }
 
-            int emailCount = MarketManager.Instance.Emails.Count;
-            if (emailCount > 0)
-            {
-                MarketEmail latestEmail = MarketManager.Instance.Emails[emailCount - 1];
-                MarketManager.Instance.ServerFlagEmailForIT(player, latestEmail.emailId);
-            }
+            MarketManager.Instance.ServerFlagEmailForIT(player, MarketManager.Instance.ServerGetLatestEmailId(targetFirm));
 
             SendFeedback(player, true, $"[QA] {feedback} Flagged for IT Header Scan!");
         }

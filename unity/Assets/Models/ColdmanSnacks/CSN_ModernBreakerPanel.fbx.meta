@@ -3,7 +3,42 @@ guid: 934f861358fb0481591e46f398faf687
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_Aluminum
+    second: {fileID: 2100000, guid: d971b96476cfd4e71a268ebb63c55e94, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_BlackSteel
+    second: {fileID: 2100000, guid: 7a3083d2048284310a31a593ee24d2c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_EmissiveChartBlue
+    second: {fileID: 2100000, guid: 63b89288a735d416ab3f40b743162b93, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_EmissiveChartGreen
+    second: {fileID: 2100000, guid: 237ca33b525644267a3274f561e31a57, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_EmissiveChartRed
+    second: {fileID: 2100000, guid: 8cf0f644871a2410db61a1ff1c4a1193, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_HoodieRed
+    second: {fileID: 2100000, guid: b6e903eaa03f14057ab17c6b5d1ce15c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_HoodieYellow
+    second: {fileID: 2100000, guid: 7f35637f0f43649a2b7f559dea52e40f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

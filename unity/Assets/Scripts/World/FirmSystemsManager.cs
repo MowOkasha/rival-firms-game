@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
@@ -35,12 +36,19 @@ namespace RivalFirms
         [SyncVar] public bool firmBHasBackdoorAlarm;
         [SyncVar] public bool firmAHasEspresso;
         [SyncVar] public bool firmBHasEspresso;
-        [SyncVar] public bool firmASaboteurAssigned;
-        [SyncVar] public bool firmBSaboteurAssigned;
-        [SyncVar] public uint firmASaboteurNetId;
-        [SyncVar] public uint firmBSaboteurNetId;
-        [SyncVar] public bool firmASaboteurKitClaimed;
-        [SyncVar] public bool firmBSaboteurKitClaimed;
+        /// <summary>Who holds the Saboteur job is confidential to the firm, so it is never a public SyncVar.</summary>
+        private struct SaboteurState
+        {
+            public bool assigned;
+            public uint netId;
+            public bool claimed;
+        }
+
+        // Server: authoritative state for both firms. Client: own firm only, filled by TargetRpc.
+        private SaboteurState _firmASaboteur;
+        private SaboteurState _firmBSaboteur;
+        private readonly Dictionary<int, FirmId> _sentSaboteurFirm = new Dictionary<int, FirmId>();
+        private float _nextSaboteurSyncPoll;
 
         [Header("Badge Access Logs")]
         public readonly SyncList<string> FirmABadgeLogs = new SyncList<string>();
@@ -70,6 +78,12 @@ namespace RivalFirms
             Instance = this;
         }
 
+        public override void OnStartServer()
+        {
+            base.OnStartServer();
+            _sentSaboteurFirm.Clear();
+        }
+
         private void OnDestroy()
         {
             if (Instance == this)
@@ -86,6 +100,12 @@ namespace RivalFirms
             }
 
             float now = Time.time;
+
+            if (now >= _nextSaboteurSyncPoll)
+            {
+                _nextSaboteurSyncPoll = now + 0.25f;
+                ServerSyncSaboteurAudience();
+            }
 
             if (firmAIntrusionAlert && _firmAIntrusionClearAt > 0f && now >= _firmAIntrusionClearAt)
             {
@@ -154,34 +174,85 @@ namespace RivalFirms
             };
         }
 
-        public bool IsSaboteurAssigned(FirmId firm)
+        private SaboteurState GetSaboteurState(FirmId firm)
         {
             return firm switch
             {
-                FirmId.FirmA => firmASaboteurAssigned,
-                FirmId.FirmB => firmBSaboteurAssigned,
-                _ => false
+                FirmId.FirmA => _firmASaboteur,
+                FirmId.FirmB => _firmBSaboteur,
+                _ => default
             };
         }
 
-        public uint GetAssignedSaboteurNetId(FirmId firm)
+        /// <summary>On clients these three only know about the local player's own firm.</summary>
+        public bool IsSaboteurAssigned(FirmId firm) => GetSaboteurState(firm).assigned;
+
+        public uint GetAssignedSaboteurNetId(FirmId firm) => GetSaboteurState(firm).netId;
+
+        public bool IsSaboteurKitClaimed(FirmId firm) => GetSaboteurState(firm).claimed;
+
+        [Server]
+        private void ServerSetSaboteurState(FirmId firm, SaboteurState state)
         {
-            return firm switch
+            if (firm == FirmId.FirmA)
             {
-                FirmId.FirmA => firmASaboteurNetId,
-                FirmId.FirmB => firmBSaboteurNetId,
-                _ => 0u
-            };
+                _firmASaboteur = state;
+            }
+            else if (firm == FirmId.FirmB)
+            {
+                _firmBSaboteur = state;
+            }
+            else
+            {
+                return;
+            }
+
+            foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
+            {
+                if (conn != null && _sentSaboteurFirm.TryGetValue(conn.connectionId, out FirmId sent) && sent == firm)
+                {
+                    TargetSyncSaboteur(conn, firm, state.assigned, state.netId, state.claimed);
+                }
+            }
         }
 
-        public bool IsSaboteurKitClaimed(FirmId firm)
+        /// <summary>Sends a player their firm's saboteur state when they join or change firm.</summary>
+        [Server]
+        private void ServerSyncSaboteurAudience()
         {
-            return firm switch
+            foreach (NetworkConnectionToClient conn in NetworkServer.connections.Values)
             {
-                FirmId.FirmA => firmASaboteurKitClaimed,
-                FirmId.FirmB => firmBSaboteurKitClaimed,
-                _ => false
-            };
+                if (conn == null || !conn.isReady || conn.identity == null
+                    || !conn.identity.TryGetComponent(out NetworkedPlayerController player)
+                    || (_sentSaboteurFirm.TryGetValue(conn.connectionId, out FirmId sent) && sent == player.firmId))
+                {
+                    continue;
+                }
+
+                _sentSaboteurFirm[conn.connectionId] = player.firmId;
+                SaboteurState state = GetSaboteurState(player.firmId);
+                TargetSyncSaboteur(conn, player.firmId, state.assigned, state.netId, state.claimed);
+            }
+        }
+
+        [Server]
+        public void ServerForgetConnection(int connectionId)
+        {
+            _sentSaboteurFirm.Remove(connectionId);
+        }
+
+        [TargetRpc]
+        private void TargetSyncSaboteur(NetworkConnectionToClient target, FirmId firm, bool assigned, uint saboteurNetId, bool claimed)
+        {
+            // The host already holds the authoritative state for both firms.
+            if (isServer)
+            {
+                return;
+            }
+
+            SaboteurState state = new SaboteurState { assigned = assigned, netId = saboteurNetId, claimed = claimed };
+            _firmASaboteur = firm == FirmId.FirmA ? state : default;
+            _firmBSaboteur = firm == FirmId.FirmB ? state : default;
         }
 
         public SyncList<string> GetBadgeLogs(FirmId firm)
@@ -251,7 +322,7 @@ namespace RivalFirms
                 case "saboteur_kit":
                     if (IsSaboteurAssigned(firm))
                     {
-                        feedback = "Saboteur Kit is already unlocked for your firm.";
+                        feedback = "Your firm already bought a Saboteur Kit for this day.";
                         return false;
                     }
 
@@ -262,7 +333,7 @@ namespace RivalFirms
                     }
 
                     SetSaboteurAssigned(firm, true);
-                    feedback = $"Purchased Saboteur Kit (${SaboteurKitCost:N0})! Locker armed & kit issued.";
+                    feedback = $"Purchased Saboteur Kit (${SaboteurKitCost:N0})! Claim it from the Boss Office Locker.";
                     return true;
 
                 case "firewall":
@@ -373,14 +444,9 @@ namespace RivalFirms
                 }
             }
 
-            if (boss.firmId == FirmId.FirmA)
-            {
-                firmASaboteurNetId = targetNetId;
-            }
-            else if (boss.firmId == FirmId.FirmB)
-            {
-                firmBSaboteurNetId = targetNetId;
-            }
+            SaboteurState assignedState = GetSaboteurState(boss.firmId);
+            assignedState.netId = targetNetId;
+            ServerSetSaboteurState(boss.firmId, assignedState);
 
             if (target.connectionToClient != null)
             {
@@ -398,21 +464,20 @@ namespace RivalFirms
         [Server]
         public void ServerMarkSaboteurKitClaimed(FirmId firm, bool claimed)
         {
-            if (firm == FirmId.FirmA)
-            {
-                firmASaboteurKitClaimed = claimed;
-            }
-            else if (firm == FirmId.FirmB)
-            {
-                firmBSaboteurKitClaimed = claimed;
-            }
+            SaboteurState state = GetSaboteurState(firm);
+            state.claimed = claimed;
+            ServerSetSaboteurState(firm, state);
         }
 
+        /// <summary>
+        /// The Saboteur Kit is a one-day purchase. Called when a workday ends, so anything bought
+        /// in the Boardroom that follows applies to the next day.
+        /// </summary>
         [Server]
-        public void ServerResetDailySaboteurClaim()
+        public void ServerExpireSaboteurKits()
         {
-            firmASaboteurKitClaimed = false;
-            firmBSaboteurKitClaimed = false;
+            ServerSetSaboteurState(FirmId.FirmA, default);
+            ServerSetSaboteurState(FirmId.FirmB, default);
         }
 
         [Server]
@@ -499,6 +564,11 @@ namespace RivalFirms
             if (hackerNetId != 0 && NetworkServer.spawned.TryGetValue(hackerNetId, out NetworkIdentity hackerIdentity) && hackerIdentity != null)
             {
                 NetworkedPlayerController hacker = hackerIdentity.GetComponent<NetworkedPlayerController>();
+                if (hacker != null && hacker.TryGetComponent(out HackSessionController session))
+                {
+                    session.ServerEndSession();
+                }
+
                 if (hacker != null && hacker.connectionToClient != null)
                 {
                     hacker.TargetKickedFromHack(hacker.connectionToClient);
@@ -531,12 +601,7 @@ namespace RivalFirms
             firmBHasBackdoorAlarm = false;
             firmAHasEspresso = false;
             firmBHasEspresso = false;
-            firmASaboteurAssigned = false;
-            firmBSaboteurAssigned = false;
-            firmASaboteurNetId = 0;
-            firmBSaboteurNetId = 0;
-            firmASaboteurKitClaimed = false;
-            firmBSaboteurKitClaimed = false;
+            ServerExpireSaboteurKits();
 
             FirmABadgeLogs.Clear();
             FirmBBadgeLogs.Clear();
@@ -574,8 +639,9 @@ namespace RivalFirms
 
         private void SetSaboteurAssigned(FirmId firm, bool value)
         {
-            if (firm == FirmId.FirmA) firmASaboteurAssigned = value;
-            else if (firm == FirmId.FirmB) firmBSaboteurAssigned = value;
+            SaboteurState state = GetSaboteurState(firm);
+            state.assigned = value;
+            ServerSetSaboteurState(firm, state);
         }
     }
 }

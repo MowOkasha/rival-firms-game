@@ -222,6 +222,12 @@ namespace RivalFirms
                     inventory.ServerResetInventoryForNewMatch();
                 }
 
+                if (player.TryGetComponent(out HackSessionController hack))
+                {
+                    hack.ServerEndSession();
+                }
+
+                player.careerEarnings = 0;
                 player.speedMultiplier = 1f;
                 if (player.connectionToClient != null)
                 {
@@ -269,11 +275,6 @@ namespace RivalFirms
 
                 case MatchPhase.Boardroom:
                     currentDay++;
-                    if (FirmSystemsManager.Instance != null)
-                    {
-                        FirmSystemsManager.Instance.ServerResetDailySaboteurClaim();
-                    }
-
                     if (MarketManager.Instance != null)
                     {
                         MarketManager.Instance.SendDailyDigest(currentDay);
@@ -402,6 +403,17 @@ namespace RivalFirms
             currentPhase = MatchPhase.Boardroom;
             phaseTimeRemaining = boardroomDuration;
 
+            // Kits last one workday. Anything bought from here on is for tomorrow.
+            if (FirmSystemsManager.Instance != null)
+            {
+                FirmSystemsManager.Instance.ServerExpireSaboteurKits();
+            }
+
+            if (MarketManager.Instance != null)
+            {
+                MarketManager.Instance.ServerRunPayroll(currentDay);
+            }
+
             if (GameplaySfxManager.Instance != null)
             {
                 GameplaySfxManager.Instance.RpcPlayClosingBell();
@@ -485,6 +497,11 @@ namespace RivalFirms
         private void ServerEndByClosingBell()
         {
             FirmId winner = FirmId.None;
+
+            if (MarketManager.Instance != null)
+            {
+                MarketManager.Instance.ServerRunPayroll(currentDay);
+            }
 
             if (MarketManager.Instance != null)
             {

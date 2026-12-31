@@ -3,7 +3,22 @@ guid: ee6a4a208361a4f01804b4e2071a5bc9
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_Aluminum
+    second: {fileID: 2100000, guid: d971b96476cfd4e71a268ebb63c55e94, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_DeskWhite
+    second: {fileID: 2100000, guid: 6ab14a284c9f148f2a6d51bc7b81ee27, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_CSN_EmissiveLED
+    second: {fileID: 2100000, guid: 780bfb92b4c934795a0b51c27f021c2c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

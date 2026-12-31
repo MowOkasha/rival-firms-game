@@ -3,7 +3,32 @@ guid: 29852aff299d74089a90ebc8a76c3161
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_Leaf
+    second: {fileID: 2100000, guid: fe617059b210a4ceb91bfd6d54278838, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_LeafDark
+    second: {fileID: 2100000, guid: 7f0ee15fcf4344bbf8ccc1d59e21de2f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_Pot
+    second: {fileID: 2100000, guid: 6d4bf253232ef49679ce0b45db82a182, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_Soil
+    second: {fileID: 2100000, guid: d1aabc784a5b94b7793b2c28e6475b21, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_Stem
+    second: {fileID: 2100000, guid: 7fa16429ce62b400e9b0b0b464a39df8, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

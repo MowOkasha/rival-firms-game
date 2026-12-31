@@ -3,7 +3,22 @@ guid: 7d7a64a55b91b448aa632ed0eb29387a
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_EmissiveFluorescent
+    second: {fileID: 2100000, guid: d07311e02e6a545e4ae13c2b5a79ee17, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_TrimDark
+    second: {fileID: 2100000, guid: d8215386ff54e472097320b553a6129f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WallTaupe
+    second: {fileID: 2100000, guid: 9c0471bb7e2cd4a4ba6089c2e039ed20, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

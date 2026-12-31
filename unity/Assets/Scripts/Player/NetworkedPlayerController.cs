@@ -52,6 +52,10 @@ namespace RivalFirms
         [SyncVar]
         public string displayName = "Employee";
 
+        /// <summary>Personal pay earned this match: daily salary plus Employee of the Day bonuses.</summary>
+        [SyncVar]
+        public int careerEarnings;
+
         [SyncVar(hook = nameof(OnVivoxIdChanged))]
         public string vivoxPlayerId = string.Empty;
 
@@ -142,6 +146,12 @@ namespace RivalFirms
         private Vector3 _seatTargetPosition;
         private Quaternion _seatTargetRotation;
         private Vector3 _seatMonitorWorldPos;
+        private MonitorScreen _seatScreen;
+        private float _leanIn;
+        private bool _leanApplied;
+        private Vector3 _leanRestLocalPos;
+        private Quaternion _leanRestLocalRot;
+        private float _leanRestNearClip;
         private Action _onStandUpCallback;
         private float _seatedLookYawOffset;
         private float _seatedLookPitchOffset;
@@ -160,7 +170,7 @@ namespace RivalFirms
         public bool IsSeatedLocally { get; private set; }
 
         /// <summary>
-        /// True while seated and holding Right-Click to peek around the office (hides the monitor OS overlay).
+        /// True while seated and holding Right-Click to peek around the office.
         /// </summary>
         public bool IsLookingAroundWhileSeated { get; private set; }
 
@@ -180,6 +190,8 @@ namespace RivalFirms
         public string HoveredPrompt { get; private set; } = string.Empty;
 
         public bool IsCursorLocked => _cursorLocked;
+
+        public Camera ViewCamera => playerCamera;
 
         /// <summary>
         /// Effective firm identity shown to doors/scanners/UI: disguised firm when active, otherwise real firmId.
@@ -238,6 +250,7 @@ namespace RivalFirms
             Vector3 seatPos,
             Quaternion seatRot,
             Vector3 monitorWorldPos,
+            MonitorScreen monitorScreen,
             Action onStandUpCallback)
         {
             if (!isLocalPlayer)
@@ -254,6 +267,7 @@ namespace RivalFirms
             _seatTargetPosition = seatPos;
             _seatTargetRotation = seatRot;
             _seatMonitorWorldPos = monitorWorldPos;
+            _seatScreen = monitorScreen;
             _onStandUpCallback = onStandUpCallback;
             _seatedLookYawOffset = 0f;
             _seatedLookPitchOffset = 0f;
@@ -511,6 +525,7 @@ namespace RivalFirms
                 return;
             }
 
+            RestoreCameraFromLean();
             HandleCursorToggle();
 
             if (IsSeatedLocally)
@@ -538,6 +553,54 @@ namespace RivalFirms
             }
 
             UpdateCameraTraumaShake();
+        }
+
+        /// <summary>
+        /// While seated, eases the camera from the player's head to right in front of the monitor glass.
+        /// Holding Right-Click to look around eases it back out.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (!isLocalPlayer || playerCamera == null)
+            {
+                return;
+            }
+
+            bool leaning = IsSeatedLocally && !IsLookingAroundWhileSeated && _seatScreen != null && _seatScreen.mainScreen != null;
+            _leanIn = Mathf.MoveTowards(_leanIn, leaning ? 1f : 0f, Time.deltaTime * 3.2f);
+            if (_leanIn <= 0f || _seatScreen == null || _seatScreen.mainScreen == null)
+            {
+                return;
+            }
+
+            Transform cam = playerCamera.transform;
+            _leanRestLocalPos = cam.localPosition;
+            _leanRestLocalRot = cam.localRotation;
+            _leanApplied = true;
+
+            _seatScreen.GetViewPose(playerCamera.fieldOfView, playerCamera.aspect, out Vector3 position, out Quaternion rotation);
+            float eased = Mathf.SmoothStep(0f, 1f, _leanIn);
+
+            // Clip desk clutter, monitor arms and floating labels that sit between the player and the glass.
+            float distance = Vector3.Distance(position, _seatScreen.mainScreen.transform.position);
+            _leanRestNearClip = playerCamera.nearClipPlane;
+            playerCamera.nearClipPlane = Mathf.Lerp(_leanRestNearClip, distance * 0.88f, eased * eased);
+            cam.SetPositionAndRotation(
+                Vector3.Lerp(cam.position, position, eased),
+                Quaternion.Slerp(cam.rotation, rotation, eased));
+        }
+
+        private void RestoreCameraFromLean()
+        {
+            if (!_leanApplied || playerCamera == null)
+            {
+                return;
+            }
+
+            _leanApplied = false;
+            playerCamera.nearClipPlane = _leanRestNearClip;
+            playerCamera.transform.localPosition = _leanRestLocalPos;
+            playerCamera.transform.localRotation = _leanRestLocalRot;
         }
 
         private void ResolveOptionalReferences()
@@ -621,6 +684,12 @@ namespace RivalFirms
             // Hide local player's full-body 3D character mesh from own first-person camera (still casts shadows)
             SetCharacterRootLocalVisibility(firmAVisualRoot, active);
             SetCharacterRootLocalVisibility(firmBVisualRoot, active);
+
+            // Other players spawning must not switch this client back to the lobby view.
+            if (!active && LocalPlayer != null && LocalPlayer != this)
+            {
+                return;
+            }
 
             // Toggle scene LobbyCamera + its AudioListener so there is always exactly one AudioListener.
             GameObject lobbyCamObj = GameObject.Find("LobbyCamera");
@@ -1196,15 +1265,6 @@ namespace RivalFirms
             }
 
             bool success = FirmSystemsManager.Instance.ServerPurchaseUpgrade(this, upgradeId, out string feedback);
-            if (success && string.Equals(upgradeId?.Trim(), "saboteur_kit", StringComparison.OrdinalIgnoreCase))
-            {
-                PlayerInventory inventory = GetComponent<PlayerInventory>();
-                if (inventory != null)
-                {
-                    inventory.ServerGrantSaboteurKit();
-                }
-            }
-
             TargetTradeFeedback(connectionToClient, success, feedback);
         }
 
@@ -1248,22 +1308,6 @@ namespace RivalFirms
         }
 
         [Command]
-        public void CmdReportHackIntrusion(FirmId victimFirm)
-        {
-            if (FirmSystemsManager.Instance == null)
-            {
-                return;
-            }
-
-            if (victimFirm != FirmId.FirmA && victimFirm != FirmId.FirmB)
-            {
-                return;
-            }
-
-            FirmSystemsManager.Instance.ServerTriggerIntrusionAlert(victimFirm, netId);
-        }
-
-        [Command]
         public void CmdTraceAndKickHacker()
         {
             if (FirmSystemsManager.Instance == null)
@@ -1280,25 +1324,6 @@ namespace RivalFirms
 
             FirmSystemsManager.Instance.ServerTraceAndKickHacker(firmId);
             TargetTradeFeedback(connectionToClient, true, "Intruder traced and kicked from firm network!");
-        }
-
-        [Command]
-        public void CmdAuditRivalBooks(FirmId targetFirm)
-        {
-            if (MarketManager.Instance == null)
-            {
-                TargetTradeFeedback(connectionToClient, false, "Market system is not available.");
-                return;
-            }
-
-            if (role != FirmRole.ITHacker && role != FirmRole.Boss)
-            {
-                TargetTradeFeedback(connectionToClient, false, "Only IT/Hacker (or Boss) can audit rival books.");
-                return;
-            }
-
-            bool leaked = MarketManager.Instance.ServerAuditAndLeakScandal(this, targetFirm, out string feedback);
-            TargetTradeFeedback(connectionToClient, leaked, feedback);
         }
 
         [Command]
@@ -1375,6 +1400,13 @@ namespace RivalFirms
             if (DemotionPoachingManager.Instance == null)
             {
                 TargetTradeFeedback(connectionToClient, false, "HR & Poaching manager is not available.");
+                return;
+            }
+
+            // Open offers happen in the Boardroom. During the workday it has to be done in person at the café.
+            if (MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase != MatchPhase.Boardroom)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Poach offers go out in the Boardroom, or in person in the lobby and café.");
                 return;
             }
 

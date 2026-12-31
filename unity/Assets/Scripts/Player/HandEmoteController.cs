@@ -1,6 +1,7 @@
 using System;
 using Mirror;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace RivalFirms
 {
@@ -34,6 +35,26 @@ namespace RivalFirms
 
         [SyncVar(hook = nameof(OnEmoteSequenceChanged))]
         private int _emoteSequence;
+
+        [SyncVar]
+        private Vector3 _pointTarget;
+
+        private const float MaxPointDistance = 60f;
+        private const float PointSendInterval = 0.1f;
+        private Vector3 _smoothedPointTarget;
+        private float _nextPointSend;
+        private bool _pointKeyHeld;
+
+        /// <summary>World position this player is pointing at, smoothed for remote viewers.</summary>
+        public Vector3 SmoothedPointTarget => _smoothedPointTarget;
+
+        /// <summary>Where the detailed sign hand needs the arm to end, while a sign other than pointing is showing.</summary>
+        public bool TryGetSignWrist(out Vector3 wrist)
+        {
+            bool showing = _rigBuilt && _popProgress > 0.25f && _displayedEmote != HandEmoteType.None && _displayedEmote != HandEmoteType.Point;
+            wrist = showing ? _forearmCuff.position : default;
+            return showing;
+        }
 
         /// <summary>
         /// Raised locally on all clients when a non-None emote begins or retriggers on this player.
@@ -150,13 +171,88 @@ namespace RivalFirms
                 return;
             }
 
+            if (emote == HandEmoteType.Point)
+            {
+                _pointTarget = transform.position + transform.forward * 5f + Vector3.up * 1.4f;
+            }
+
             activeEmote = emote;
             emoteEndsAt = NetworkTime.time + HandEmoteMetadata.GetDuration(emote);
             _emoteSequence++;
         }
 
+        /// <summary>Sent by the owner while pointing so everyone sees the arm follow their aim.</summary>
+        [Command(channel = Channels.Unreliable)]
+        private void CmdAimPoint(Vector3 target)
+        {
+            Vector3 offset = target - transform.position;
+            if (activeEmote != HandEmoteType.Point || float.IsNaN(offset.sqrMagnitude) || offset.sqrMagnitude > MaxPointDistance * MaxPointDistance * 1.2f)
+            {
+                return;
+            }
+
+            _pointTarget = target;
+        }
+
+        /// <summary>Keeps the point going while the key is held.</summary>
+        [Command]
+        private void CmdHoldPoint()
+        {
+            if (activeEmote == HandEmoteType.Point)
+            {
+                emoteEndsAt = NetworkTime.time + 0.6d;
+            }
+        }
+
+        private void UpdateLocalPointing()
+        {
+            bool canPoint = _player != null && _player.CanControlCharacter;
+            bool held = canPoint && Mouse.current != null && Mouse.current.middleButton.isPressed;
+            if (held && !_pointKeyHeld)
+            {
+                CmdPerformEmote(HandEmoteType.Point);
+            }
+
+            _pointKeyHeld = held;
+            if (activeEmote != HandEmoteType.Point)
+            {
+                return;
+            }
+
+            Transform eye = _player.HeadTransform;
+            Vector3 target = eye.position + eye.forward * MaxPointDistance;
+            foreach (RaycastHit hit in Physics.RaycastAll(eye.position, eye.forward, MaxPointDistance, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (!hit.transform.IsChildOf(transform)
+                    && (hit.point - eye.position).sqrMagnitude < (target - eye.position).sqrMagnitude)
+                {
+                    target = hit.point;
+                }
+            }
+
+            _smoothedPointTarget = target;
+            if (Time.unscaledTime >= _nextPointSend)
+            {
+                _nextPointSend = Time.unscaledTime + PointSendInterval;
+                CmdAimPoint(target);
+                if (held)
+                {
+                    CmdHoldPoint();
+                }
+            }
+        }
+
         private void Update()
         {
+            if (isLocalPlayer)
+            {
+                UpdateLocalPointing();
+            }
+            else if (activeEmote == HandEmoteType.Point)
+            {
+                _smoothedPointTarget = Vector3.Lerp(_smoothedPointTarget, _pointTarget, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            }
+
             if (!isServer)
             {
                 return;
@@ -228,7 +324,9 @@ namespace RivalFirms
 
             if (_handRoot != null)
             {
-                _handRoot.localScale = Vector3.one * easedScale;
+                // Other players see the whole arm point, so the floating hand is only for your own view.
+                bool armShowsIt = _displayedEmote == HandEmoteType.Point && !isLocalPlayer;
+                _handRoot.localScale = Vector3.one * (armShowsIt ? 0.0001f : easedScale);
                 ApplyAnimatedPose(_displayedEmote, _emoteElapsed, dt);
             }
 
@@ -442,10 +540,10 @@ namespace RivalFirms
 
                 case HandEmoteType.ThumbsDown:
                 {
-                    // Fist rotated 180 degrees with thumb pointing straight down!
+                    // A thumbs up rolled over at the wrist: same forearm, thumb down, knuckles facing outwards.
                     float jab = Mathf.Sin(t * 6.5f);
                     pose.HandOffset = new Vector3(0.04f, 0.02f - Mathf.Abs(jab) * 0.03f, 0.05f);
-                    pose.HandEuler = new Vector3(0f, 82f, -94f + jab * 10f);
+                    pose.HandEuler = (Quaternion.Euler(0f, 82f, 86f + jab * 10f) * Quaternion.Euler(0f, 180f, 0f)).eulerAngles;
                     pose.ThumbEuler = new Vector3(-8f, 0f, -52f);
                     pose.IndexEuler = new Vector3(115f, 0f, 0f);
                     pose.MiddleEuler = new Vector3(118f, 0f, 0f);
@@ -479,6 +577,20 @@ namespace RivalFirms
                     pose.MiddleEuler = new Vector3(-4f, 0f, 0f);
                     pose.RingEuler = new Vector3(116f, 0f, 0f);
                     pose.PinkyEuler = new Vector3(120f, 0f, 0f);
+                    break;
+                }
+
+                case HandEmoteType.Point:
+                {
+                    // Index finger straight ahead at whatever the crosshair is on.
+                    float settle = Mathf.Sin(t * 5f) * 0.004f;
+                    pose.HandOffset = new Vector3(0.10f, 0.03f + settle, 0.02f);
+                    pose.HandEuler = new Vector3(80f, 14f, 0f);
+                    pose.ThumbEuler = new Vector3(48f, -40f, 18f);
+                    pose.IndexEuler = new Vector3(-2f, 0f, 0f);
+                    pose.MiddleEuler = new Vector3(112f, 0f, 0f);
+                    pose.RingEuler = new Vector3(115f, 0f, 0f);
+                    pose.PinkyEuler = new Vector3(118f, 0f, 0f);
                     break;
                 }
 
@@ -585,7 +697,8 @@ namespace RivalFirms
 
             _rigRoot = new GameObject(RigObjectName);
             _rigRoot.transform.SetParent(head, false);
-            _rigRoot.transform.localPosition = RigRestLocalPosition;
+            // Within arm's reach of the body on everyone else's screen.
+            _rigRoot.transform.localPosition = isLocalPlayer ? RigRestLocalPosition : new Vector3(-0.30f, -0.26f, 0.36f);
             _rigRoot.transform.localRotation = Quaternion.identity;
             _rigRoot.transform.localScale = Vector3.one;
 
@@ -777,7 +890,7 @@ namespace RivalFirms
 
             if (_skinMaterial == null)
             {
-                _skinMaterial = CreateLitMaterial(litShader, new Color(0.93f, 0.76f, 0.63f, 1f), 0.25f);
+                _skinMaterial = CreateLitMaterial(litShader, new Color(0.89f, 0.75f, 0.56f, 1f), 0.15f);
             }
 
             if (_cuffMaterial == null)

@@ -52,8 +52,8 @@ namespace RivalFirms
         [SyncVar(hook = nameof(OnSuitStolenChanged))]
         public bool hasSuitStolen;
 
-        [SyncVar]
-        public uint bonkerNetId;
+        // Server-only: syncing this would tell every client who is wearing the stolen suit.
+        [System.NonSerialized] public uint bonkerNetId;
 
         [SerializeField] private LayerMask bonkTargetMask = ~0;
 
@@ -374,36 +374,175 @@ namespace RivalFirms
         // Early Colleague Rescue (IInteractable)
         // ------------------------------------------------------------------
 
-        public bool CanInteract(NetworkedPlayerController rescuer)
+        private const double IdCheckCooldown = 8d;
+        private double _serverNextIdCheck;
+
+        public bool CanInteract(NetworkedPlayerController other)
+        {
+            return CanRescue(other) || CanCheckId(other) || CanWhisperPoach(other);
+        }
+
+        private bool CanRescue(NetworkedPlayerController rescuer)
         {
             if (!isKnockedOut || rescuer == null || rescuer.netId == netId)
             {
                 return false;
             }
 
-            if (_player == null)
-            {
-                _player = GetComponent<NetworkedPlayerController>();
-            }
-
+            EnsurePlayer();
             return _player != null
                 && _player.firmId != FirmId.None
                 && rescuer.firmId == _player.firmId;
         }
 
-        public string GetInteractionPrompt(NetworkedPlayerController rescuer)
+        /// <summary>
+        /// Interns can check anyone's ID inside their own office. The prompt is the same for everyone,
+        /// so it never gives a disguise away.
+        /// </summary>
+        private bool CanCheckId(NetworkedPlayerController intern)
         {
-            return "Free Bonked Colleague (Blows Saboteur Cover & Fines Rival $6k!)";
+            return !isKnockedOut
+                && intern != null
+                && intern.netId != netId
+                && intern.role == FirmRole.Intern
+                && IsMatchRunning()
+                && OfficeZones.IsInsideOffice(intern.firmId, transform.position);
+        }
+
+        /// <summary>A Boss can quietly poach a rival Intern face to face in the lobby or café.</summary>
+        private bool CanWhisperPoach(NetworkedPlayerController boss)
+        {
+            EnsurePlayer();
+            return !isKnockedOut
+                && boss != null
+                && _player != null
+                && boss.role == FirmRole.Boss
+                && _player.role == FirmRole.Intern
+                && _player.firmId != FirmId.None
+                && boss.firmId != _player.firmId
+                && IsMatchRunning()
+                && OfficeZones.IsInNeutralZone(transform.position);
+        }
+
+        private static bool IsMatchRunning()
+        {
+            return MatchLoopManager.Instance != null
+                && (MatchLoopManager.Instance.currentPhase == MatchPhase.Workday
+                    || MatchLoopManager.Instance.currentPhase == MatchPhase.Boardroom);
+        }
+
+        private void EnsurePlayer()
+        {
+            if (_player == null)
+            {
+                _player = GetComponent<NetworkedPlayerController>();
+            }
+        }
+
+        public string GetInteractionPrompt(NetworkedPlayerController other)
+        {
+            if (CanRescue(other))
+            {
+                return "Free Bonked Colleague (Blows Saboteur Cover & Fines Rival $6k!)";
+            }
+
+            return CanWhisperPoach(other) ? "Whisper a Poach Offer" : "Check ID (Catch an Intruder to Get Your Job Back)";
         }
 
         [Server]
-        public void ServerInteract(NetworkedPlayerController rescuer)
+        public void ServerInteract(NetworkedPlayerController other)
         {
-            if (!CanInteract(rescuer))
+            if (CanRescue(other))
+            {
+                ServerRescue(other);
+            }
+            else if (CanWhisperPoach(other))
+            {
+                if (DemotionPoachingManager.Instance != null)
+                {
+                    bool sent = DemotionPoachingManager.Instance.ServerSendPoachOffer(other, netId, out string feedback);
+                    other.TargetTradeFeedback(other.connectionToClient, sent, feedback);
+                }
+            }
+            else if (CanCheckId(other) && other.TryGetComponent(out BonkIdentityController checker))
+            {
+                checker.ServerCheckIdOf(this);
+            }
+        }
+
+        [Server]
+        private void ServerCheckIdOf(BonkIdentityController suspect)
+        {
+            EnsurePlayer();
+            suspect.EnsurePlayer();
+            NetworkedPlayerController suspectPlayer = suspect._player;
+            PlayerInventory suspectInventory = suspect.GetComponent<PlayerInventory>();
+            if (_player == null || suspectPlayer == null || suspectInventory == null)
             {
                 return;
             }
 
+            if (NetworkTime.time < _serverNextIdCheck)
+            {
+                _player.TargetTradeFeedback(_player.connectionToClient, false, "Give it a few seconds before checking another ID.");
+                return;
+            }
+
+            _serverNextIdCheck = NetworkTime.time + IdCheckCooldown;
+
+            bool isRival = suspectPlayer.firmId != FirmId.None && suspectPlayer.firmId != _player.firmId;
+            bool isDisguised = suspectInventory.disguisedAsFirm != FirmId.None;
+            bool holdsSabotageGear = IsSabotageGear(suspectInventory.visibleHandItem);
+            if (!isRival || (!isDisguised && !holdsSabotageGear))
+            {
+                _player.TargetTradeFeedback(_player.connectionToClient, false, "Their ID checks out. Awkward.");
+                return;
+            }
+
+            string internName = string.IsNullOrWhiteSpace(_player.displayName) ? "An intern" : _player.displayName;
+            string suspectName = string.IsNullOrWhiteSpace(suspectPlayer.displayName) ? "a saboteur" : suspectPlayer.displayName;
+
+            if (holdsSabotageGear)
+            {
+                Vector3 away = suspect.transform.position - transform.position;
+                suspectInventory.ServerForceDropVisibleHand(away);
+            }
+
+            if (isDisguised)
+            {
+                suspectInventory.ServerBlowDisguise();
+            }
+
+            if (MarketManager.Instance != null)
+            {
+                MarketManager.Instance.ServerRecordDrama($"{internName} caught {suspectName} sneaking around {FirmNames.Get(_player.firmId)}.");
+                MarketManager.Instance.ServerAnnounceHeadline($"INTRUDER! {internName.ToUpperInvariant()} CAUGHT {suspectName.ToUpperInvariant()}!");
+            }
+
+            if (suspectPlayer.connectionToClient != null)
+            {
+                suspectPlayer.TargetTradeFeedback(suspectPlayer.connectionToClient, false, "Busted by an Intern! You were thrown out of the building.");
+            }
+
+            if (DemotionPoachingManager.Instance != null)
+            {
+                DemotionPoachingManager.Instance.ServerTeleportPlayerToFirmSpawn(suspectPlayer, suspectPlayer.firmId);
+                DemotionPoachingManager.Instance.ServerReinstatePlayer(_player, "Caught an intruder!", out _);
+            }
+        }
+
+        private static bool IsSabotageGear(ItemType item)
+        {
+            return item == ItemType.WireCutters
+                || item == ItemType.FakeEmailUsb
+                || item == ItemType.Lighter
+                || item == ItemType.BonkMallet
+                || item == ItemType.CoffeeSpiker;
+        }
+
+        [Server]
+        private void ServerRescue(NetworkedPlayerController rescuer)
+        {
             uint offenderNetId = bonkerNetId;
 
             // Wake victim immediately and restore their suit.

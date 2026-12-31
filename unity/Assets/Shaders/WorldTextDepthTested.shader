@@ -21,6 +21,7 @@ Shader "RivalFirms/WorldTextDepthTested"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
             struct Attributes
             {
@@ -45,7 +46,8 @@ Shader "RivalFirms/WorldTextDepthTested"
                 Varyings OUT;
                 OUT.positionHCS = TransformObjectToHClip(IN.positionOS.xyz);
                 OUT.uv = IN.uv;
-                OUT.color = IN.color * _Color;
+                // Text colours arrive as plain sRGB; without this dark ink turns pale grey.
+                OUT.color = float4(SRGBToLinear(IN.color.rgb), IN.color.a) * _Color;
                 return OUT;
             }
 

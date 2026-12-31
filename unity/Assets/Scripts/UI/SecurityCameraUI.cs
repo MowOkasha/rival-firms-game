@@ -30,6 +30,8 @@ namespace RivalFirms
         private RenderTexture _rt;
         private Vector2 _logScrollPos;
         private bool _pendingClose;
+        private MonitorScreen _monitor;
+        private RenderTexture _liveTexture;
 
         // Cached IMGUI styles & textures
         private bool _stylesInitialized;
@@ -67,6 +69,7 @@ namespace RivalFirms
         private void OnDestroy()
         {
             DisableActiveCamera();
+            DetachMonitor();
 
             if (_rt != null)
             {
@@ -127,7 +130,14 @@ namespace RivalFirms
 
             DisableActiveCamera();
 
+            DetachMonitor();
             _activeMonitor = monitor;
+            if (monitor.monitorScreen != null && monitor.monitorScreen.mainScreen != null)
+            {
+                _monitor = monitor.monitorScreen;
+                _liveTexture = MonitorGui.CreateTexture(_monitor.Aspect, "LiveSecuritySession");
+                _monitor.SetLiveTexture(_liveTexture);
+            }
             _selectedCameraIndex = 0;
             _pendingClose = false;
             IsOpen = true;
@@ -151,6 +161,7 @@ namespace RivalFirms
                 _activeMonitor.DisableAllCameras();
             }
 
+            DetachMonitor();
             _activeMonitor = null;
             IsOpen = false;
             _pendingClose = false;
@@ -161,7 +172,14 @@ namespace RivalFirms
                 NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
                 if (local != null)
                 {
-                    local.SetCursorLocked(true);
+                    if (local.IsSeatedLocally)
+                    {
+                        local.ExitSeatedComputerMode();
+                    }
+                    else
+                    {
+                        local.SetCursorLocked(true);
+                    }
                 }
             }
         }
@@ -269,12 +287,49 @@ namespace RivalFirms
             UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
+            if (_monitor != null && _liveTexture != null)
+            {
+                if (Event.current.type == EventType.Layout)
+                {
+                    RenderTexture before = _liveTexture;
+                    MonitorGui.EnsureTexture(ref _liveTexture, _monitor.Aspect, "LiveSecuritySession");
+                    if (_liveTexture != before)
+                    {
+                        _monitor.SetLiveTexture(_liveTexture);
+                    }
+                }
 
+                NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+                Rect glass = MonitorGui.Begin(_liveTexture, _monitor.Aspect, _monitor, local != null ? local.ViewCamera : null);
+                DrawWindow(glass);
+                MonitorGui.End(_liveTexture);
+                return;
+            }
+
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
             float width = Mathf.Clamp(Screen.width * 0.82f, 820f, 1120f);
             float height = Mathf.Clamp(Screen.height * 0.78f, 520f, 700f);
-            Rect windowRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+            DrawWindow(new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height));
+        }
 
+        private void DetachMonitor()
+        {
+            if (_monitor != null)
+            {
+                _monitor.SetLiveTexture(null);
+                _monitor = null;
+            }
+
+            if (_liveTexture != null)
+            {
+                _liveTexture.Release();
+                Destroy(_liveTexture);
+                _liveTexture = null;
+            }
+        }
+
+        private void DrawWindow(Rect windowRect)
+        {
             GUI.Box(windowRect, GUIContent.none, _windowStyle);
 
             GUILayout.BeginArea(new Rect(windowRect.x + 14f, windowRect.y + 12f, windowRect.width - 28f, windowRect.height - 24f));

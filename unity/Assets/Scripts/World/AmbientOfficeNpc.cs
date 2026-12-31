@@ -21,8 +21,6 @@ namespace RivalFirms
         private static readonly int LegacyColorPropertyId = Shader.PropertyToID("_Color");
         private static readonly int EmissionColorPropertyId = Shader.PropertyToID("_EmissionColor");
 
-        private const float StandingNameplateY = 2.05f;
-        private const float SeatedNameplateY = 1.55f;
         private const float ReceptionGlanceRange = 6.5f;
 
         [Header("NPC Identity & Activity")]
@@ -31,13 +29,9 @@ namespace RivalFirms
         [SerializeField] public Color outfitColor = new Color(0.25f, 0.35f, 0.50f, 1f);
         [SerializeField] public bool isSeated;
 
-        [Header("Visual Tuning")]
-        [SerializeField] private Color skinColor = new Color(0.86f, 0.72f, 0.60f, 1f);
-        [SerializeField] private Color pantsColor = new Color(0.16f, 0.18f, 0.22f, 1f);
-        [SerializeField] private Color hairColor = new Color(0.20f, 0.14f, 0.10f, 1f);
-        [SerializeField] private float maxNameplateDistance = 16f;
-        [SerializeField] private float billboardLerpSpeed = 16f;
 
+        private CharacterVisual _body;
+        private WorldNameTag _nameTag;
         private Transform _torso;
         private Transform _head;
         private Transform _leftArm;
@@ -52,18 +46,10 @@ namespace RivalFirms
         private Quaternion _leftArmRestRot;
         private Quaternion _rightArmRestRot;
 
-        private TextMesh _nameplateTextMesh;
-        private Transform _nameplateTransform;
-        private MeshRenderer _nameplateRenderer;
-        private Material _nameplateMaterial;
         private Material _sharedBodyMaterial;
         private Material _phoneScreenMaterial;
         private MaterialPropertyBlock _propertyBlock;
 
-        private NetworkedPlayerController _cachedLocalPlayer;
-        private Camera _cachedLocalCamera;
-        private string _lastDisplayedName = string.Empty;
-        private bool _isNameplateVisible = true;
         private float _phaseOffset;
 
         private void Awake()
@@ -71,19 +57,17 @@ namespace RivalFirms
             _phaseOffset = Random.Range(0f, 100f);
             _propertyBlock = new MaterialPropertyBlock();
 
+            _sharedBodyMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            _sharedBodyMaterial.SetFloat("_Smoothness", 0.2f);
+
             BuildOrBindRig();
             CacheRestPoses();
-            EnsureNameplate();
+            _nameTag = WorldNameTag.Create(transform, isSeated ? 1.74f : 2.10f, 0.72f, 9f);
+            _nameTag.Set($"{npcName} (npc)", new Color(0.86f, 0.84f, 0.78f, 1f));
         }
 
         private void OnDestroy()
         {
-            if (_nameplateMaterial != null)
-            {
-                Destroy(_nameplateMaterial);
-                _nameplateMaterial = null;
-            }
-
             if (_sharedBodyMaterial != null)
             {
                 Destroy(_sharedBodyMaterial);
@@ -116,11 +100,6 @@ namespace RivalFirms
                     AnimateReceptionIdle(t);
                     break;
             }
-        }
-
-        private void LateUpdate()
-        {
-            UpdateNameplate();
         }
 
         // ------------------------------------------------------------------
@@ -330,136 +309,41 @@ namespace RivalFirms
 
         private void BuildOrBindRig()
         {
-            _torso = FindChildRecursive(transform, "Torso");
-            _head = FindChildRecursive(transform, "Head");
-            _leftArm = FindChildRecursive(transform, "LeftArm");
-            _rightArm = FindChildRecursive(transform, "RightArm");
-            _phoneProp = FindChildRecursive(transform, "PhoneProp");
-            _coffeeMugProp = FindChildRecursive(transform, "CoffeeMugProp");
-
-            if (_torso != null && _head != null && _leftArm != null && _rightArm != null)
-            {
-                StripCollidersRecursive(_leftArm);
-                StripCollidersRecursive(_rightArm);
-                EnsureActivityProps();
-                return;
-            }
-
-            Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (litShader != null)
-            {
-                _sharedBodyMaterial = new Material(litShader);
-                _sharedBodyMaterial.SetColor(BaseColorPropertyId, Color.white);
-                _sharedBodyMaterial.SetColor(LegacyColorPropertyId, Color.white);
-            }
-
-            float hipHeight = isSeated ? 0.48f : 0.86f;
-
-            // Legs (non-colliding stylized low-poly base).
-            BuildLegs(hipHeight);
-
-            // Torso pivot at hips so upper-body sway/lean carries head & arms cleanly.
-            if (_torso == null)
-            {
-                GameObject torsoPivot = new GameObject("Torso");
-                torsoPivot.transform.SetParent(transform, false);
-                torsoPivot.transform.localPosition = new Vector3(0f, hipHeight, 0f);
-                _torso = torsoPivot.transform;
-
-                CreatePartPrimitive("TorsoMesh", PrimitiveType.Cube, _torso,
-                    new Vector3(0f, 0.28f, 0f), new Vector3(0.42f, 0.56f, 0.24f), outfitColor);
-
-                // Subtle white shirt collar & tie accent.
-                CreatePartPrimitive("ShirtCollar", PrimitiveType.Cube, _torso,
-                    new Vector3(0f, 0.54f, 0.08f), new Vector3(0.18f, 0.08f, 0.12f), new Color(0.92f, 0.93f, 0.95f, 1f));
-                CreatePartPrimitive("Tie", PrimitiveType.Cube, _torso,
-                    new Vector3(0f, 0.34f, 0.125f), new Vector3(0.06f, 0.32f, 0.02f), Color.Lerp(outfitColor, Color.black, 0.35f));
-            }
-
-            // Head pivot at neck.
-            if (_head == null)
-            {
-                GameObject headPivot = new GameObject("Head");
-                headPivot.transform.SetParent(_torso, false);
-                headPivot.transform.localPosition = new Vector3(0f, 0.60f, 0f);
-                _head = headPivot.transform;
-
-                CreatePartPrimitive("HeadMesh", PrimitiveType.Cube, _head,
-                    new Vector3(0f, 0.14f, 0f), new Vector3(0.26f, 0.28f, 0.26f), skinColor);
-                CreatePartPrimitive("HairCap", PrimitiveType.Cube, _head,
-                    new Vector3(0f, 0.26f, -0.01f), new Vector3(0.28f, 0.09f, 0.28f), hairColor);
-                CreatePartPrimitive("LeftEye", PrimitiveType.Cube, _head,
-                    new Vector3(-0.06f, 0.15f, 0.132f), new Vector3(0.035f, 0.035f, 0.015f), new Color(0.10f, 0.11f, 0.14f, 1f));
-                CreatePartPrimitive("RightEye", PrimitiveType.Cube, _head,
-                    new Vector3(0.06f, 0.15f, 0.132f), new Vector3(0.035f, 0.035f, 0.015f), new Color(0.10f, 0.11f, 0.14f, 1f));
-            }
-
-            // LeftArm pivot at left shoulder (zero colliders).
-            if (_leftArm == null)
-            {
-                GameObject leftShoulder = new GameObject("LeftArm");
-                leftShoulder.transform.SetParent(_torso, false);
-                leftShoulder.transform.localPosition = new Vector3(-0.27f, 0.50f, 0f);
-                _leftArm = leftShoulder.transform;
-
-                CreatePartPrimitive("LeftSleeve", PrimitiveType.Cube, _leftArm,
-                    new Vector3(0f, -0.22f, 0f), new Vector3(0.12f, 0.44f, 0.12f), outfitColor);
-                CreatePartPrimitive("LeftHand", PrimitiveType.Cube, _leftArm,
-                    new Vector3(0f, -0.46f, 0f), new Vector3(0.10f, 0.10f, 0.10f), skinColor);
-            }
-
-            // RightArm pivot at right shoulder (zero colliders).
-            if (_rightArm == null)
-            {
-                GameObject rightShoulder = new GameObject("RightArm");
-                rightShoulder.transform.SetParent(_torso, false);
-                rightShoulder.transform.localPosition = new Vector3(0.27f, 0.50f, 0f);
-                _rightArm = rightShoulder.transform;
-
-                CreatePartPrimitive("RightSleeve", PrimitiveType.Cube, _rightArm,
-                    new Vector3(0f, -0.22f, 0f), new Vector3(0.12f, 0.44f, 0.12f), outfitColor);
-                CreatePartPrimitive("RightHand", PrimitiveType.Cube, _rightArm,
-                    new Vector3(0f, -0.46f, 0f), new Vector3(0.10f, 0.10f, 0.10f), skinColor);
-            }
-
-            EnsureActivityProps();
-        }
-
-        private void BuildLegs(float hipHeight)
-        {
-            if (FindChildRecursive(transform, "LeftLeg") != null)
+            _body = CharacterVisual.Spawn(transform);
+            if (_body == null)
             {
                 return;
             }
 
+            _body.ApplyNpcLook(npcName, outfitColor);
             if (isSeated)
             {
-                // Seated thighs forward + shins down.
-                CreatePartPrimitive("LeftLeg", PrimitiveType.Cube, transform,
-                    new Vector3(-0.11f, hipHeight - 0.04f, 0.20f), new Vector3(0.15f, 0.14f, 0.42f), pantsColor);
-                CreatePartPrimitive("RightLeg", PrimitiveType.Cube, transform,
-                    new Vector3(0.11f, hipHeight - 0.04f, 0.20f), new Vector3(0.15f, 0.14f, 0.42f), pantsColor);
-                CreatePartPrimitive("LeftShin", PrimitiveType.Cube, transform,
-                    new Vector3(-0.11f, hipHeight * 0.48f, 0.38f), new Vector3(0.13f, hipHeight * 0.92f, 0.14f), pantsColor);
-                CreatePartPrimitive("RightShin", PrimitiveType.Cube, transform,
-                    new Vector3(0.11f, hipHeight * 0.48f, 0.38f), new Vector3(0.13f, hipHeight * 0.92f, 0.14f), pantsColor);
+                _body.PoseSeated(0.47f, 0f);
             }
             else
             {
-                CreatePartPrimitive("LeftLeg", PrimitiveType.Cube, transform,
-                    new Vector3(-0.11f, hipHeight * 0.5f, 0f), new Vector3(0.15f, hipHeight, 0.16f), pantsColor);
-                CreatePartPrimitive("RightLeg", PrimitiveType.Cube, transform,
-                    new Vector3(0.11f, hipHeight * 0.5f, 0f), new Vector3(0.15f, hipHeight, 0.16f), pantsColor);
+                _body.PoseStanding(0f, 0f, 0f);
             }
+
+            _torso = _body.torso;
+            _head = _body.head;
+            _leftArm = _body.armUpperL;
+            _rightArm = _body.armUpperR;
+
+            // The activity animations below swing the shoulders, so start them from a straight arm with a bent elbow.
+            _leftArm.localRotation = _rightArm.localRotation = Quaternion.identity;
+            float elbow = activity == NpcActivity.ReceptionIdle ? -22f : -48f;
+            _body.armLowerL.localRotation = _body.armLowerR.localRotation = Quaternion.Euler(elbow, 0f, 0f);
+            EnsureActivityProps();
         }
 
         private void EnsureActivityProps()
         {
-            if (activity == NpcActivity.ScrollingPhone && _phoneProp == null && _leftArm != null)
+            if (activity == NpcActivity.ScrollingPhone && _phoneProp == null && _body != null)
             {
                 GameObject phoneRoot = new GameObject("PhoneProp");
-                phoneRoot.transform.SetParent(_leftArm, false);
-                phoneRoot.transform.localPosition = new Vector3(0.03f, -0.49f, 0.08f);
+                phoneRoot.transform.SetParent(_body.handL, false);
+                phoneRoot.transform.localPosition = new Vector3(0.01f, -0.09f, 0.05f);
                 phoneRoot.transform.localRotation = Quaternion.Euler(28f, -15f, 0f);
                 _phoneProp = phoneRoot.transform;
 
@@ -489,11 +373,11 @@ namespace RivalFirms
                 }
             }
 
-            if (activity == NpcActivity.DrinkingCoffee && _coffeeMugProp == null && _rightArm != null)
+            if (activity == NpcActivity.DrinkingCoffee && _coffeeMugProp == null && _body != null)
             {
                 GameObject mugRoot = new GameObject("CoffeeMugProp");
-                mugRoot.transform.SetParent(_rightArm, false);
-                mugRoot.transform.localPosition = new Vector3(-0.02f, -0.49f, 0.08f);
+                mugRoot.transform.SetParent(_body.handR, false);
+                mugRoot.transform.localPosition = new Vector3(0f, -0.07f, 0.07f);
                 mugRoot.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 _coffeeMugProp = mugRoot.transform;
 
@@ -562,198 +446,17 @@ namespace RivalFirms
             }
         }
 
-        // ------------------------------------------------------------------
-        // Depth-Tested Billboard Nameplate ("{npcName} (npc)")
-        // ------------------------------------------------------------------
 
-        private void EnsureNameplate()
-        {
-            Transform existing = transform.Find("Nameplate");
-            if (existing != null)
-            {
-                _nameplateTextMesh = existing.GetComponent<TextMesh>();
-            }
 
-            float nameplateY = isSeated ? SeatedNameplateY : StandingNameplateY;
 
-            if (_nameplateTextMesh == null)
-            {
-                GameObject nameplateObj = new GameObject("Nameplate");
-                nameplateObj.transform.SetParent(transform, false);
-                nameplateObj.transform.localPosition = new Vector3(0f, nameplateY, 0f);
-                nameplateObj.transform.localRotation = Quaternion.identity;
-                nameplateObj.transform.localScale = Vector3.one;
 
-                _nameplateTextMesh = nameplateObj.AddComponent<TextMesh>();
-                _nameplateTextMesh.anchor = TextAnchor.MiddleCenter;
-                _nameplateTextMesh.alignment = TextAlignment.Center;
-                _nameplateTextMesh.characterSize = 0.06f;
-                _nameplateTextMesh.fontSize = 48;
-                _nameplateTextMesh.fontStyle = FontStyle.Bold;
-                _nameplateTextMesh.color = Color.white;
 
-                Font bodyFont = UiTheme.BodyFont;
-                if (bodyFont != null)
-                {
-                    _nameplateTextMesh.font = bodyFont;
-                }
-
-                MeshRenderer renderer = nameplateObj.GetComponent<MeshRenderer>();
-                Shader depthTestedShader = Shader.Find("RivalFirms/WorldTextDepthTested");
-                if (renderer != null && depthTestedShader != null)
-                {
-                    _nameplateMaterial = new Material(depthTestedShader);
-                    if (_nameplateTextMesh.font != null && _nameplateTextMesh.font.material != null)
-                    {
-                        _nameplateMaterial.mainTexture = _nameplateTextMesh.font.material.mainTexture;
-                    }
-                    _nameplateMaterial.color = Color.white;
-                    renderer.sharedMaterial = _nameplateMaterial;
-                }
-            }
-            else
-            {
-                _nameplateTextMesh.transform.localPosition = new Vector3(0f, nameplateY, 0f);
-            }
-
-            _nameplateTransform = _nameplateTextMesh.transform;
-            _nameplateRenderer = _nameplateTextMesh.GetComponent<MeshRenderer>();
-            RefreshNameplateText();
-        }
-
-        private void UpdateNameplate()
-        {
-            if (_nameplateTextMesh == null || _nameplateTransform == null)
-            {
-                return;
-            }
-
-            Camera viewerCam = ResolveViewerCamera();
-            if (viewerCam == null)
-            {
-                SetNameplateVisible(false);
-                return;
-            }
-
-            Vector3 toNameplate = _nameplateTransform.position - viewerCam.transform.position;
-            float maxDistSqr = maxNameplateDistance * maxNameplateDistance;
-            if (toNameplate.sqrMagnitude > maxDistSqr)
-            {
-                SetNameplateVisible(false);
-                return;
-            }
-
-            SetNameplateVisible(true);
-            RefreshNameplateText();
-
-            if (toNameplate.sqrMagnitude > 0.0001f)
-            {
-                // Unity TextMesh front faces -Z, so +Z points away from the viewer camera.
-                Quaternion targetRot = Quaternion.LookRotation(toNameplate.normalized, Vector3.up);
-                float lerpT = 1f - Mathf.Exp(-billboardLerpSpeed * Time.deltaTime);
-                _nameplateTransform.rotation = Quaternion.Slerp(_nameplateTransform.rotation, targetRot, lerpT);
-            }
-        }
-
-        private void RefreshNameplateText()
-        {
-            if (_nameplateTextMesh == null)
-            {
-                return;
-            }
-
-            string baseName = string.IsNullOrWhiteSpace(npcName) ? "Employee" : npcName.Trim();
-            string formatted = $"{baseName} (npc)";
-            if (!string.Equals(formatted, _lastDisplayedName, System.StringComparison.Ordinal))
-            {
-                _lastDisplayedName = formatted;
-                _nameplateTextMesh.text = formatted;
-            }
-        }
-
-        private Camera ResolveViewerCamera()
-        {
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            if (local != null)
-            {
-                if (_cachedLocalPlayer != local || _cachedLocalCamera == null)
-                {
-                    _cachedLocalPlayer = local;
-                    _cachedLocalCamera = local.GetComponentInChildren<Camera>(true);
-                }
-
-                if (_cachedLocalCamera != null && _cachedLocalCamera.enabled)
-                {
-                    return _cachedLocalCamera;
-                }
-            }
-
-            return Camera.main;
-        }
-
-        private void SetNameplateVisible(bool visible)
-        {
-            if (_isNameplateVisible == visible && _nameplateRenderer != null && _nameplateRenderer.enabled == visible)
-            {
-                return;
-            }
-
-            _isNameplateVisible = visible;
-            if (_nameplateRenderer != null)
-            {
-                _nameplateRenderer.enabled = visible;
-            }
-            else if (_nameplateTransform != null && _nameplateTransform != transform)
-            {
-                _nameplateTransform.gameObject.SetActive(visible);
-            }
-        }
 
         // ------------------------------------------------------------------
         // Helpers
         // ------------------------------------------------------------------
 
-        private static Transform FindChildRecursive(Transform root, string targetName)
-        {
-            if (root == null)
-            {
-                return null;
-            }
 
-            for (int i = 0; i < root.childCount; i++)
-            {
-                Transform child = root.GetChild(i);
-                if (child.name == targetName)
-                {
-                    return child;
-                }
-
-                Transform found = FindChildRecursive(child, targetName);
-                if (found != null)
-                {
-                    return found;
-                }
-            }
-
-            return null;
-        }
-
-        private static void StripCollidersRecursive(Transform root)
-        {
-            if (root == null)
-            {
-                return;
-            }
-
-            Collider[] colliders = root.GetComponentsInChildren<Collider>(true);
-            for (int i = 0; i < colliders.Length; i++)
-            {
-                if (colliders[i] != null)
-                {
-                    Destroy(colliders[i]);
-                }
-            }
-        }
 
         private static float SmoothStep01(float x)
         {

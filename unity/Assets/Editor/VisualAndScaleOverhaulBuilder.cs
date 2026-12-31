@@ -43,7 +43,6 @@ namespace RivalFirms.Editor
         private const string ElevatorsRootName = "OverhaulElevators";
         private const string SecretariesRootName = "OverhaulSecretaries";
 
-        private const string FlippedMarkerName = "__OverhaulFlipped180";
         private const float DropCeilingY = 2.95f;
         private const float CafeTableTargetScale = 1.06f;
 
@@ -309,7 +308,7 @@ namespace RivalFirms.Editor
             Transform artRoot = envGo.transform.Find("__ArtDirectionVisuals");
             if (artRoot == null) return (0, 0);
 
-            int flipped = 0;
+            int flipped = PropFacingAndMonitorWiring.ApplyFacing(scene);
             int scaled = 0;
 
             // Hide superseded ceiling grids and lobby/café FBXs that are replaced by Overhaul roots
@@ -357,18 +356,7 @@ namespace RivalFirms.Editor
 
                     string n = prop.name;
 
-                    // 1. Idempotent +180 deg Y flip for Blender -Y-forward assets that were facing backwards
-                    if (ShouldFlip180(n) && prop.Find(FlippedMarkerName) == null)
-                    {
-                        prop.localRotation = prop.localRotation * Quaternion.Euler(0f, 180f, 0f);
-                        GameObject marker = new GameObject(FlippedMarkerName);
-                        marker.transform.SetParent(prop, false);
-                        marker.hideFlags = HideFlags.HideInHierarchy;
-                        EditorUtility.SetDirty(prop);
-                        flipped++;
-                    }
-
-                    // 2. Idempotent cozy human-scale sizing (1.06x-1.12x)
+                    // Idempotent cozy human-scale sizing (1.06x-1.12x)
                     float targetScale = GetTargetFurnitureScale(n);
                     if (targetScale > 0f)
                     {
@@ -405,55 +393,6 @@ namespace RivalFirms.Editor
             }
 
             return (flipped, scaled);
-        }
-
-        private static bool ShouldFlip180(string propName)
-        {
-            // Monitors & workstations -> face the chair
-            if (propName.StartsWith("JMK_CRT_", StringComparison.Ordinal)
-                || propName == "JMK_BossSecRig"
-                || propName == "JMK_ITCRT"
-                || propName.StartsWith("CSN_QuadRig_", StringComparison.Ordinal)
-                || propName == "CSN_SecRig"
-                || propName == "CSN_ITRig")
-                return true;
-
-            // Office chairs -> face the desk
-            if (propName.StartsWith("JMK_Chair_", StringComparison.Ordinal)
-                || propName == "JMK_BossChair"
-                || propName.StartsWith("CSN_ErgoChair_", StringComparison.Ordinal)
-                || propName == "CSN_BossChair")
-                return true;
-
-            // Printers -> face the Trading Floor
-            if (propName == "JMK_Printer" || propName == "CSN_Printer")
-                return true;
-
-            // Breaker panels -> face into the Breaker Closet
-            if (propName == "JMK_BreakerPanel" || propName == "CSN_BreakerPanel")
-                return true;
-
-            // Saboteur & storage lockers -> face into Boss Office / room interior
-            if (propName == "CSN_SaboteurLocker"
-                || propName.StartsWith("CSN_StorageCabinet_", StringComparison.Ordinal)
-                || propName == "CSN_MailLocker"
-                || propName == "CSN_UtilityLocker")
-                return true;
-
-            // Wall-mounted / wall-backed furniture that faced into walls under Blender -Z export
-            if (propName.StartsWith("JMK_Filing_", StringComparison.Ordinal)
-                || propName == "JMK_UtilityCabinet"
-                || propName.StartsWith("JMK_ServerRack_", StringComparison.Ordinal)
-                || propName.StartsWith("CSN_ServerRack_", StringComparison.Ordinal)
-                || propName == "JMK_BreakroomSet"
-                || propName == "CSN_EspressoBreakBar"
-                || propName == "JMK_BossCouch"
-                || propName.StartsWith("JMK_Bookshelf_", StringComparison.Ordinal)
-                || propName == "JMK_MailShelf"
-                || propName == "JMK_Whiteboard")
-                return true;
-
-            return false;
         }
 
         private static float GetTargetFurnitureScale(string propName)

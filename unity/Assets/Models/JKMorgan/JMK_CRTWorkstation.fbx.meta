@@ -3,7 +3,37 @@ guid: 86538a6ddd25a486fa7c3440c1bbbc45
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_CobaltBlue
+    second: {fileID: 2100000, guid: 3fceeffe9e07b413db9aaf6239d15105, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_EmissiveCRT
+    second: {fileID: 2100000, guid: c6b8c342101fd4e31b767ee6b8d73d0d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_EmissiveGreen
+    second: {fileID: 2100000, guid: 8bb08c5f539554f5e894b6a5e1e3ec6d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_PlasticBeige
+    second: {fileID: 2100000, guid: ea1ddf231b0aa44bab54a7898aa70aca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_TrimDark
+    second: {fileID: 2100000, guid: d8215386ff54e472097320b553a6129f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_JMK_WhitePlaque
+    second: {fileID: 2100000, guid: 83287b9d4402642a290ef3c8459322ac, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

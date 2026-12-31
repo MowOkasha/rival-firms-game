@@ -3,7 +3,32 @@ guid: 434e04e9d8b644a2898bb27d9244319b
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_CreamStone
+    second: {fileID: 2100000, guid: b8a4e1a2a39394bfc8c45990f3e1388c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_DarkMetal
+    second: {fileID: 2100000, guid: 7a69c567a62814f0c9789bc18546853d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_DarkWood
+    second: {fileID: 2100000, guid: 16bccf559804140069c60b8c139355f2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_EmissiveScreen
+    second: {fileID: 2100000, guid: fce65cba3382c436fb91b14c2ff5894b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SHD_WarmWood
+    second: {fileID: 2100000, guid: 2237354cc6a2c46459aea5ef430b0b51, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

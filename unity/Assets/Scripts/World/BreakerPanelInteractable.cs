@@ -18,7 +18,10 @@ namespace RivalFirms
         [SyncVar(hook = nameof(OnPowerStateChanged))]
         public bool isPowerCut;
 
+        [SerializeField] public Renderer[] firmLightPanels = new Renderer[0];
+
         private float[] _originalIntensities;
+        private MaterialPropertyBlock _panelBlock;
         private bool _lightsResolved;
 
         private void Start()
@@ -165,6 +168,22 @@ namespace RivalFirms
 
         private void ApplyLightState(bool powerCut)
         {
+            _panelBlock ??= new MaterialPropertyBlock();
+            _panelBlock.Clear();
+            if (powerCut)
+            {
+                _panelBlock.SetColor("_BaseColor", new Color(0.16f, 0.16f, 0.15f));
+                _panelBlock.SetColor("_EmissionColor", Color.black);
+            }
+
+            foreach (Renderer panel in firmLightPanels)
+            {
+                if (panel != null)
+                {
+                    panel.SetPropertyBlock(powerCut ? _panelBlock : null);
+                }
+            }
+
             if (firmLights == null)
             {
                 return;

@@ -105,6 +105,9 @@ namespace RivalFirms
 
         private void Update()
         {
+            // Unity drops this when scripts reload during Play Mode, which made the steam throw every frame.
+            _propertyBlock ??= new MaterialPropertyBlock();
+
             float t = Time.time + _phaseOffset;
 
             switch (mode)
@@ -253,7 +256,7 @@ namespace RivalFirms
 
         private void UpdateCoffeeSteam(float t)
         {
-            if (_steamCubes == null)
+            if (_steamCubes == null || _steamRenderers == null)
             {
                 return;
             }

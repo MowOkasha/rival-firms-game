@@ -45,3 +45,30 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Context / Doc Reference:** `unity/Assets/Scripts/Market/MarketManager.cs`, `docs/05-market-and-intel.md`.
 - **Proposed Default:** Deliver tips to both firms during Milestone 2 (trading MVP), then consider making a percentage of tips firm-exclusive once IT Hacking / Rival Inbox Breach is implemented in Milestone 3.
 - **Owner Decision:**
+
+### [Q-004] Personal Pay: Salary & Employee of the Day
+- **Status:** Open
+- **Milestone / System:** Milestone 4 — Demotion & Cooked Books (`MarketManager.ServerRunPayroll`)
+- **Blocking:** No
+- **Question:** The docs mention salary and an "Employee of the Day" bonus but give no amounts. What should they be, and should personal pay be spendable?
+- **Context / Doc Reference:** `docs/03-roles-and-abilities.md`, `docs/06-economy-and-rules.md`.
+- **Proposed Default:** $1,000 per day for everyone except Interns, and $1,500 for each firm's top reported trader (forged receipts count until exposed; Bosses are not eligible). It is paid by corporate, so firm Net Worth does not change. It is shown on the HUD and as "Top Earner" at the end, and cannot be spent yet.
+- **Owner Decision:**
+
+### [Q-005] How Interns Catch a Saboteur
+- **Status:** Open
+- **Milestone / System:** Milestone 4 — Redemption (`BonkIdentityController`)
+- **Blocking:** No
+- **Question:** The docs say Interns can earn their job back by catching a rival Saboteur, but not how.
+- **Context / Doc Reference:** `docs/06-economy-and-rules.md`.
+- **Proposed Default:** Inside their own office, Interns can press `E` on anyone to check their ID (8 second cooldown). It works on rivals wearing a stolen or fake identity, or openly holding sabotage gear. The intruder drops the gear, loses the disguise and is sent back to their own office. The prompt looks the same for everyone so it never reveals a disguise.
+- **Owner Decision:**
+
+### [Q-006] Saboteur Kit Lasts One Day
+- **Status:** Open
+- **Milestone / System:** Milestone 3 — Boardroom Shop (`FirmSystemsManager`)
+- **Blocking:** No
+- **Question:** Should the $5k Saboteur Kit be bought again every day?
+- **Context / Doc Reference:** `docs/06-economy-and-rules.md` ("the Saboteur for the day").
+- **Proposed Default:** Yes. It expires when the workday ends, and one bought in the Boardroom is for the next day. It is always collected from the Boss Office locker.
+- **Owner Decision:**
