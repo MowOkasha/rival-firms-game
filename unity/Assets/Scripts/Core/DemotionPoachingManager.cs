@@ -1,0 +1,419 @@
+using System;
+using System.Collections.Generic;
+using Mirror;
+using UnityEngine;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Server-authoritative manager for Demotion (with loyal severance penalty),
+    /// Redemption / Reinstatement, and Rival Poaching ("Defect for Real" vs. "Double-Double Agent").
+    /// </summary>
+    public class DemotionPoachingManager : NetworkBehaviour
+    {
+        public const float LoyalSeveranceCost = 3000f;
+
+        public static DemotionPoachingManager Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+        }
+
+        // Server-only map of Intern netId -> Rival FirmId that sent a pending poach offer.
+        private readonly Dictionary<uint, FirmId> _pendingPoachOffers = new Dictionary<uint, FirmId>();
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning("[DemotionPoachingManager] Multiple instances detected; keeping latest.", this);
+            }
+
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        [Server]
+        public void ServerResetForNewMatch()
+        {
+            _pendingPoachOffers.Clear();
+        }
+
+        [Server]
+        public bool ServerDemotePlayer(NetworkedPlayerController boss, uint targetNetId, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (boss == null || boss.role != FirmRole.Boss)
+            {
+                feedback = "Only the Firm Boss can demote employees.";
+                return false;
+            }
+
+            if (boss.firmId != FirmId.FirmA && boss.firmId != FirmId.FirmB)
+            {
+                feedback = "You must belong to Firm A or Firm B.";
+                return false;
+            }
+
+            if (!TryFindPlayerByNetId(targetNetId, out NetworkedPlayerController target))
+            {
+                feedback = "Target employee not found.";
+                return false;
+            }
+
+            if (target == boss || target.role == FirmRole.Boss)
+            {
+                feedback = "Cannot demote the Firm Boss.";
+                return false;
+            }
+
+            if (target.firmId != boss.firmId)
+            {
+                feedback = "You can only demote employees in your own firm.";
+                return false;
+            }
+
+            if (target.role == FirmRole.Intern)
+            {
+                feedback = $"{target.displayName} is already an Intern.";
+                return false;
+            }
+
+            bool wasLoyal = SecretRoleManager.Instance == null
+                || SecretRoleManager.Instance.ServerIsPlayerLoyalToCurrentFirm(target);
+
+            bool severanceCharged = false;
+            if (wasLoyal && MarketManager.Instance != null)
+            {
+                severanceCharged = MarketManager.Instance.ServerDeductLiquidCash(boss.firmId, LoyalSeveranceCost);
+            }
+
+            target.role = FirmRole.Intern;
+
+            if (target.TryGetComponent(out PlayerInventory inventory))
+            {
+                if (inventory.visibleHandItem != ItemType.None && inventory.visibleHandItem != ItemType.Broom)
+                {
+                    inventory.ServerForceDropVisibleHand(target.transform.forward);
+                }
+
+                inventory.visibleHandItem = ItemType.Broom;
+            }
+
+            if (MarketManager.Instance != null)
+            {
+                MarketManager.Instance.ServerRecordDailyStat("demotion");
+            }
+
+            if (target.connectionToClient != null)
+            {
+                target.TargetTradeFeedback(
+                    target.connectionToClient,
+                    false,
+                    "You were demoted to Intern! Extinguish fires or repair breakers for redemption, or wait for a rival Poach offer.");
+            }
+
+            string targetLabel = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
+            if (wasLoyal)
+            {
+                feedback = severanceCharged
+                    ? $"Demoted {targetLabel} to Intern. They were LOYAL — paid ${LoyalSeveranceCost:N0} severance penalty!"
+                    : $"Demoted {targetLabel} to Intern. They were LOYAL (insufficient liquid cash for ${LoyalSeveranceCost:N0} severance penalty).";
+            }
+            else
+            {
+                feedback = $"Demoted {targetLabel} to Intern. Good instincts — no loyal severance penalty charged!";
+            }
+
+            return true;
+        }
+
+        [Server]
+        public bool ServerReinstatePlayer(NetworkedPlayerController target, string reason, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (target == null)
+            {
+                feedback = "Target player not found.";
+                return false;
+            }
+
+            if (target.role != FirmRole.Intern)
+            {
+                feedback = $"{target.displayName} is not currently an Intern.";
+                return false;
+            }
+
+            target.role = FirmRole.Analyst;
+            _pendingPoachOffers.Remove(target.netId);
+
+            if (target.TryGetComponent(out PlayerInventory inventory))
+            {
+                inventory.ServerConsumeVisibleHandItem(ItemType.Broom);
+            }
+
+            string cleanReason = string.IsNullOrWhiteSpace(reason) ? "Reinstated" : reason.Trim();
+            string targetLabel = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
+
+            if (target.connectionToClient != null)
+            {
+                target.TargetTradeFeedback(
+                    target.connectionToClient,
+                    true,
+                    $"Reinstated to Analyst! ({cleanReason})");
+            }
+
+            feedback = $"Reinstated {targetLabel} to Analyst ({cleanReason}).";
+            return true;
+        }
+
+        [Server]
+        public bool ServerSendPoachOffer(NetworkedPlayerController rivalBoss, uint targetInternNetId, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (rivalBoss == null || rivalBoss.role != FirmRole.Boss)
+            {
+                feedback = "Only the Firm Boss can send Poach offers.";
+                return false;
+            }
+
+            if (rivalBoss.firmId != FirmId.FirmA && rivalBoss.firmId != FirmId.FirmB)
+            {
+                feedback = "Invalid firm for Poach offer.";
+                return false;
+            }
+
+            if (!TryFindPlayerByNetId(targetInternNetId, out NetworkedPlayerController target))
+            {
+                feedback = "Target Intern not found.";
+                return false;
+            }
+
+            if (target.firmId == FirmId.None || target.firmId == rivalBoss.firmId)
+            {
+                feedback = "You can only poach an Intern from the opposing firm.";
+                return false;
+            }
+
+            if (target.role != FirmRole.Intern)
+            {
+                feedback = "Only demoted Interns can be poached.";
+                return false;
+            }
+
+            if (target.connectionToClient == null)
+            {
+                feedback = "Target Intern has no active client connection.";
+                return false;
+            }
+
+            _pendingPoachOffers[target.netId] = rivalBoss.firmId;
+            string bossName = string.IsNullOrWhiteSpace(rivalBoss.displayName) ? "Rival Boss" : rivalBoss.displayName;
+            TargetReceivePoachOffer(target.connectionToClient, rivalBoss.firmId, bossName);
+
+            string targetLabel = string.IsNullOrWhiteSpace(target.displayName) ? "Intern" : target.displayName;
+            feedback = $"Sent Poach offer to {targetLabel}!";
+            return true;
+        }
+
+        [Server]
+        public void ServerRespondToPoachOffer(NetworkedPlayerController intern, int choice)
+        {
+            if (intern == null)
+            {
+                return;
+            }
+
+            if (!_pendingPoachOffers.TryGetValue(intern.netId, out FirmId offeringFirm))
+            {
+                if (intern.connectionToClient != null)
+                {
+                    intern.TargetTradeFeedback(intern.connectionToClient, false, "No active poach offer to respond to.");
+                }
+                return;
+            }
+
+            _pendingPoachOffers.Remove(intern.netId);
+
+            if (choice == 0)
+            {
+                if (intern.connectionToClient != null)
+                {
+                    intern.TargetTradeFeedback(intern.connectionToClient, true, "Declined the rival Poach offer. Earn back your Boss's trust!");
+                }
+                return;
+            }
+
+            if (choice != 1 && choice != 2)
+            {
+                return;
+            }
+
+            FirmId originalFirm = intern.firmId;
+            intern.firmId = offeringFirm;
+            intern.role = FirmRole.Analyst;
+
+            if (intern.TryGetComponent(out PlayerInventory inventory))
+            {
+                inventory.ServerConsumeVisibleHandItem(ItemType.Broom);
+            }
+
+            if (choice == 1)
+            {
+                // Defect for Real: permanently switch allegiance to the offering firm.
+                if (SecretRoleManager.Instance != null)
+                {
+                    SecretRoleManager.Instance.ServerSetPlayerAllegiance(
+                        intern,
+                        isDoubleAgent: false,
+                        isDoubleDoubleAgent: false,
+                        trueFirm: offeringFirm,
+                        giveBurnerPhone: false);
+                }
+
+                if (intern.connectionToClient != null)
+                {
+                    intern.TargetTradeFeedback(
+                        intern.connectionToClient,
+                        true,
+                        $"Defected to {FormatFirm(offeringFirm)} as an Analyst!");
+                }
+            }
+            else
+            {
+                // Deep Cover ("Double-Double Agent"): join offering firm visibly, remain secretly loyal to originalFirm + receive Burner Phone.
+                if (SecretRoleManager.Instance != null)
+                {
+                    SecretRoleManager.Instance.ServerSetPlayerAllegiance(
+                        intern,
+                        isDoubleAgent: true,
+                        isDoubleDoubleAgent: true,
+                        trueFirm: originalFirm,
+                        giveBurnerPhone: true);
+                }
+
+                if (intern.connectionToClient != null)
+                {
+                    intern.TargetTradeFeedback(
+                        intern.connectionToClient,
+                        true,
+                        $"Joined {FormatFirm(offeringFirm)} as a DOUBLE-DOUBLE AGENT (secretly loyal to {FormatFirm(originalFirm)})! Press [B] for Burner Phone.");
+                }
+            }
+
+            ServerTeleportPlayerToFirmSpawn(intern, offeringFirm);
+
+            if (MarketManager.Instance != null)
+            {
+                MarketManager.Instance.ServerRecordDailyStat("poach");
+            }
+        }
+
+        [TargetRpc]
+        private void TargetReceivePoachOffer(NetworkConnectionToClient target, FirmId offeringFirm, string bossName)
+        {
+            if (PoachOfferUI.Instance != null)
+            {
+                PoachOfferUI.Instance.ShowOffer(offeringFirm, bossName);
+            }
+        }
+
+        [Server]
+        private void ServerTeleportPlayerToFirmSpawn(NetworkedPlayerController player, FirmId targetFirm)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            Transform spawn = FindSpawnTransformForFirm(targetFirm);
+            if (spawn == null)
+            {
+                return;
+            }
+
+            Vector3 pos = spawn.position;
+            Quaternion rot = spawn.rotation;
+
+            // Update server transform and command the owning client to safely teleport its CharacterController.
+            if (player.TryGetComponent(out CharacterController cc))
+            {
+                cc.enabled = false;
+                player.transform.SetPositionAndRotation(pos, rot);
+                cc.enabled = true;
+            }
+            else
+            {
+                player.transform.SetPositionAndRotation(pos, rot);
+            }
+
+            if (player.connectionToClient != null)
+            {
+                player.TargetTeleport(player.connectionToClient, pos, rot);
+            }
+        }
+
+        private static Transform FindSpawnTransformForFirm(FirmId firm)
+        {
+            string prefix = firm == FirmId.FirmB ? "Spawn_FirmB_" : "Spawn_FirmA_";
+            string tagMatch = firm == FirmId.FirmB ? "Spawn_FirmB" : "Spawn_FirmA";
+
+            Transform[] allTransforms = FindObjectsByType<Transform>();
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t == null)
+                {
+                    continue;
+                }
+
+                if (t.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(t.gameObject.tag, tagMatch, StringComparison.OrdinalIgnoreCase))
+                {
+                    return t;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool TryFindPlayerByNetId(uint netId, out NetworkedPlayerController player)
+        {
+            player = null;
+            if (netId == 0)
+            {
+                return false;
+            }
+
+            if (NetworkServer.spawned.TryGetValue(netId, out NetworkIdentity identity) && identity != null)
+            {
+                player = identity.GetComponent<NetworkedPlayerController>();
+                return player != null;
+            }
+
+            return false;
+        }
+
+        private static string FormatFirm(FirmId firm)
+        {
+            return firm switch
+            {
+                FirmId.FirmA => "Firm A",
+                FirmId.FirmB => "Firm B",
+                _ => "Corporate"
+            };
+        }
+    }
+}

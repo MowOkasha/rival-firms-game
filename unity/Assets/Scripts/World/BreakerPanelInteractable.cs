@@ -93,6 +93,11 @@ namespace RivalFirms
                     FirmSystemsManager.Instance.ServerSetPowerCut(ownerFirm, true);
                 }
 
+                if (MarketManager.Instance != null)
+                {
+                    MarketManager.Instance.ServerRecordDailyStat("breaker");
+                }
+
                 if (interactor.connectionToClient != null)
                 {
                     interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Power cut for {ownerFirm}!");
@@ -109,6 +114,11 @@ namespace RivalFirms
                 if (interactor.connectionToClient != null)
                 {
                     interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Power restored for {ownerFirm}!");
+                }
+
+                if (interactor.role == FirmRole.Intern && DemotionPoachingManager.Instance != null)
+                {
+                    DemotionPoachingManager.Instance.ServerReinstatePlayer(interactor, "Heroic office redemption!", out _);
                 }
             }
         }

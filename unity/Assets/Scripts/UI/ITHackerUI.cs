@@ -634,7 +634,7 @@ namespace RivalFirms
                 return;
             }
 
-            // Connected: Show Rival Firm's Live Inbox + Auto-Alert Countdown
+            // Connected: Show Rival Firm's Live Inbox + Auto-Alert Countdown + Audit Books for Scandal
             GUILayout.BeginHorizontal(_cardStyle);
             if (_connectedAlertSent)
             {
@@ -645,6 +645,15 @@ namespace RivalFirms
                 DrawBadge($"STEALTH WINDOW: {_connectedTimeRemaining:0.0}s BEFORE AUTO-ALERT", new Color(0.95f, 0.78f, 0.25f, 1f));
             }
             GUILayout.FlexibleSpace();
+            if (GUILayout.Button("AUDIT BOOKS FOR SCANDAL", _dangerBtnStyle, GUILayout.Width(220f), GUILayout.Height(28f)))
+            {
+                NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+                if (local != null)
+                {
+                    local.CmdAuditRivalBooks(rivalFirm);
+                }
+            }
+            GUILayout.Space(8f);
             if (GUILayout.Button("DISCONNECT", _dangerBtnStyle, GUILayout.Width(130f), GUILayout.Height(28f)))
             {
                 ResetHackSession();

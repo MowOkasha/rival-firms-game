@@ -97,6 +97,21 @@ namespace RivalFirms
                 MarketManager.Instance.ServerResetMarketForNewMatch();
                 MarketManager.Instance.ServerScheduleInitialTip(5f);
             }
+
+            if (FirmSystemsManager.Instance != null)
+            {
+                FirmSystemsManager.Instance.ServerResetForNewMatch();
+            }
+
+            if (DemotionPoachingManager.Instance != null)
+            {
+                DemotionPoachingManager.Instance.ServerResetForNewMatch();
+            }
+
+            if (SecretRoleManager.Instance != null)
+            {
+                SecretRoleManager.Instance.ServerAssignSecretRolesForMatch();
+            }
         }
 
         [Server]

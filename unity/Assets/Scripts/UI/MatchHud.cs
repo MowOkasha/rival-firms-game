@@ -15,7 +15,10 @@ namespace RivalFirms
         private const int MaxBoardroomTopTrades = 5;
 
         private readonly List<TradeRecord> _dayTradesBuffer = new List<TradeRecord>(32);
+        private readonly List<NetworkedPlayerController> _sameFirmStaffBuffer = new List<NetworkedPlayerController>(12);
+        private readonly List<NetworkedPlayerController> _rivalInternsBuffer = new List<NetworkedPlayerController>(12);
         private MatchPhase _lastObservedPhase = MatchPhase.Lobby;
+        private Vector2 _boardroomScrollPos;
 
         private bool _stylesInitialized;
         private Texture2D _barBgTex;
@@ -23,6 +26,10 @@ namespace RivalFirms
         private Texture2D _panelBgTex;
         private Texture2D _cardBgTex;
         private Texture2D _hostBtnTex;
+        private Texture2D _dangerBtnTex;
+        private Texture2D _poachBtnTex;
+        private Texture2D _scandalBannerTex;
+        private Texture2D _burnerBadgeTex;
         private Texture2D _takeoverBrightTex;
         private Texture2D _takeoverDarkTex;
 
@@ -33,6 +40,10 @@ namespace RivalFirms
         private GUIStyle _firmBStyle;
         private GUIStyle _roleStyle;
         private GUIStyle _hostBtnStyle;
+        private GUIStyle _dangerBtnStyle;
+        private GUIStyle _poachBtnStyle;
+        private GUIStyle _scandalBannerStyle;
+        private GUIStyle _burnerBadgeStyle;
         private GUIStyle _takeoverBrightStyle;
         private GUIStyle _takeoverDarkStyle;
         private GUIStyle _panelStyle;
@@ -50,6 +61,10 @@ namespace RivalFirms
             DestroyTexture(ref _panelBgTex);
             DestroyTexture(ref _cardBgTex);
             DestroyTexture(ref _hostBtnTex);
+            DestroyTexture(ref _dangerBtnTex);
+            DestroyTexture(ref _poachBtnTex);
+            DestroyTexture(ref _scandalBannerTex);
+            DestroyTexture(ref _burnerBadgeTex);
             DestroyTexture(ref _takeoverBrightTex);
             DestroyTexture(ref _takeoverDarkTex);
         }
@@ -94,9 +109,13 @@ namespace RivalFirms
             EnsureStyles();
 
             DrawTopHudBar(match);
+            DrawScandalHeadlineBanner();
+            DrawBurnerPhoneBadge();
 
             bool terminalOpen = (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
-                || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen);
+                || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen)
+                || (PoachOfferUI.Instance != null && PoachOfferUI.Instance.IsOpen)
+                || (BurnerPhoneUI.Instance != null && BurnerPhoneUI.Instance.IsOpen);
             if (match.currentPhase == MatchPhase.Boardroom && !terminalOpen)
             {
                 DrawBoardroomOverlay(match);
@@ -114,7 +133,7 @@ namespace RivalFirms
             FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
 
-            const float barWidth = 640f;
+            const float barWidth = 680f;
             float barHeight = 82f;
             bool canTakeover = CanExecuteHostileTakeover(match, market, local, firmA, firmB);
             bool showLobbyStart = NetworkServer.active && match.currentPhase == MatchPhase.Lobby;
@@ -140,6 +159,15 @@ namespace RivalFirms
             GUILayout.Space(12f);
             GUILayout.Label(timerText, _timerStyle);
             GUILayout.FlexibleSpace();
+
+            if (NetworkServer.active && local != null)
+            {
+                if (GUILayout.Button("[Dev] Test Double Agent", _poachBtnStyle, GUILayout.Width(156f), GUILayout.Height(24f)))
+                {
+                    local.CmdDevToggleDoubleAgent();
+                }
+                GUILayout.Space(6f);
+            }
 
             if (NetworkServer.active && (match.currentPhase == MatchPhase.Workday || match.currentPhase == MatchPhase.Boardroom))
             {
@@ -185,22 +213,54 @@ namespace RivalFirms
             GUILayout.EndArea();
         }
 
+        private void DrawScandalHeadlineBanner()
+        {
+            MarketManager market = MarketManager.Instance;
+            if (market == null || market.ScandalBannerUntil <= Time.time || string.IsNullOrEmpty(market.LastScandalHeadline))
+            {
+                return;
+            }
+
+            float width = Mathf.Clamp(Screen.width * 0.72f, 560f, 880f);
+            Rect bannerRect = new Rect((Screen.width - width) * 0.5f, 102f, width, 38f);
+            GUI.Box(bannerRect, market.LastScandalHeadline, _scandalBannerStyle);
+        }
+
+        private void DrawBurnerPhoneBadge()
+        {
+            if (SecretRoleManager.Instance == null || !SecretRoleManager.Instance.LocalHasBurnerAccess)
+            {
+                return;
+            }
+
+            string badgeText = SecretRoleManager.Instance.LocalIsDoubleDoubleAgent
+                ? "[B] Burner Phone (Double-Double Agent)"
+                : (SecretRoleManager.Instance.LocalIsDoubleAgent ? "[B] Burner Phone (Double Agent)" : "[B] Burner Phone");
+
+            const float width = 270f;
+            const float height = 28f;
+            Rect badgeRect = new Rect(Screen.width - width - 14f, 12f, width, height);
+            GUI.Box(badgeRect, badgeText, _burnerBadgeStyle);
+        }
+
         private void DrawBoardroomOverlay(MatchLoopManager match)
         {
             MarketManager market = MarketManager.Instance;
             FirmFinanceState firmA = market != null ? market.GetFirmFinance(FirmId.FirmA) : default;
             FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
 
-            float width = Mathf.Clamp(Screen.width * 0.66f, 600f, 800f);
-            float height = 520f;
-            Rect panelRect = new Rect((Screen.width - width) * 0.5f, 114f, width, height);
+            float width = Mathf.Clamp(Screen.width * 0.70f, 620f, 840f);
+            float height = Mathf.Clamp(Screen.height - 150f, 440f, 640f);
+            Rect panelRect = new Rect((Screen.width - width) * 0.5f, 146f, width, height);
 
             GUI.Box(panelRect, GUIContent.none, _panelStyle);
             GUILayout.BeginArea(new Rect(panelRect.x + 18f, panelRect.y + 14f, panelRect.width - 36f, panelRect.height - 28f));
 
             GUILayout.Label($"BOARDROOM — DAY {match.currentDay} CLOSING SUMMARY", _overlayTitleStyle);
             GUILayout.Label($"Next workday begins in {FormatTimer(match.phaseTimeRemaining)}", _overlaySubtitleStyle);
-            GUILayout.Space(10f);
+            GUILayout.Space(8f);
+
+            _boardroomScrollPos = GUILayout.BeginScrollView(_boardroomScrollPos);
 
             // Firm A & Firm B P/L cards side-by-side
             GUILayout.BeginHorizontal();
@@ -209,7 +269,7 @@ namespace RivalFirms
             DrawFirmDaySummaryCard("FIRM B", firmB, new Color(1f, 0.45f, 0.45f, 1f));
             GUILayout.EndHorizontal();
 
-            GUILayout.Space(12f);
+            GUILayout.Space(10f);
 
             // Top Trades of the Day
             GUILayout.Label($"TOP TRADES OF DAY {match.currentDay}", _sectionHeaderStyle);
@@ -238,7 +298,128 @@ namespace RivalFirms
             GUILayout.Space(10f);
             DrawBoardroomShopSection();
 
+            GUILayout.Space(10f);
+            DrawBoardroomHrAndPoachingSection();
+
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        private void DrawBoardroomHrAndPoachingSection()
+        {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (local == null || local.role != FirmRole.Boss || (local.firmId != FirmId.FirmA && local.firmId != FirmId.FirmB))
+            {
+                return;
+            }
+
+            PopulateHrAndPoachingLists(local);
+
+            GUILayout.Label("HR & POACHING (BOSS CONTROLS)", _sectionHeaderStyle);
+            GUILayout.BeginVertical(_cardStyle);
+
+            GUILayout.Label("Your Firm Staff (Demoting a loyal employee incurs a $3,000 severance penalty):", _noteStyle);
+            GUILayout.Space(4f);
+
+            if (_sameFirmStaffBuffer.Count == 0)
+            {
+                GUILayout.Label("No other employees currently in your firm.", _bodyStyle);
+            }
+            else
+            {
+                for (int i = 0; i < _sameFirmStaffBuffer.Count; i++)
+                {
+                    NetworkedPlayerController staff = _sameFirmStaffBuffer[i];
+                    if (staff == null)
+                    {
+                        continue;
+                    }
+
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label($"{staff.displayName}  ({FormatRoleLabel(staff.role)})", _bodyStyle);
+                    GUILayout.FlexibleSpace();
+
+                    if (staff.role == FirmRole.Intern)
+                    {
+                        if (GUILayout.Button("Reinstate", _hostBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
+                        {
+                            local.CmdReinstatePlayer(staff.netId);
+                        }
+                    }
+                    else
+                    {
+                        if (GUILayout.Button("Demote", _dangerBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
+                        {
+                            local.CmdDemotePlayer(staff.netId);
+                        }
+                    }
+
+                    GUILayout.EndHorizontal();
+                    GUILayout.Space(3f);
+                }
+            }
+
+            GUILayout.Space(8f);
+            GUILayout.Label("Opposing Firm Interns (Poaching Pool):", _noteStyle);
+            GUILayout.Space(4f);
+
+            if (_rivalInternsBuffer.Count == 0)
+            {
+                GUILayout.Label("No opposing firm Interns available to poach right now.", _bodyStyle);
+            }
+            else
+            {
+                for (int i = 0; i < _rivalInternsBuffer.Count; i++)
+                {
+                    NetworkedPlayerController intern = _rivalInternsBuffer[i];
+                    if (intern == null)
+                    {
+                        continue;
+                    }
+
+                    GUILayout.BeginHorizontal();
+                    string rivalTag = intern.firmId == FirmId.FirmA ? "Firm A" : "Firm B";
+                    GUILayout.Label($"[{rivalTag}] {intern.displayName}  (Intern)", _bodyStyle);
+                    GUILayout.FlexibleSpace();
+                    if (GUILayout.Button("Poach", _poachBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
+                    {
+                        local.CmdSendPoachOffer(intern.netId);
+                    }
+                    GUILayout.EndHorizontal();
+                    GUILayout.Space(3f);
+                }
+            }
+
+            GUILayout.EndVertical();
+        }
+
+        private void PopulateHrAndPoachingLists(NetworkedPlayerController localBoss)
+        {
+            _sameFirmStaffBuffer.Clear();
+            _rivalInternsBuffer.Clear();
+
+            NetworkedPlayerController[] allPlayers = FindObjectsByType<NetworkedPlayerController>();
+            for (int i = 0; i < allPlayers.Length; i++)
+            {
+                NetworkedPlayerController candidate = allPlayers[i];
+                if (candidate == null || candidate == localBoss)
+                {
+                    continue;
+                }
+
+                if (candidate.firmId == localBoss.firmId)
+                {
+                    if (candidate.role != FirmRole.Boss)
+                    {
+                        _sameFirmStaffBuffer.Add(candidate);
+                    }
+                }
+                else if ((candidate.firmId == FirmId.FirmA || candidate.firmId == FirmId.FirmB)
+                    && candidate.role == FirmRole.Intern)
+                {
+                    _rivalInternsBuffer.Add(candidate);
+                }
+            }
         }
 
         private void DrawBoardroomShopSection()
@@ -495,6 +676,10 @@ namespace RivalFirms
             _panelBgTex = MakeSolidTexture(new Color(0.09f, 0.11f, 0.15f, 0.96f));
             _cardBgTex = MakeSolidTexture(new Color(0.14f, 0.17f, 0.22f, 1f));
             _hostBtnTex = MakeSolidTexture(new Color(0.20f, 0.45f, 0.75f, 1f));
+            _dangerBtnTex = MakeSolidTexture(new Color(0.70f, 0.18f, 0.18f, 1f));
+            _poachBtnTex = MakeSolidTexture(new Color(0.52f, 0.24f, 0.68f, 1f));
+            _scandalBannerTex = MakeSolidTexture(new Color(0.74f, 0.10f, 0.10f, 0.96f));
+            _burnerBadgeTex = MakeSolidTexture(new Color(0.14f, 0.12f, 0.22f, 0.90f));
             _takeoverBrightTex = MakeSolidTexture(new Color(0.88f, 0.18f, 0.12f, 1f));
             _takeoverDarkTex = MakeSolidTexture(new Color(0.55f, 0.10f, 0.08f, 1f));
 
@@ -538,6 +723,27 @@ namespace RivalFirms
             _roleStyle.normal.textColor = new Color(0.88f, 0.92f, 0.96f, 1f);
 
             _hostBtnStyle = CreateButtonStyle(_hostBtnTex, 12, FontStyle.Bold);
+            _dangerBtnStyle = CreateButtonStyle(_dangerBtnTex, 12, FontStyle.Bold);
+            _poachBtnStyle = CreateButtonStyle(_poachBtnTex, 12, FontStyle.Bold);
+
+            _scandalBannerStyle = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 15,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _scandalBannerStyle.normal.background = _scandalBannerTex;
+            _scandalBannerStyle.normal.textColor = new Color(1f, 0.94f, 0.52f, 1f);
+
+            _burnerBadgeStyle = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _burnerBadgeStyle.normal.background = _burnerBadgeTex;
+            _burnerBadgeStyle.normal.textColor = new Color(0.84f, 0.72f, 1f, 1f);
+
             _takeoverBrightStyle = CreateButtonStyle(_takeoverBrightTex, 14, FontStyle.Bold);
             _takeoverDarkStyle = CreateButtonStyle(_takeoverDarkTex, 14, FontStyle.Bold);
 

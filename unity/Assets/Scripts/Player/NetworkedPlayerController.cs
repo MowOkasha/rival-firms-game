@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -133,7 +134,9 @@ namespace RivalFirms
         public bool CanControlCharacter =>
             _cursorLocked &&
             !IsAnyUiModalOpen &&
-            (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen);
+            (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen) &&
+            (PoachOfferUI.Instance == null || !PoachOfferUI.Instance.IsOpen) &&
+            (BurnerPhoneUI.Instance == null || !BurnerPhoneUI.Instance.IsOpen);
 
         /// <summary>
         /// Applies an external knockback velocity impulse (e.g. from Boss Slap) blended smoothly into movement.
@@ -787,6 +790,181 @@ namespace RivalFirms
 
             FirmSystemsManager.Instance.ServerTraceAndKickHacker(firmId);
             TargetTradeFeedback(connectionToClient, true, "Intruder traced and kicked from firm network!");
+        }
+
+        [Command]
+        public void CmdAuditRivalBooks(FirmId targetFirm)
+        {
+            if (MarketManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Market system is not available.");
+                return;
+            }
+
+            if (role != FirmRole.ITHacker && role != FirmRole.Boss)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Only IT/Hacker (or Boss) can audit rival books.");
+                return;
+            }
+
+            bool leaked = MarketManager.Instance.ServerAuditAndLeakScandal(this, targetFirm, out string feedback);
+            TargetTradeFeedback(connectionToClient, leaked, feedback);
+        }
+
+        [Command]
+        public void CmdSendBurnerMessage(string message)
+        {
+            if (SecretRoleManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Burner network unavailable.");
+                return;
+            }
+
+            SecretRoleManager.Instance.ServerSendBurnerMessage(this, message);
+        }
+
+        [Command]
+        public void CmdToggleBurnerSilent()
+        {
+            if (SecretRoleManager.Instance == null)
+            {
+                return;
+            }
+
+            SecretRoleManager.Instance.ServerToggleBurnerSilent(this);
+        }
+
+        [Command]
+        public void CmdDemotePlayer(uint targetNetId)
+        {
+            if (DemotionPoachingManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "HR & Poaching manager is not available.");
+                return;
+            }
+
+            bool ok = DemotionPoachingManager.Instance.ServerDemotePlayer(this, targetNetId, out string feedback);
+            TargetTradeFeedback(connectionToClient, ok, feedback);
+        }
+
+        [Command]
+        public void CmdReinstatePlayer(uint targetNetId)
+        {
+            if (DemotionPoachingManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "HR & Poaching manager is not available.");
+                return;
+            }
+
+            if (role != FirmRole.Boss)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Only the Firm Boss can reinstate Interns.");
+                return;
+            }
+
+            if (!NetworkServer.spawned.TryGetValue(targetNetId, out NetworkIdentity targetIdentity) || targetIdentity == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Target player not found.");
+                return;
+            }
+
+            NetworkedPlayerController target = targetIdentity.GetComponent<NetworkedPlayerController>();
+            if (target == null || target.firmId != firmId)
+            {
+                TargetTradeFeedback(connectionToClient, false, "You can only reinstate Interns in your own firm.");
+                return;
+            }
+
+            bool ok = DemotionPoachingManager.Instance.ServerReinstatePlayer(target, "Reinstated by Boss", out string feedback);
+            TargetTradeFeedback(connectionToClient, ok, feedback);
+        }
+
+        [Command]
+        public void CmdSendPoachOffer(uint targetNetId)
+        {
+            if (DemotionPoachingManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "HR & Poaching manager is not available.");
+                return;
+            }
+
+            bool ok = DemotionPoachingManager.Instance.ServerSendPoachOffer(this, targetNetId, out string feedback);
+            TargetTradeFeedback(connectionToClient, ok, feedback);
+        }
+
+        [Command]
+        public void CmdRespondToPoachOffer(int choice)
+        {
+            if (DemotionPoachingManager.Instance == null)
+            {
+                return;
+            }
+
+            DemotionPoachingManager.Instance.ServerRespondToPoachOffer(this, choice);
+        }
+
+        [Command]
+        public void CmdDevToggleDoubleAgent()
+        {
+            if (!NetworkServer.active || SecretRoleManager.Instance == null)
+            {
+                return;
+            }
+
+            // Restrict dev toggle to host connection for solo testing.
+            if (connectionToClient != NetworkServer.localConnection)
+            {
+                return;
+            }
+
+            bool currentlyLoyal = SecretRoleManager.Instance.ServerIsPlayerLoyalToCurrentFirm(this);
+            FirmId oppositeFirm = firmId == FirmId.FirmA ? FirmId.FirmB : FirmId.FirmA;
+
+            if (currentlyLoyal)
+            {
+                SecretRoleManager.Instance.ServerSetPlayerAllegiance(
+                    this,
+                    isDoubleAgent: true,
+                    isDoubleDoubleAgent: false,
+                    trueFirm: oppositeFirm,
+                    giveBurnerPhone: true);
+                TargetTradeFeedback(connectionToClient, true, $"[Dev] Double Agent ENABLED (True Allegiance: {oppositeFirm}). Press [B] for Burner Phone!");
+            }
+            else
+            {
+                SecretRoleManager.Instance.ServerSetPlayerAllegiance(
+                    this,
+                    isDoubleAgent: false,
+                    isDoubleDoubleAgent: false,
+                    trueFirm: firmId,
+                    giveBurnerPhone: false);
+                TargetTradeFeedback(connectionToClient, true, "[Dev] Double Agent DISABLED (Restored loyal allegiance).");
+            }
+        }
+
+        [TargetRpc]
+        public void TargetTeleport(NetworkConnectionToClient target, Vector3 pos, Quaternion rot)
+        {
+            StartCoroutine(TeleportNextFrameRoutine(pos, rot));
+        }
+
+        private IEnumerator TeleportNextFrameRoutine(Vector3 pos, Quaternion rot)
+        {
+            if (_characterController != null)
+            {
+                _characterController.enabled = false;
+            }
+
+            _verticalVelocity = 0f;
+            _externalVelocity = Vector3.zero;
+            transform.SetPositionAndRotation(pos, rot);
+
+            yield return null;
+
+            if (_characterController != null)
+            {
+                _characterController.enabled = true;
+            }
         }
 
         [TargetRpc]

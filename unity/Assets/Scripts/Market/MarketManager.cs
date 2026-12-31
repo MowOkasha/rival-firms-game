@@ -16,6 +16,9 @@ namespace RivalFirms
         public const float AnalystMaxTradeAmount = 5000f;
         public const float BossMegaBetMaxAmount = 25000f;
         public const float HostileTakeoverNetWorthThreshold = 20000f;
+        public const float ScandalEquityPenalty = 20000f;
+        public const float CookedBooksFakeAmount = 5000f;
+        public const float ScandalBannerDurationSeconds = 10f;
         public const float MinStockPrice = 1f;
 
         public static MarketManager Instance { get; private set; }
@@ -49,6 +52,9 @@ namespace RivalFirms
         public event Action OnEmailsUpdated;
         public event Action OnTradesUpdated;
 
+        public string LastScandalHeadline { get; private set; } = string.Empty;
+        public float ScandalBannerUntil { get; private set; }
+
         private struct PendingMarketEvent
         {
             public int stockIndex;
@@ -63,6 +69,14 @@ namespace RivalFirms
         private float _nextEventTimer;
         private int _nextEmailId = 1;
         private int _nextTradeRecordId = 1;
+
+        // Server-only daily drama counters for the Rich Daily Digest.
+        private int _breakerCutsToday;
+        private int _firesToday;
+        private int _cookedBooksToday;
+        private int _demotionsToday;
+        private int _poachesToday;
+        private int _scandalsToday;
 
         private void Awake()
         {
@@ -178,6 +192,9 @@ namespace RivalFirms
             _nextEventTimer = UnityEngine.Random.Range(minEventInterval, maxEventInterval);
             _nextEmailId = 1;
             _nextTradeRecordId = 1;
+            ResetDailyStatCounters();
+            LastScandalHeadline = string.Empty;
+            ScandalBannerUntil = 0f;
 
             Stocks.Clear();
             for (int i = 0; i < stockDefinitions.Length; i++)
@@ -257,7 +274,10 @@ namespace RivalFirms
                     $"Good morning {firmLabel}!\n" +
                     $"Yesterday (Day {previousDay}) Net Worth Change: {deltaSign}${Mathf.Abs(delta):N0} (Current Net Worth: ${finance.netWorth:N0}).\n" +
                     $"Liquid Cash: ${finance.liquidCash:N0} | Portfolio Value: ${finance.stockValuation:N0}.\n" +
-                    $"Activity Recap: {firmTrades} trades executed ({megaBets} Boss Mega-Bets). Stay sharp on the floor!";
+                    $"Activity Recap: {firmTrades} trades executed ({megaBets} Boss Mega-Bets).\n" +
+                    $"Office Drama Recap: {_breakerCutsToday} breaker cut(s), {_firesToday} breakroom fire(s), " +
+                    $"{_cookedBooksToday} suspicious printed receipt(s), {_demotionsToday} demotion(s), " +
+                    $"{_poachesToday} rival poach(es), {_scandalsToday} market scandal(s). Stay sharp on the floor!";
 
                 Emails.Add(new MarketEmail
                 {
@@ -276,6 +296,164 @@ namespace RivalFirms
                     relatedTicker = string.Empty
                 });
             }
+
+            ResetDailyStatCounters();
+        }
+
+        [Server]
+        public void ServerRecordDailyStat(string statKey)
+        {
+            if (string.IsNullOrWhiteSpace(statKey))
+            {
+                return;
+            }
+
+            switch (statKey.Trim().ToLowerInvariant())
+            {
+                case "breaker":
+                    _breakerCutsToday++;
+                    break;
+                case "fire":
+                    _firesToday++;
+                    break;
+                case "cooked":
+                    _cookedBooksToday++;
+                    break;
+                case "demotion":
+                    _demotionsToday++;
+                    break;
+                case "poach":
+                    _poachesToday++;
+                    break;
+                case "scandal":
+                    _scandalsToday++;
+                    break;
+            }
+        }
+
+        [Server]
+        public bool ServerCookTheBooks(NetworkedPlayerController player, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (player == null)
+            {
+                feedback = "Invalid player.";
+                return false;
+            }
+
+            if (player.firmId != FirmId.FirmA && player.firmId != FirmId.FirmB)
+            {
+                feedback = "You must belong to Firm A or Firm B to print trade receipts.";
+                return false;
+            }
+
+            if (player.role == FirmRole.Intern || player.role == FirmRole.Unassigned)
+            {
+                feedback = "Interns cannot access the Printer Corner.";
+                return false;
+            }
+
+            if (Stocks.Count == 0)
+            {
+                feedback = "Market tickers are not initialized.";
+                return false;
+            }
+
+            int stockIndex = UnityEngine.Random.Range(0, Stocks.Count);
+            StockState stock = Stocks[stockIndex];
+            int fakeShares = Mathf.Max(1, Mathf.FloorToInt(CookedBooksFakeAmount / Mathf.Max(MinStockPrice, stock.currentPrice)));
+            int dayNumber = MatchLoopManager.Instance != null ? MatchLoopManager.Instance.currentDay : 1;
+
+            // Forged trade adds $0 real cash to the firm, but inflates the Performance Board and leaves a scandal trail!
+            TradeLog.Add(new TradeRecord
+            {
+                recordId = _nextTradeRecordId++,
+                firmId = player.firmId,
+                playerName = string.IsNullOrWhiteSpace(player.displayName) ? "Employee" : player.displayName,
+                ticker = stock.ticker,
+                isBuy = true,
+                dollarAmount = CookedBooksFakeAmount,
+                shares = fakeShares,
+                dayNumber = dayNumber,
+                isMegaBet = false,
+                isForged = true,
+                isScandalLeaked = false
+            });
+
+            _cookedBooksToday++;
+            feedback = $"Cooked the books! Printed forged ${CookedBooksFakeAmount:N0} {stock.ticker} BUY receipt (+$0 real cash).";
+            return true;
+        }
+
+        [Server]
+        public bool ServerAuditAndLeakScandal(NetworkedPlayerController auditor, FirmId targetFirm, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (auditor == null)
+            {
+                feedback = "Invalid auditor.";
+                return false;
+            }
+
+            int firmIndex = GetFirmIndex(targetFirm);
+            if (firmIndex < 0 || firmIndex >= FirmFinances.Count)
+            {
+                feedback = "Invalid target firm to audit.";
+                return false;
+            }
+
+            int forgedFound = 0;
+            for (int i = 0; i < TradeLog.Count; i++)
+            {
+                TradeRecord record = TradeLog[i];
+                if (record.firmId == targetFirm && record.isForged && !record.isScandalLeaked)
+                {
+                    record.isScandalLeaked = true;
+                    TradeLog[i] = record;
+                    forgedFound++;
+                }
+            }
+
+            if (forgedFound == 0)
+            {
+                feedback = $"Audit clean — no un-leaked forged trades found in {targetFirm}'s books.";
+                return false;
+            }
+
+            FirmFinanceState finance = FirmFinances[firmIndex];
+            finance.baseEquity -= ScandalEquityPenalty;
+            RecalculateFirmTotals(ref finance);
+            FirmFinances[firmIndex] = finance;
+
+            _scandalsToday++;
+            RpcAnnounceScandal(targetFirm, -ScandalEquityPenalty);
+            ServerCheckEarlyWinConditions();
+
+            string firmLabel = targetFirm == FirmId.FirmA ? "Firm A" : "Firm B";
+            feedback = $"SCANDAL LEAKED! Exposed {forgedFound} forged trade(s) on {firmLabel} (-${ScandalEquityPenalty:N0} Equity)!";
+            return true;
+        }
+
+        [ClientRpc]
+        private void RpcAnnounceScandal(FirmId targetFirm, float equityDelta)
+        {
+            string firmLabel = targetFirm == FirmId.FirmA ? "FIRM A" : (targetFirm == FirmId.FirmB ? "FIRM B" : "CORPORATE");
+            string sign = equityDelta < 0f ? "-" : "+";
+            LastScandalHeadline = $"BREAKING SCANDAL: {firmLabel} CAUGHT COOKING THE BOOKS! ({sign}${Mathf.Abs(equityDelta):N0} EQUITY)";
+            ScandalBannerUntil = Time.time + ScandalBannerDurationSeconds;
+        }
+
+        [Server]
+        private void ResetDailyStatCounters()
+        {
+            _breakerCutsToday = 0;
+            _firesToday = 0;
+            _cookedBooksToday = 0;
+            _demotionsToday = 0;
+            _poachesToday = 0;
+            _scandalsToday = 0;
         }
 
         [Server]

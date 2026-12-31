@@ -121,6 +121,11 @@ namespace RivalFirms
             if (!isOnFire && held == ItemType.Lighter)
             {
                 isOnFire = true;
+                if (MarketManager.Instance != null)
+                {
+                    MarketManager.Instance.ServerRecordDailyStat("fire");
+                }
+
                 if (interactor.connectionToClient != null)
                 {
                     interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Started a Breakroom fire in {ownerFirm}!");
@@ -136,6 +141,11 @@ namespace RivalFirms
                     if (interactor.connectionToClient != null)
                     {
                         interactor.TargetTradeFeedback(interactor.connectionToClient, true, "Breakroom fire extinguished!");
+                    }
+
+                    if (interactor.role == FirmRole.Intern && DemotionPoachingManager.Instance != null)
+                    {
+                        DemotionPoachingManager.Instance.ServerReinstatePlayer(interactor, "Heroic office redemption!", out _);
                     }
                 }
                 else if (interactor.connectionToClient != null)

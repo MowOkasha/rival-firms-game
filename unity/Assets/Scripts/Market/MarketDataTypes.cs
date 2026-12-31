@@ -110,5 +110,6 @@ namespace RivalFirms
         public int dayNumber;
         public bool isMegaBet;
         public bool isForged;
+        public bool isScandalLeaked;
     }
 }
