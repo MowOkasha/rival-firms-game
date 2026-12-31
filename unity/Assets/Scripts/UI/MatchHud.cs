@@ -11,8 +11,18 @@ namespace RivalFirms
     /// </summary>
     public class MatchHud : MonoBehaviour
     {
+        public static MatchHud Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+        }
+
         private const float HostileTakeoverThreshold = 20000f;
         private const int MaxBoardroomTopTrades = 5;
+
+        public bool IsBoardroomPanelOpen { get; private set; }
 
         private readonly List<TradeRecord> _dayTradesBuffer = new List<TradeRecord>(32);
         private readonly List<NetworkedPlayerController> _sameFirmStaffBuffer = new List<NetworkedPlayerController>(12);
@@ -32,6 +42,8 @@ namespace RivalFirms
         private Texture2D _burnerBadgeTex;
         private Texture2D _takeoverBrightTex;
         private Texture2D _takeoverDarkTex;
+        private Texture2D _standupBannerTex;
+        private Texture2D _saboteurBtnTex;
 
         private GUIStyle _barStyle;
         private GUIStyle _phaseStyle;
@@ -42,7 +54,9 @@ namespace RivalFirms
         private GUIStyle _hostBtnStyle;
         private GUIStyle _dangerBtnStyle;
         private GUIStyle _poachBtnStyle;
+        private GUIStyle _saboteurBtnStyle;
         private GUIStyle _scandalBannerStyle;
+        private GUIStyle _standupBannerStyle;
         private GUIStyle _burnerBadgeStyle;
         private GUIStyle _takeoverBrightStyle;
         private GUIStyle _takeoverDarkStyle;
@@ -54,8 +68,57 @@ namespace RivalFirms
         private GUIStyle _bodyStyle;
         private GUIStyle _noteStyle;
 
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning("[MatchHud] Multiple MatchHud instances detected; keeping latest.", this);
+            }
+
+            Instance = this;
+        }
+
+        public void SetBoardroomPanelOpen(bool open)
+        {
+            if (IsBoardroomPanelOpen == open)
+            {
+                return;
+            }
+
+            IsBoardroomPanelOpen = open;
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (local == null)
+            {
+                return;
+            }
+
+            if (open)
+            {
+                local.SetCursorLocked(false);
+            }
+            else
+            {
+                bool otherModalOpen = NetworkedPlayerController.IsAnyUiModalOpen
+                    || (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
+                    || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen)
+                    || (PoachOfferUI.Instance != null && PoachOfferUI.Instance.IsOpen)
+                    || (BurnerPhoneUI.Instance != null && BurnerPhoneUI.Instance.IsOpen)
+                    || (MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.MatchOver);
+
+                if (!otherModalOpen)
+                {
+                    local.SetCursorLocked(true);
+                }
+            }
+        }
+
         private void OnDestroy()
         {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+
             DestroyTexture(ref _barBgTex);
             DestroyTexture(ref _overlayBackdropTex);
             DestroyTexture(ref _panelBgTex);
@@ -67,6 +130,8 @@ namespace RivalFirms
             DestroyTexture(ref _burnerBadgeTex);
             DestroyTexture(ref _takeoverBrightTex);
             DestroyTexture(ref _takeoverDarkTex);
+            DestroyTexture(ref _standupBannerTex);
+            DestroyTexture(ref _saboteurBtnTex);
         }
 
         private void Update()
@@ -77,12 +142,24 @@ namespace RivalFirms
                 return;
             }
 
-            // Unlock cursor automatically when MatchOver starts so players/Host can interact with the scoreboard.
+            // Unlock cursor automatically when MatchOver starts; auto-close Boardroom panel when leaving Boardroom.
             if (match.currentPhase != _lastObservedPhase)
             {
+                MatchPhase previousPhase = _lastObservedPhase;
                 _lastObservedPhase = match.currentPhase;
+
+                if (previousPhase == MatchPhase.Boardroom && match.currentPhase != MatchPhase.Boardroom && IsBoardroomPanelOpen)
+                {
+                    SetBoardroomPanelOpen(false);
+                }
+
                 if (match.currentPhase == MatchPhase.MatchOver)
                 {
+                    if (IsBoardroomPanelOpen)
+                    {
+                        IsBoardroomPanelOpen = false;
+                    }
+
                     NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
                     if (local != null)
                     {
@@ -118,7 +195,11 @@ namespace RivalFirms
                 || (BurnerPhoneUI.Instance != null && BurnerPhoneUI.Instance.IsOpen);
             if (match.currentPhase == MatchPhase.Boardroom && !terminalOpen)
             {
-                DrawBoardroomOverlay(match);
+                DrawBoardroomStandUpBanner();
+                if (IsBoardroomPanelOpen)
+                {
+                    DrawBoardroomOverlay(match);
+                }
             }
             else if (match.currentPhase == MatchPhase.MatchOver)
             {
@@ -243,6 +324,29 @@ namespace RivalFirms
             GUI.Box(badgeRect, badgeText, _burnerBadgeStyle);
         }
 
+        private void DrawBoardroomStandUpBanner()
+        {
+            float width = Mathf.Clamp(Screen.width * 0.78f, 640f, 940f);
+            float height = 38f;
+            float y = 100f;
+            Rect bannerRect = new Rect((Screen.width - width) * 0.5f, y, width, height);
+
+            GUI.Box(bannerRect, GUIContent.none, _standupBannerStyle);
+            GUILayout.BeginArea(new Rect(bannerRect.x + 12f, bannerRect.y + 6f, bannerRect.width - 24f, bannerRect.height - 12f));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(
+                "BOARDROOM STAND-UP — Talk with your team in the Conference Room! Press [E] on the Boardroom Screen (or click Open Panel) for Shop, HR & Saboteur Assignment",
+                _bodyStyle);
+            GUILayout.Space(8f);
+            string toggleLabel = IsBoardroomPanelOpen ? "Close Panel" : "Open Panel";
+            if (GUILayout.Button(toggleLabel, _hostBtnStyle, GUILayout.Width(104f), GUILayout.Height(24f)))
+            {
+                SetBoardroomPanelOpen(!IsBoardroomPanelOpen);
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
         private void DrawBoardroomOverlay(MatchLoopManager match)
         {
             MarketManager market = MarketManager.Instance;
@@ -250,13 +354,21 @@ namespace RivalFirms
             FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
 
             float width = Mathf.Clamp(Screen.width * 0.70f, 620f, 840f);
-            float height = Mathf.Clamp(Screen.height - 150f, 440f, 640f);
+            float height = Mathf.Clamp(Screen.height - 160f, 440f, 640f);
             Rect panelRect = new Rect((Screen.width - width) * 0.5f, 146f, width, height);
 
             GUI.Box(panelRect, GUIContent.none, _panelStyle);
             GUILayout.BeginArea(new Rect(panelRect.x + 18f, panelRect.y + 14f, panelRect.width - 36f, panelRect.height - 28f));
 
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
             GUILayout.Label($"BOARDROOM — DAY {match.currentDay} CLOSING SUMMARY", _overlayTitleStyle);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("Close", _dangerBtnStyle, GUILayout.Width(72f), GUILayout.Height(26f)))
+            {
+                SetBoardroomPanelOpen(false);
+            }
+            GUILayout.EndHorizontal();
             GUILayout.Label($"Next workday begins in {FormatTimer(match.phaseTimeRemaining)}", _overlaySubtitleStyle);
             GUILayout.Space(8f);
 
@@ -348,6 +460,23 @@ namespace RivalFirms
                     }
                     else
                     {
+                        FirmSystemsManager systems = FirmSystemsManager.Instance;
+                        bool isAssignedSaboteur = systems != null && systems.GetAssignedSaboteurNetId(local.firmId) == staff.netId;
+                        bool kitUnlocked = systems != null && systems.IsSaboteurAssigned(local.firmId);
+                        string saboteurLabel = isAssignedSaboteur
+                            ? "Saboteur [ACTIVE]"
+                            : (kitUnlocked ? "Assign Saboteur" : "Assign Saboteur ($5k)");
+
+                        bool prevEnabled = GUI.enabled;
+                        GUI.enabled = !isAssignedSaboteur;
+                        if (GUILayout.Button(saboteurLabel, _saboteurBtnStyle, GUILayout.Width(156f), GUILayout.Height(24f)))
+                        {
+                            local.CmdAssignSaboteur(staff.netId);
+                        }
+                        GUI.enabled = prevEnabled;
+
+                        GUILayout.Space(6f);
+
                         if (GUILayout.Button("Demote", _dangerBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
                         {
                             local.CmdDemotePlayer(staff.netId);
@@ -682,6 +811,8 @@ namespace RivalFirms
             _burnerBadgeTex = MakeSolidTexture(new Color(0.14f, 0.12f, 0.22f, 0.90f));
             _takeoverBrightTex = MakeSolidTexture(new Color(0.88f, 0.18f, 0.12f, 1f));
             _takeoverDarkTex = MakeSolidTexture(new Color(0.55f, 0.10f, 0.08f, 1f));
+            _standupBannerTex = MakeSolidTexture(new Color(0.11f, 0.16f, 0.24f, 0.94f));
+            _saboteurBtnTex = MakeSolidTexture(new Color(0.76f, 0.44f, 0.10f, 1f));
 
             _barStyle = new GUIStyle(GUI.skin.box);
             _barStyle.normal.background = _barBgTex;
@@ -725,6 +856,10 @@ namespace RivalFirms
             _hostBtnStyle = CreateButtonStyle(_hostBtnTex, 12, FontStyle.Bold);
             _dangerBtnStyle = CreateButtonStyle(_dangerBtnTex, 12, FontStyle.Bold);
             _poachBtnStyle = CreateButtonStyle(_poachBtnTex, 12, FontStyle.Bold);
+            _saboteurBtnStyle = CreateButtonStyle(_saboteurBtnTex, 12, FontStyle.Bold);
+
+            _standupBannerStyle = new GUIStyle(GUI.skin.box);
+            _standupBannerStyle.normal.background = _standupBannerTex;
 
             _scandalBannerStyle = new GUIStyle(GUI.skin.box)
             {

@@ -173,6 +173,7 @@ namespace RivalFirms
             _cursorLocked &&
             !IsAnyUiModalOpen &&
             (_bonkController == null || !_bonkController.isKnockedOut) &&
+            (MatchHud.Instance == null || !MatchHud.Instance.IsBoardroomPanelOpen) &&
             (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen) &&
             (PoachOfferUI.Instance == null || !PoachOfferUI.Instance.IsOpen) &&
             (BurnerPhoneUI.Instance == null || !BurnerPhoneUI.Instance.IsOpen);
@@ -534,6 +535,11 @@ namespace RivalFirms
                 moveDir.Normalize();
             }
 
+            if (_characterController == null || !_characterController.enabled)
+            {
+                return;
+            }
+
             if (_characterController.isGrounded && _verticalVelocity < 0f)
             {
                 _verticalVelocity = -2f;
@@ -550,6 +556,11 @@ namespace RivalFirms
 
         private void ApplyGravityOnly()
         {
+            if (_characterController == null || !_characterController.enabled)
+            {
+                return;
+            }
+
             if (_characterController.isGrounded && _verticalVelocity < 0f)
             {
                 _verticalVelocity = -2f;
@@ -803,6 +814,19 @@ namespace RivalFirms
                 }
             }
 
+            TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [Command]
+        public void CmdAssignSaboteur(uint targetNetId)
+        {
+            if (FirmSystemsManager.Instance == null)
+            {
+                TargetTradeFeedback(connectionToClient, false, "Firm systems manager is not available.");
+                return;
+            }
+
+            bool success = FirmSystemsManager.Instance.ServerAssignSaboteur(this, targetNetId, out string feedback);
             TargetTradeFeedback(connectionToClient, success, feedback);
         }
 

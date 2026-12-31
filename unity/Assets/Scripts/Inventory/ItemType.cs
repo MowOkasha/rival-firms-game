@@ -19,7 +19,8 @@ namespace RivalFirms
         BurnerPhone = 8,
         Broom = 9,
         BonkMallet = 10,
-        VisitorPass = 11
+        VisitorPass = 11,
+        CoffeeSpiker = 12
     }
 
     /// <summary>
@@ -42,6 +43,7 @@ namespace RivalFirms
                 ItemType.Broom => "Broom",
                 ItemType.BonkMallet => "Bonk Mallet",
                 ItemType.VisitorPass => "Visitor Keycard",
+                ItemType.CoffeeSpiker => "Coffee Spiker",
                 _ => "Empty"
             };
         }
@@ -58,6 +60,7 @@ namespace RivalFirms
                 ItemType.TempDisguiseBadge => true,
                 ItemType.BurnerPhone => true,
                 ItemType.VisitorPass => true,
+                ItemType.CoffeeSpiker => true,
                 _ => false
             };
         }
@@ -77,6 +80,7 @@ namespace RivalFirms
                 ItemType.Broom => new Color(0.76f, 0.62f, 0.34f, 1f),
                 ItemType.BonkMallet => new Color(0.58f, 0.18f, 0.12f, 1f),
                 ItemType.VisitorPass => new Color(0.95f, 0.80f, 0.24f, 1f),
+                ItemType.CoffeeSpiker => new Color(0.22f, 0.96f, 0.24f, 1f),
                 _ => new Color(0.35f, 0.38f, 0.44f, 1f)
             };
         }
@@ -96,6 +100,7 @@ namespace RivalFirms
                 ItemType.Broom => new Vector3(0.12f, 0.95f, 0.12f),
                 ItemType.BonkMallet => new Vector3(0.24f, 0.18f, 0.42f),
                 ItemType.VisitorPass => new Vector3(0.12f, 0.16f, 0.02f),
+                ItemType.CoffeeSpiker => new Vector3(0.06f, 0.14f, 0.06f),
                 _ => new Vector3(0.15f, 0.15f, 0.15f)
             };
         }

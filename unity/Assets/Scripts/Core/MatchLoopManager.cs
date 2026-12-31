@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
@@ -21,6 +22,10 @@ namespace RivalFirms
         [Header("Phase Durations (Seconds)")]
         public float workdayDuration = 180f;
         public float boardroomDuration = 45f;
+
+        [Header("Boardroom Conference Room Seats")]
+        [SerializeField] private Transform[] firmABoardroomSeats;
+        [SerializeField] private Transform[] firmBBoardroomSeats;
 
         [Header("Synced Match State")]
         [SyncVar(hook = nameof(OnPhaseChanged))]
@@ -130,13 +135,17 @@ namespace RivalFirms
                     }
                     else
                     {
-                        currentPhase = MatchPhase.Boardroom;
-                        phaseTimeRemaining = boardroomDuration;
+                        EnterBoardroom();
                     }
                     break;
 
                 case MatchPhase.Boardroom:
                     currentDay++;
+                    if (FirmSystemsManager.Instance != null)
+                    {
+                        FirmSystemsManager.Instance.ServerResetDailySaboteurClaim();
+                    }
+
                     if (MarketManager.Instance != null)
                     {
                         MarketManager.Instance.SendDailyDigest(currentDay);
@@ -222,6 +231,86 @@ namespace RivalFirms
             ServerTriggerEarlyEnd(buyerFirm, WinReason.HostileTakeover);
             feedback = $"Hostile Takeover succeeded for ${buyoutCost:N0}!";
             return true;
+        }
+
+        [Server]
+        private void EnterBoardroom()
+        {
+            currentPhase = MatchPhase.Boardroom;
+            phaseTimeRemaining = boardroomDuration;
+
+            EnsureBoardroomSeatsResolved();
+
+            int firmASeatIdx = 0;
+            int firmBSeatIdx = 0;
+
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity == null)
+                {
+                    continue;
+                }
+
+                NetworkedPlayerController player = identity.GetComponent<NetworkedPlayerController>();
+                if (player == null || player.connectionToClient == null)
+                {
+                    continue;
+                }
+
+                // Wake any knocked-out players so everyone attends the Conference Room stand-up.
+                if (player.TryGetComponent(out BonkIdentityController bonk) && bonk.isKnockedOut)
+                {
+                    bonk.ServerResetBonkState();
+                }
+
+                Transform seat = null;
+                if (player.firmId == FirmId.FirmA && firmABoardroomSeats != null && firmABoardroomSeats.Length > 0)
+                {
+                    seat = firmABoardroomSeats[firmASeatIdx % firmABoardroomSeats.Length];
+                    firmASeatIdx++;
+                }
+                else if (player.firmId == FirmId.FirmB && firmBBoardroomSeats != null && firmBBoardroomSeats.Length > 0)
+                {
+                    seat = firmBBoardroomSeats[firmBSeatIdx % firmBBoardroomSeats.Length];
+                    firmBSeatIdx++;
+                }
+
+                if (seat != null)
+                {
+                    player.TargetTeleport(player.connectionToClient, seat.position, seat.rotation);
+                }
+            }
+        }
+
+        private void EnsureBoardroomSeatsResolved()
+        {
+            if (firmABoardroomSeats == null || firmABoardroomSeats.Length == 0)
+            {
+                firmABoardroomSeats = DiscoverSeatsByPrefix("BoardroomSeat_FirmA_");
+            }
+
+            if (firmBBoardroomSeats == null || firmBBoardroomSeats.Length == 0)
+            {
+                firmBBoardroomSeats = DiscoverSeatsByPrefix("BoardroomSeat_FirmB_");
+            }
+        }
+
+        private static Transform[] DiscoverSeatsByPrefix(string prefix)
+        {
+            Transform[] allTransforms = FindObjectsByType<Transform>();
+            List<Transform> matches = new List<Transform>(6);
+
+            for (int i = 0; i < allTransforms.Length; i++)
+            {
+                Transform t = allTransforms[i];
+                if (t != null && t.name.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    matches.Add(t);
+                }
+            }
+
+            matches.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            return matches.ToArray();
         }
 
         [Server]

@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,7 +21,15 @@ namespace RivalFirms
         private const float SlapCameraTrauma = 0.45f;
         private const float ProductivityBoostDuration = 10f;
         private const float ProductivityBoostMultiplier = 1.25f;
+        private const float OverSlapWindowSeconds = 30f;
+        private const int OverSlapThreshold = 3;
+        private const float MoraleDrainDuration = 12f;
+        private const float MoraleDrainMultiplier = 0.80f;
+        private const float CoffeeSpillLifetimeSeconds = 20f;
         private const float ImpactFlashDuration = 0.22f;
+
+        private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
+        private static readonly int LegacyColorPropertyId = Shader.PropertyToID("_Color");
 
         private static AudioClip _proceduralSlapClip;
 
@@ -39,6 +49,10 @@ namespace RivalFirms
         private PlayerInventory _inventory;
         private double _serverNextSlapTime;
         private float _localNextSlapTime;
+
+        // Server-side over-slap tracking keyed by target netId (timestamps within 30s).
+        private readonly Dictionary<uint, List<double>> _serverRecentSlapsByTarget = new Dictionary<uint, List<double>>();
+        private readonly Dictionary<uint, Coroutine> _serverMoraleDrainCoroutines = new Dictionary<uint, Coroutine>();
 
         private float _productivityBoostRemaining;
         private float _flashTimer;
@@ -211,10 +225,34 @@ namespace RivalFirms
             }
             slapDir.Normalize();
 
-            // Slap Drop Rule: knock whatever is in the target's Visible Hand onto the floor.
+            // Slap Drop Rule & Coffee Spill: spill coffee cup or knock Visible Hand item onto the floor.
             if (closestTarget.TryGetComponent(out PlayerInventory targetInventory))
             {
-                targetInventory.ServerForceDropVisibleHand(slapDir);
+                if (targetInventory.visibleHandItem == ItemType.CoffeeCup)
+                {
+                    targetInventory.ServerConsumeVisibleHandItem(ItemType.CoffeeCup);
+                    RpcSpawnCoffeeSpill(closestTarget.transform.position);
+
+                    if (connectionToClient != null)
+                    {
+                        _playerController.TargetTradeFeedback(
+                            connectionToClient,
+                            true,
+                            "Slapped coffee right out of their hands!");
+                    }
+
+                    if (closestTarget.connectionToClient != null)
+                    {
+                        closestTarget.TargetTradeFeedback(
+                            closestTarget.connectionToClient,
+                            false,
+                            "The Boss slapped your coffee right out of your hands!");
+                    }
+                }
+                else
+                {
+                    targetInventory.ServerForceDropVisibleHand(slapDir);
+                }
 
                 // Boss Slap blows any active disguise (including stolen identities) and restores the victim's suit.
                 if (targetInventory.disguisedAsFirm != FirmId.None)
@@ -251,17 +289,109 @@ namespace RivalFirms
             bool isSameFirm = _playerController.firmId != FirmId.None
                 && _playerController.firmId == closestTarget.firmId;
 
+            // Over-Slap Morale Penalty: 3+ slaps on the same loyal same-firm employee within 30s.
+            bool isOverSlapped = false;
+            if (isSameFirm)
+            {
+                int recentCount = ServerRecordRecentSlap(closestTarget.netId, NetworkTime.time);
+                if (recentCount >= OverSlapThreshold)
+                {
+                    isOverSlapped = true;
+                    ServerApplyMoraleDrain(closestTarget);
+
+                    if (connectionToClient != null)
+                    {
+                        _playerController.TargetTradeFeedback(
+                            connectionToClient,
+                            false,
+                            $"HR WARNING: Over-slapping {closestTarget.displayName}! Morale drained (-20% speed for 12s).");
+                    }
+
+                    if (closestTarget.connectionToClient != null)
+                    {
+                        closestTarget.TargetTradeFeedback(
+                            closestTarget.connectionToClient,
+                            false,
+                            "HR Alert: Over-slapped by your Boss! Morale drained (-20% speed for 12s).");
+                    }
+                }
+            }
+
             Vector3 knockbackImpulse = slapDir * KnockbackHorizontal + Vector3.up * KnockbackUp;
             if (closestTarget.TryGetComponent(out SlapController targetSlap) && closestTarget.connectionToClient != null)
             {
-                targetSlap.TargetReceiveSlap(closestTarget.connectionToClient, knockbackImpulse, isSameFirm);
+                targetSlap.TargetReceiveSlap(closestTarget.connectionToClient, knockbackImpulse, isSameFirm, isOverSlapped);
             }
 
             RpcPlaySlapEffect(hitPoint);
         }
 
+        [Server]
+        private int ServerRecordRecentSlap(uint targetNetId, double now)
+        {
+            if (!_serverRecentSlapsByTarget.TryGetValue(targetNetId, out List<double> timestamps))
+            {
+                timestamps = new List<double>();
+                _serverRecentSlapsByTarget[targetNetId] = timestamps;
+            }
+
+            double cutoff = now - OverSlapWindowSeconds;
+            for (int i = timestamps.Count - 1; i >= 0; i--)
+            {
+                if (timestamps[i] < cutoff)
+                {
+                    timestamps.RemoveAt(i);
+                }
+            }
+
+            timestamps.Add(now);
+            return timestamps.Count;
+        }
+
+        [Server]
+        private void ServerApplyMoraleDrain(NetworkedPlayerController target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            uint targetNetId = target.netId;
+            if (_serverMoraleDrainCoroutines.TryGetValue(targetNetId, out Coroutine existing) && existing != null)
+            {
+                StopCoroutine(existing);
+            }
+
+            _serverMoraleDrainCoroutines[targetNetId] = StartCoroutine(ServerMoraleDrainRoutine(target, targetNetId));
+        }
+
+        private IEnumerator ServerMoraleDrainRoutine(NetworkedPlayerController target, uint targetNetId)
+        {
+            if (target != null)
+            {
+                target.speedMultiplier = MoraleDrainMultiplier;
+                if (target.connectionToClient != null)
+                {
+                    target.TargetSetSpeedMultiplier(target.connectionToClient, MoraleDrainMultiplier);
+                }
+            }
+
+            yield return new WaitForSeconds(MoraleDrainDuration);
+
+            if (target != null)
+            {
+                target.speedMultiplier = 1f;
+                if (target.connectionToClient != null)
+                {
+                    target.TargetSetSpeedMultiplier(target.connectionToClient, 1f);
+                }
+            }
+
+            _serverMoraleDrainCoroutines.Remove(targetNetId);
+        }
+
         [TargetRpc]
-        public void TargetReceiveSlap(NetworkConnectionToClient target, Vector3 knockbackImpulse, bool isSameFirm)
+        public void TargetReceiveSlap(NetworkConnectionToClient target, Vector3 knockbackImpulse, bool isSameFirm, bool isOverSlapped)
         {
             if (_playerController == null)
             {
@@ -274,10 +404,14 @@ namespace RivalFirms
                 _playerController.AddCameraTrauma(SlapCameraTrauma);
             }
 
-            _flashWasSameFirm = isSameFirm;
+            _flashWasSameFirm = isSameFirm && !isOverSlapped;
             _flashTimer = ImpactFlashDuration;
 
-            if (isSameFirm)
+            if (isOverSlapped)
+            {
+                _productivityBoostRemaining = 0f;
+            }
+            else if (isSameFirm)
             {
                 _productivityBoostRemaining = ProductivityBoostDuration;
                 if (_playerController != null)
@@ -285,6 +419,38 @@ namespace RivalFirms
                     _playerController.speedMultiplier = ProductivityBoostMultiplier;
                 }
             }
+        }
+
+        [ClientRpc]
+        private void RpcSpawnCoffeeSpill(Vector3 worldPosition)
+        {
+            Vector3 puddlePos = worldPosition + Vector3.up * 0.015f;
+            if (Physics.Raycast(worldPosition + Vector3.up * 0.6f, Vector3.down, out RaycastHit hit, 3.0f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                puddlePos = hit.point + Vector3.up * 0.01f;
+            }
+
+            GameObject puddle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            puddle.name = "CoffeeSpillPuddle";
+            puddle.transform.position = puddlePos;
+            puddle.transform.localScale = new Vector3(0.85f, 0.012f, 0.85f);
+
+            if (puddle.TryGetComponent(out Collider col))
+            {
+                Destroy(col);
+            }
+
+            if (puddle.TryGetComponent(out Renderer rend))
+            {
+                Color coffeeBrown = new Color(0.20f, 0.11f, 0.05f, 1f);
+                MaterialPropertyBlock block = new MaterialPropertyBlock();
+                rend.GetPropertyBlock(block);
+                block.SetColor(BaseColorPropertyId, coffeeBrown);
+                block.SetColor(LegacyColorPropertyId, coffeeBrown);
+                rend.SetPropertyBlock(block);
+            }
+
+            Destroy(puddle, CoffeeSpillLifetimeSeconds);
         }
 
         [ClientRpc]

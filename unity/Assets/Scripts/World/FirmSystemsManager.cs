@@ -14,6 +14,7 @@ namespace RivalFirms
         public const float BackdoorAlarmCost = 3000f;
         public const float EspressoCost = 2000f;
         public const float AlertAutoClearSeconds = 12f;
+        public const int MaxBadgeLogEntries = 12;
 
         public static FirmSystemsManager Instance { get; private set; }
 
@@ -36,6 +37,14 @@ namespace RivalFirms
         [SyncVar] public bool firmBHasEspresso;
         [SyncVar] public bool firmASaboteurAssigned;
         [SyncVar] public bool firmBSaboteurAssigned;
+        [SyncVar] public uint firmASaboteurNetId;
+        [SyncVar] public uint firmBSaboteurNetId;
+        [SyncVar] public bool firmASaboteurKitClaimed;
+        [SyncVar] public bool firmBSaboteurKitClaimed;
+
+        [Header("Badge Access Logs")]
+        public readonly SyncList<string> FirmABadgeLogs = new SyncList<string>();
+        public readonly SyncList<string> FirmBBadgeLogs = new SyncList<string>();
 
         [Header("Active Security Alerts")]
         [SyncVar] public bool firmAIntrusionAlert;
@@ -152,6 +161,36 @@ namespace RivalFirms
                 FirmId.FirmA => firmASaboteurAssigned,
                 FirmId.FirmB => firmBSaboteurAssigned,
                 _ => false
+            };
+        }
+
+        public uint GetAssignedSaboteurNetId(FirmId firm)
+        {
+            return firm switch
+            {
+                FirmId.FirmA => firmASaboteurNetId,
+                FirmId.FirmB => firmBSaboteurNetId,
+                _ => 0u
+            };
+        }
+
+        public bool IsSaboteurKitClaimed(FirmId firm)
+        {
+            return firm switch
+            {
+                FirmId.FirmA => firmASaboteurKitClaimed,
+                FirmId.FirmB => firmBSaboteurKitClaimed,
+                _ => false
+            };
+        }
+
+        public SyncList<string> GetBadgeLogs(FirmId firm)
+        {
+            return firm switch
+            {
+                FirmId.FirmA => FirmABadgeLogs,
+                FirmId.FirmB => FirmBBadgeLogs,
+                _ => null
             };
         }
 
@@ -284,6 +323,121 @@ namespace RivalFirms
         }
 
         [Server]
+        public bool ServerAssignSaboteur(NetworkedPlayerController boss, uint targetNetId, out string feedback)
+        {
+            feedback = string.Empty;
+
+            if (boss == null)
+            {
+                feedback = "Invalid requester.";
+                return false;
+            }
+
+            if (boss.firmId != FirmId.FirmA && boss.firmId != FirmId.FirmB)
+            {
+                feedback = "You must belong to Firm A or Firm B to assign a Saboteur.";
+                return false;
+            }
+
+            if (boss.role != FirmRole.Boss)
+            {
+                feedback = "Only the Boss can assign a Saboteur.";
+                return false;
+            }
+
+            if (!NetworkServer.spawned.TryGetValue(targetNetId, out NetworkIdentity targetIdentity) || targetIdentity == null)
+            {
+                feedback = "Selected employee could not be found.";
+                return false;
+            }
+
+            NetworkedPlayerController target = targetIdentity.GetComponent<NetworkedPlayerController>();
+            if (target == null || target.firmId != boss.firmId)
+            {
+                feedback = "You can only assign an employee in your own firm as Saboteur.";
+                return false;
+            }
+
+            if (target.role == FirmRole.Intern)
+            {
+                feedback = "Interns cannot be assigned as Saboteur.";
+                return false;
+            }
+
+            if (!IsSaboteurAssigned(boss.firmId))
+            {
+                bool purchased = ServerPurchaseUpgrade(boss, "saboteur_kit", out feedback);
+                if (!purchased)
+                {
+                    return false;
+                }
+            }
+
+            if (boss.firmId == FirmId.FirmA)
+            {
+                firmASaboteurNetId = targetNetId;
+            }
+            else if (boss.firmId == FirmId.FirmB)
+            {
+                firmBSaboteurNetId = targetNetId;
+            }
+
+            if (target.connectionToClient != null)
+            {
+                target.TargetTradeFeedback(
+                    target.connectionToClient,
+                    true,
+                    "The Boss assigned YOU as today's Saboteur! Claim the kit from the Boss Office Locker!");
+            }
+
+            string targetName = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
+            feedback = $"Assigned {targetName} as today's Saboteur! They can claim the kit from the Boss Office Locker.";
+            return true;
+        }
+
+        [Server]
+        public void ServerMarkSaboteurKitClaimed(FirmId firm, bool claimed)
+        {
+            if (firm == FirmId.FirmA)
+            {
+                firmASaboteurKitClaimed = claimed;
+            }
+            else if (firm == FirmId.FirmB)
+            {
+                firmBSaboteurKitClaimed = claimed;
+            }
+        }
+
+        [Server]
+        public void ServerResetDailySaboteurClaim()
+        {
+            firmASaboteurKitClaimed = false;
+            firmBSaboteurKitClaimed = false;
+        }
+
+        [Server]
+        public void ServerRecordBadgeLog(FirmId firm, string entry)
+        {
+            if (string.IsNullOrWhiteSpace(entry))
+            {
+                return;
+            }
+
+            SyncList<string> log = GetBadgeLogs(firm);
+            if (log == null)
+            {
+                return;
+            }
+
+            while (log.Count >= MaxBadgeLogEntries)
+            {
+                log.RemoveAt(0);
+            }
+
+            log.Add(entry);
+        }
+
+        [Server]
         public void ServerSetPowerCut(FirmId firm, bool cut)
         {
             if (firm == FirmId.FirmA)
@@ -379,6 +533,13 @@ namespace RivalFirms
             firmBHasEspresso = false;
             firmASaboteurAssigned = false;
             firmBSaboteurAssigned = false;
+            firmASaboteurNetId = 0;
+            firmBSaboteurNetId = 0;
+            firmASaboteurKitClaimed = false;
+            firmBSaboteurKitClaimed = false;
+
+            FirmABadgeLogs.Clear();
+            FirmBBadgeLogs.Clear();
 
             firmAIntrusionAlert = false;
             firmBIntrusionAlert = false;

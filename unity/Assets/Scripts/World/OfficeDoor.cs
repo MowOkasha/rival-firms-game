@@ -145,6 +145,11 @@ namespace RivalFirms
                     return "Unlock & Open Door";
                 }
 
+                if (CanLockpickFromOutside(interactor))
+                {
+                    return "Force / Pick Backdoor Lock (Wire Cutters)";
+                }
+
                 return "Locked";
             }
 
@@ -172,6 +177,20 @@ namespace RivalFirms
                     isOpen = true;
                     NotifyBackdoorAlarmIfNeeded();
                 }
+                else if (CanLockpickFromOutside(interactor))
+                {
+                    isLocked = false;
+                    isOpen = true;
+                    NotifyBackdoorAlarmIfNeeded();
+
+                    if (interactor.connectionToClient != null)
+                    {
+                        interactor.TargetTradeFeedback(
+                            interactor.connectionToClient,
+                            true,
+                            "Picked the Maintenance Backdoor lock!");
+                    }
+                }
 
                 return;
             }
@@ -192,7 +211,42 @@ namespace RivalFirms
             if (isOpen)
             {
                 NotifyBackdoorAlarmIfNeeded();
+                RecordBadgeSwipeIfNeeded(interactor);
             }
+        }
+
+        private bool CanLockpickFromOutside(NetworkedPlayerController interactor)
+        {
+            if (!isLocked || interactor == null || IsOnInsideSide(interactor))
+            {
+                return false;
+            }
+
+            PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
+            return inventory != null && inventory.visibleHandItem == ItemType.WireCutters;
+        }
+
+        [Server]
+        private void RecordBadgeSwipeIfNeeded(NetworkedPlayerController interactor)
+        {
+            if (requiredKeycardFirm == FirmId.None || interactor == null || FirmSystemsManager.Instance == null)
+            {
+                return;
+            }
+
+            bool viaFirmId = interactor.EffectiveFirm == requiredKeycardFirm;
+            PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
+            bool viaVisitorPass = !viaFirmId && inventory != null && inventory.HasValidVisitorPassFor(requiredKeycardFirm);
+
+            string badgeHolder = viaVisitorPass
+                ? "Visitor Pass"
+                : (string.IsNullOrWhiteSpace(interactor.EffectiveDisplayName) ? "Employee" : interactor.EffectiveDisplayName);
+
+            int day = MatchLoopManager.Instance != null ? MatchLoopManager.Instance.currentDay : 1;
+            string timestamp = System.DateTime.Now.ToString("HH:mm:ss");
+            FirmSystemsManager.Instance.ServerRecordBadgeLog(
+                requiredKeycardFirm,
+                $"[D{day} {timestamp}] {badgeHolder}");
         }
 
         [Server]

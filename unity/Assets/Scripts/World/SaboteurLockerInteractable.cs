@@ -4,8 +4,9 @@ using UnityEngine;
 namespace RivalFirms
 {
     /// <summary>
-    /// Boss-only Saboteur Kit Locker located inside each firm's Boss Glass Office.
-    /// Purchases the Saboteur Kit ($5,000) via FirmSystemsManager and issues the kit to the Boss's inventory.
+    /// Saboteur Kit Locker located inside each firm's Boss Glass Office.
+    /// Accessible by the Firm Boss (to purchase & claim) and by the Boss-assigned Saboteur
+    /// (to claim today's assigned Saboteur Kit).
     /// </summary>
     public class SaboteurLockerInteractable : NetworkBehaviour, IInteractable
     {
@@ -14,22 +15,41 @@ namespace RivalFirms
 
         public bool CanInteract(NetworkedPlayerController interactor)
         {
-            if (interactor == null)
+            if (interactor == null || interactor.firmId != ownerFirm)
             {
                 return false;
             }
 
-            return interactor.firmId == ownerFirm && interactor.role == FirmRole.Boss;
+            if (interactor.role == FirmRole.Boss)
+            {
+                return true;
+            }
+
+            return FirmSystemsManager.Instance != null
+                && FirmSystemsManager.Instance.GetAssignedSaboteurNetId(ownerFirm) == interactor.netId;
         }
 
         public string GetInteractionPrompt(NetworkedPlayerController interactor)
         {
-            if (FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsSaboteurAssigned(ownerFirm))
+            FirmSystemsManager systems = FirmSystemsManager.Instance;
+            if (systems != null && systems.IsSaboteurKitClaimed(ownerFirm))
+            {
+                return "Saboteur Kit Already Claimed Today";
+            }
+
+            if (interactor != null
+                && systems != null
+                && systems.GetAssignedSaboteurNetId(ownerFirm) == interactor.netId)
+            {
+                return "Claim Assigned Saboteur Kit";
+            }
+
+            if (systems != null && systems.IsSaboteurAssigned(ownerFirm))
             {
                 return "Claim Saboteur Kit (Unlocked)";
             }
 
-            return $"Purchase Saboteur Kit (${FirmSystemsManager.SaboteurKitCost:N0})";
+            return $"Purchase & Claim Saboteur Kit (${FirmSystemsManager.SaboteurKitCost:N0})";
         }
 
         [Server]
@@ -40,7 +60,8 @@ namespace RivalFirms
                 return;
             }
 
-            if (FirmSystemsManager.Instance == null)
+            FirmSystemsManager systems = FirmSystemsManager.Instance;
+            if (systems == null)
             {
                 if (interactor.connectionToClient != null)
                 {
@@ -49,10 +70,22 @@ namespace RivalFirms
                 return;
             }
 
-            string feedback;
-            if (!FirmSystemsManager.Instance.IsSaboteurAssigned(ownerFirm))
+            if (systems.IsSaboteurKitClaimed(ownerFirm))
             {
-                bool purchased = FirmSystemsManager.Instance.ServerPurchaseUpgrade(interactor, "saboteur_kit", out feedback);
+                if (interactor.connectionToClient != null)
+                {
+                    interactor.TargetTradeFeedback(
+                        interactor.connectionToClient,
+                        false,
+                        "Today's Saboteur Kit has already been claimed from the locker.");
+                }
+                return;
+            }
+
+            string feedback;
+            if (!systems.IsSaboteurAssigned(ownerFirm))
+            {
+                bool purchased = systems.ServerPurchaseUpgrade(interactor, "saboteur_kit", out feedback);
                 if (!purchased)
                 {
                     if (interactor.connectionToClient != null)
@@ -64,8 +97,13 @@ namespace RivalFirms
             }
             else
             {
-                feedback = "Saboteur Kit claimed from locker!";
+                bool isAssignedSaboteur = systems.GetAssignedSaboteurNetId(ownerFirm) == interactor.netId;
+                feedback = isAssignedSaboteur
+                    ? "Assigned Saboteur Kit claimed from locker!"
+                    : "Saboteur Kit claimed from locker!";
             }
+
+            systems.ServerMarkSaboteurKitClaimed(ownerFirm, true);
 
             PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
             if (inventory != null)

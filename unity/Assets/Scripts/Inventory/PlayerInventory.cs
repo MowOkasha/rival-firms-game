@@ -1,3 +1,4 @@
+using System.Collections;
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -54,6 +55,10 @@ namespace RivalFirms
         // STRICT HIDDEN-STATE SECURITY: Never expose Hidden Pocket contents in a public [SyncVar].
         private ItemType _serverHiddenPocketItem = ItemType.None;
         private double _serverDisguiseEndTime;
+
+        // Server-only coffee cup quality: 0 = standard, 1 = Premium Espresso (+35% speed), -1 = Spiked (-35% slow).
+        private int _serverCoffeeQuality;
+        private Coroutine _serverCoffeeSpeedCoroutine;
 
         private NetworkedPlayerController _playerController;
         private GameObject _handItemVisual;
@@ -241,6 +246,53 @@ namespace RivalFirms
                 disguisedDisplayName = string.Empty;
                 disguisedVictimNetId = 0;
                 disguisedAsFirm = rivalFirm;
+                return;
+            }
+
+            if (visibleHandItem == ItemType.CoffeeCup)
+            {
+                int quality = _serverCoffeeQuality;
+                _serverCoffeeQuality = 0;
+                visibleHandItem = ItemType.None;
+
+                if (quality == 1)
+                {
+                    ServerApplyCoffeeSpeedEffect(1.35f, 15f);
+                    if (_playerController != null && connectionToClient != null)
+                    {
+                        _playerController.TargetTradeFeedback(
+                            connectionToClient,
+                            true,
+                            "Drank Premium Espresso! (+35% speed for 15s)");
+                    }
+                }
+                else if (quality == -1)
+                {
+                    ServerApplyCoffeeSpeedEffect(0.65f, 8f);
+                    if (connectionToClient != null)
+                    {
+                        TargetApplyCameraTrauma(connectionToClient, 0.25f);
+                    }
+
+                    if (_playerController != null && connectionToClient != null)
+                    {
+                        _playerController.TargetTradeFeedback(
+                            connectionToClient,
+                            false,
+                            "Ugh! That coffee was SPIKED! (-35% speed & dizzy for 8s)");
+                    }
+                }
+                else
+                {
+                    ServerApplyCoffeeSpeedEffect(1.08f, 8f);
+                    if (_playerController != null && connectionToClient != null)
+                    {
+                        _playerController.TargetTradeFeedback(
+                            connectionToClient,
+                            true,
+                            "Drank coffee! (+8% speed for 8s)");
+                    }
+                }
             }
         }
 
@@ -284,6 +336,59 @@ namespace RivalFirms
         }
 
         /// <summary>
+        /// Pours a physical Coffee Cup into the player's Visible Hand and records its server-side quality
+        /// (0 = standard, 1 = Premium Espresso, -1 = Spiked).
+        /// </summary>
+        [Server]
+        public bool ServerGiveCoffeeCup(int quality)
+        {
+            if (visibleHandItem != ItemType.None)
+            {
+                return false;
+            }
+
+            visibleHandItem = ItemType.CoffeeCup;
+            _serverCoffeeQuality = quality;
+            return true;
+        }
+
+        [Server]
+        private void ServerApplyCoffeeSpeedEffect(float multiplier, float durationSeconds)
+        {
+            if (_serverCoffeeSpeedCoroutine != null)
+            {
+                StopCoroutine(_serverCoffeeSpeedCoroutine);
+            }
+
+            _serverCoffeeSpeedCoroutine = StartCoroutine(ServerCoffeeSpeedRoutine(multiplier, durationSeconds));
+        }
+
+        private IEnumerator ServerCoffeeSpeedRoutine(float multiplier, float durationSeconds)
+        {
+            if (_playerController != null)
+            {
+                _playerController.speedMultiplier = multiplier;
+                if (connectionToClient != null)
+                {
+                    _playerController.TargetSetSpeedMultiplier(connectionToClient, multiplier);
+                }
+            }
+
+            yield return new WaitForSeconds(durationSeconds);
+
+            if (_playerController != null)
+            {
+                _playerController.speedMultiplier = 1f;
+                if (connectionToClient != null)
+                {
+                    _playerController.TargetSetSpeedMultiplier(connectionToClient, 1f);
+                }
+            }
+
+            _serverCoffeeSpeedCoroutine = null;
+        }
+
+        /// <summary>
         /// Consumes the item in the Visible Hand if it matches <paramref name="expected"/>.
         /// </summary>
         [Server]
@@ -292,6 +397,11 @@ namespace RivalFirms
             if (expected == ItemType.None || visibleHandItem != expected)
             {
                 return false;
+            }
+
+            if (expected == ItemType.CoffeeCup)
+            {
+                _serverCoffeeQuality = 0;
             }
 
             visibleHandItem = ItemType.None;
@@ -311,6 +421,10 @@ namespace RivalFirms
             }
 
             ItemType droppedItem = visibleHandItem;
+            if (droppedItem == ItemType.CoffeeCup)
+            {
+                _serverCoffeeQuality = 0;
+            }
             visibleHandItem = ItemType.None;
 
             Vector3 flatDir = tossDirection;
@@ -436,9 +550,12 @@ namespace RivalFirms
                 transform.position + forward * 1.05f - right * 0.42f + Vector3.up * dropHeightOffset);
             Vector3 malletPos = ComputeGroundedDropPosition(
                 transform.position + forward * 1.05f + right * 0.42f + Vector3.up * dropHeightOffset);
+            Vector3 spikerPos = ComputeGroundedDropPosition(
+                transform.position + forward * 1.25f + Vector3.up * dropHeightOffset);
 
             ServerSpawnWorldPickup(ItemType.Lighter, lighterPos);
             ServerSpawnWorldPickup(ItemType.BonkMallet, malletPos);
+            ServerSpawnWorldPickup(ItemType.CoffeeSpiker, spikerPos);
         }
 
         [Server]
@@ -517,6 +634,20 @@ namespace RivalFirms
         private void TargetSyncHiddenPocket(NetworkConnectionToClient target, ItemType pocketItem)
         {
             LocalHiddenPocketItem = pocketItem;
+        }
+
+        [TargetRpc]
+        private void TargetApplyCameraTrauma(NetworkConnectionToClient target, float amount)
+        {
+            if (_playerController == null)
+            {
+                _playerController = GetComponent<NetworkedPlayerController>();
+            }
+
+            if (_playerController != null)
+            {
+                _playerController.AddCameraTrauma(amount);
+            }
         }
 
         private void OnVisibleHandChanged(ItemType oldItem, ItemType newItem)

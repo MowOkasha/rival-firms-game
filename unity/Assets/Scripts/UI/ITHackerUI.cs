@@ -662,9 +662,15 @@ namespace RivalFirms
             GUILayout.EndHorizontal();
 
             GUILayout.Space(6f);
-            GUILayout.Label($"{rivalFirm} LIVE INBOX (INTERCEPTED)", _sectionStyle);
 
             MarketManager market = MarketManager.Instance;
+
+            // Compact RIVAL PORTFOLIO & RECENT TRADES spy panel
+            DrawRivalPortfolioPanel(market, rivalFirm);
+
+            GUILayout.Space(6f);
+            GUILayout.Label($"{rivalFirm} LIVE INBOX (INTERCEPTED)", _sectionStyle);
+
             _rivalInboxScrollPos = GUILayout.BeginScrollView(_rivalInboxScrollPos);
 
             int shown = 0;
@@ -707,6 +713,80 @@ namespace RivalFirms
             }
 
             GUILayout.EndScrollView();
+        }
+
+        private void DrawRivalPortfolioPanel(MarketManager market, FirmId rivalFirm)
+        {
+            GUILayout.BeginVertical(_cardStyle);
+            GUILayout.Label($"RIVAL PORTFOLIO & RECENT TRADES ({rivalFirm})", _sectionStyle);
+
+            if (market == null)
+            {
+                GUILayout.Label("Market feed unavailable.", _metaStyle);
+                GUILayout.EndVertical();
+                return;
+            }
+
+            bool foundFinance = false;
+            FirmFinanceState rivalFinance = default;
+            if (market.FirmFinances != null)
+            {
+                for (int i = 0; i < market.FirmFinances.Count; i++)
+                {
+                    if (market.FirmFinances[i].firmId == rivalFirm)
+                    {
+                        rivalFinance = market.FirmFinances[i];
+                        foundFinance = true;
+                        break;
+                    }
+                }
+            }
+
+            if (foundFinance)
+            {
+                GUILayout.Label(
+                    $"Liquid Cash: ${rivalFinance.liquidCash:N0}   |   Net Worth: ${rivalFinance.netWorth:N0}",
+                    _bodyStyle);
+                GUILayout.Label(
+                    $"Holdings:  BEAN: {rivalFinance.sharesBean}  |  ASBS: {rivalFinance.sharesAsbs}  |  " +
+                    $"HONK: {rivalFinance.sharesHonk}  |  MEAT: {rivalFinance.sharesMeat}  |  BOOM: {rivalFinance.sharesBoom}",
+                    _metaStyle);
+            }
+            else
+            {
+                GUILayout.Label("Rival ledger unavailable.", _metaStyle);
+            }
+
+            GUILayout.Space(4f);
+            GUILayout.Label("Last 5 Rival Trades:", _metaStyle);
+
+            int tradesShown = 0;
+            if (market.TradeLog != null)
+            {
+                for (int i = market.TradeLog.Count - 1; i >= 0 && tradesShown < 5; i--)
+                {
+                    TradeRecord rec = market.TradeLog[i];
+                    if (rec.firmId != rivalFirm)
+                    {
+                        continue;
+                    }
+
+                    tradesShown++;
+                    string verb = rec.isBuy ? "BUY" : "SELL";
+                    string tag = rec.isForged ? " [COOKED]" : (rec.isMegaBet ? " [MEGA]" : string.Empty);
+                    string trader = string.IsNullOrWhiteSpace(rec.playerName) ? "Employee" : rec.playerName;
+                    GUILayout.Label(
+                        $"• D{rec.dayNumber} {verb} {rec.shares} {rec.ticker} (${rec.dollarAmount:N0}) — {trader}{tag}",
+                        _bodyStyle);
+                }
+            }
+
+            if (tradesShown == 0)
+            {
+                GUILayout.Label("No trades executed by rival firm yet.", _metaStyle);
+            }
+
+            GUILayout.EndVertical();
         }
 
         private void DrawStatusPill(string label, string value, Color valueColor)
