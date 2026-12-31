@@ -1,3 +1,4 @@
+using System;
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,9 +6,10 @@ using UnityEngine.InputSystem;
 namespace RivalFirms
 {
     /// <summary>
-    /// Interactive IT / Hacker Server Room Terminal UI (IMGUI).
-    /// Tab 1: Network Defense & Header Scan (Power, Firewall, Backdoor Alarm, Intrusion Trace & Kick, Flagged Email Verification).
-    /// Tab 2: Rival Network Hack (Timed breach progress bar + 2-button hex calibration minigame -> Live Rival Inbox spy view).
+    /// Interactive IT / Hacker Server Room Terminal UI (IMGUI) rendered as a
+    /// Retro Windows 95 / Corporate OS Desktop inside a 4:3 Monitor Bezel.
+    /// App 1 (NetSec.exe): Network Defense &amp; Header Scan (Power, Firewall, Backdoor Alarm, Intrusion Trace &amp; Kick, Flagged Email Verification).
+    /// App 2 (RivalHack.exe): Rival Network Hack (Timed breach progress bar + 2-button hex calibration minigame -> Live Rival Inbox, Portfolio spy &amp; Scandal Audit).
     /// </summary>
     public class ITHackerUI : MonoBehaviour
     {
@@ -69,15 +71,34 @@ namespace RivalFirms
         private bool _feedbackSuccess = true;
         private float _feedbackExpiresAt;
 
-        // Cached IMGUI styles & textures
+        // Cached IMGUI textures (created lazily on first OnGUI, destroyed in OnDestroy)
         private bool _stylesInitialized;
-        private Texture2D _bezelTex;
-        private Texture2D _hintBgTex;
-        private Texture2D _windowBgTex;
-        private Texture2D _headerBgTex;
+        private Texture2D _bezelFirmATex;
+        private Texture2D _bezelFirmBTex;
+        private Texture2D _bezelHighlightLightTex;
+        private Texture2D _bezelShadowLightTex;
+        private Texture2D _bezelHighlightDarkTex;
+        private Texture2D _bezelShadowDarkTex;
+        private Texture2D _crtRecessTex;
+        private Texture2D _ledGreenTex;
+        private Texture2D _wallpaperFirmATex;
+        private Texture2D _wallpaperFirmBTex;
+        private Texture2D _winBodyTex;
+        private Texture2D _winContentBgTex;
         private Texture2D _cardBgTex;
-        private Texture2D _tabActiveTex;
-        private Texture2D _tabInactiveTex;
+        private Texture2D _bevelWhiteTex;
+        private Texture2D _bevelDarkTex;
+        private Texture2D _bevelMidTex;
+        private Texture2D _titleBarNavyTex;
+        private Texture2D _titleBarPurpleTex;
+        private Texture2D _taskbarBgTex;
+        private Texture2D _taskbarBtnTex;
+        private Texture2D _taskbarActiveTex;
+        private Texture2D _iconNetSecTex;
+        private Texture2D _iconRivalHackTex;
+        private Texture2D _iconStandUpTex;
+        private Texture2D _iconSelectedBgTex;
+        private Texture2D _badgeRedTex;
         private Texture2D _actionBtnTex;
         private Texture2D _dangerBtnTex;
         private Texture2D _alertBgTex;
@@ -86,24 +107,30 @@ namespace RivalFirms
         private Texture2D _feedbackOkTex;
         private Texture2D _feedbackErrTex;
 
-        private GUIStyle _windowStyle;
-        private GUIStyle _headerBarStyle;
-        private GUIStyle _titleStyle;
+        // Cached IMGUI styles
+        private GUIStyle _bezelBrandStyle;
+        private GUIStyle _winTitleStyle;
+        private GUIStyle _closeBtnStyle;
+        private GUIStyle _desktopIconGlyphStyle;
+        private GUIStyle _desktopIconLabelStyle;
+        private GUIStyle _desktopBadgeStyle;
+        private GUIStyle _taskbarStartStyle;
+        private GUIStyle _taskbarTabStyle;
+        private GUIStyle _taskbarHintStyle;
+        private GUIStyle _taskbarClockStyle;
         private GUIStyle _subHeaderStyle;
         private GUIStyle _sectionStyle;
+        private GUIStyle _alertSectionStyle;
         private GUIStyle _cardStyle;
         private GUIStyle _bodyStyle;
         private GUIStyle _metaStyle;
         private GUIStyle _badgeStyle;
-        private GUIStyle _tabActiveStyle;
-        private GUIStyle _tabInactiveStyle;
         private GUIStyle _actionBtnStyle;
         private GUIStyle _dangerBtnStyle;
         private GUIStyle _alertBannerStyle;
         private GUIStyle _feedbackOkStyle;
         private GUIStyle _feedbackErrStyle;
         private GUIStyle _hexPromptStyle;
-        private GUIStyle _hintBarStyle;
 
         private void Awake()
         {
@@ -125,13 +152,32 @@ namespace RivalFirms
                 Instance = null;
             }
 
-            DestroyTexture(ref _bezelTex);
-            DestroyTexture(ref _hintBgTex);
-            DestroyTexture(ref _windowBgTex);
-            DestroyTexture(ref _headerBgTex);
+            DestroyTexture(ref _bezelFirmATex);
+            DestroyTexture(ref _bezelFirmBTex);
+            DestroyTexture(ref _bezelHighlightLightTex);
+            DestroyTexture(ref _bezelShadowLightTex);
+            DestroyTexture(ref _bezelHighlightDarkTex);
+            DestroyTexture(ref _bezelShadowDarkTex);
+            DestroyTexture(ref _crtRecessTex);
+            DestroyTexture(ref _ledGreenTex);
+            DestroyTexture(ref _wallpaperFirmATex);
+            DestroyTexture(ref _wallpaperFirmBTex);
+            DestroyTexture(ref _winBodyTex);
+            DestroyTexture(ref _winContentBgTex);
             DestroyTexture(ref _cardBgTex);
-            DestroyTexture(ref _tabActiveTex);
-            DestroyTexture(ref _tabInactiveTex);
+            DestroyTexture(ref _bevelWhiteTex);
+            DestroyTexture(ref _bevelDarkTex);
+            DestroyTexture(ref _bevelMidTex);
+            DestroyTexture(ref _titleBarNavyTex);
+            DestroyTexture(ref _titleBarPurpleTex);
+            DestroyTexture(ref _taskbarBgTex);
+            DestroyTexture(ref _taskbarBtnTex);
+            DestroyTexture(ref _taskbarActiveTex);
+            DestroyTexture(ref _iconNetSecTex);
+            DestroyTexture(ref _iconRivalHackTex);
+            DestroyTexture(ref _iconStandUpTex);
+            DestroyTexture(ref _iconSelectedBgTex);
+            DestroyTexture(ref _badgeRedTex);
             DestroyTexture(ref _actionBtnTex);
             DestroyTexture(ref _dangerBtnTex);
             DestroyTexture(ref _alertBgTex);
@@ -271,11 +317,11 @@ namespace RivalFirms
 
         private void RollCalibrationPrompt()
         {
-            int targetIdx = Random.Range(0, HexCodes.Length);
-            int decoyIdx = (targetIdx + Random.Range(1, HexCodes.Length)) % HexCodes.Length;
+            int targetIdx = UnityEngine.Random.Range(0, HexCodes.Length);
+            int decoyIdx = (targetIdx + UnityEngine.Random.Range(1, HexCodes.Length)) % HexCodes.Length;
 
             _targetHexCode = HexCodes[targetIdx];
-            _correctIsLeft = Random.value >= 0.5f;
+            _correctIsLeft = UnityEngine.Random.value >= 0.5f;
             _leftButtonHex = _correctIsLeft ? _targetHexCode : HexCodes[decoyIdx];
             _rightButtonHex = _correctIsLeft ? HexCodes[decoyIdx] : _targetHexCode;
         }
@@ -360,6 +406,12 @@ namespace RivalFirms
                 return;
             }
 
+            // Hide monitor OS while holding Right-Click to peek around the 3D office.
+            if (NetworkedPlayerController.LocalPlayer != null && NetworkedPlayerController.LocalPlayer.IsLookingAroundWhileSeated)
+            {
+                return;
+            }
+
             if (Event.current.type == EventType.Layout)
             {
                 _activeTab = _pendingTab;
@@ -379,31 +431,216 @@ namespace RivalFirms
             UiTheme.ApplyDefaultSkinFont();
             EnsureStyles();
 
-            // Compact monitor-framed overlay centered slightly lower-center so the 3D office remains visible.
-            float width = Mathf.Min(620f, Screen.width - 36f);
-            float height = Mathf.Min(440f, Screen.height - 70f);
-            float x = (Screen.width - width) * 0.5f;
-            float y = Mathf.Clamp((Screen.height - height) * 0.56f, 20f, Screen.height - height - 36f);
-            Rect windowRect = new Rect(x, y, width, height);
+            // Centered 4:3 CRT / Monitor Bezel geometry.
+            float monitorH = Mathf.Clamp(Screen.height * 0.84f, 520f, 860f);
+            float monitorW = Mathf.Min(Screen.width - 120f, monitorH * 1.24f);
+            float monitorX = (Screen.width - monitorW) * 0.5f;
+            float monitorY = (Screen.height - monitorH) * 0.5f;
 
-            const float bezel = 4f;
-            Rect bezelRect = new Rect(windowRect.x - bezel, windowRect.y - bezel, windowRect.width + bezel * 2f, windowRect.height + bezel * 2f);
-            GUI.DrawTexture(bezelRect, _bezelTex);
+            Rect outerBezelRect = new Rect(monitorX, monitorY, monitorW, monitorH);
+            const float outerBezelThickness = 22f;
+            const float crtRecessThickness = 8f;
 
-            GUI.Box(windowRect, GUIContent.none, _windowStyle);
+            Rect recessRect = new Rect(
+                outerBezelRect.x + outerBezelThickness,
+                outerBezelRect.y + outerBezelThickness,
+                outerBezelRect.width - outerBezelThickness * 2f,
+                outerBezelRect.height - outerBezelThickness * 2f);
 
-            GUILayout.BeginArea(new Rect(windowRect.x + 10f, windowRect.y + 8f, windowRect.width - 20f, windowRect.height - 16f));
-            DrawHeader();
-            GUILayout.Space(6f);
-            DrawTabBar();
-            GUILayout.Space(6f);
+            Rect screenRect = new Rect(
+                recessRect.x + crtRecessThickness,
+                recessRect.y + crtRecessThickness,
+                recessRect.width - crtRecessThickness * 2f,
+                recessRect.height - crtRecessThickness * 2f);
+
+            bool isColdman = _activeFirm == FirmId.FirmB;
+
+            // 1. Chunky Outer Monitor Bezel + 3D plastic rim + LED indicator
+            GUI.DrawTexture(outerBezelRect, isColdman ? _bezelFirmBTex : _bezelFirmATex);
+            DrawBevel(
+                outerBezelRect,
+                isColdman ? _bezelHighlightDarkTex : _bezelHighlightLightTex,
+                isColdman ? _bezelShadowDarkTex : _bezelShadowLightTex,
+                3f);
+
+            string monitorBrand = isColdman ? "COLDMAN NETSEC-CRT 95" : "JK MORGAN SERVER-CRT 95";
+            Rect brandRect = new Rect(outerBezelRect.x + 24f, outerBezelRect.yMax - 20f, outerBezelRect.width - 68f, 18f);
+            Color prevBrandColor = _bezelBrandStyle.normal.textColor;
+            _bezelBrandStyle.normal.textColor = isColdman
+                ? new Color(0.62f, 0.68f, 0.78f, 1f)
+                : new Color(0.32f, 0.30f, 0.26f, 1f);
+            GUI.Label(brandRect, monitorBrand, _bezelBrandStyle);
+            _bezelBrandStyle.normal.textColor = prevBrandColor;
+
+            Rect ledRect = new Rect(outerBezelRect.xMax - 36f, outerBezelRect.yMax - 14f, 10f, 6f);
+            GUI.DrawTexture(ledRect, _ledGreenTex);
+
+            // 2. Inner dark CRT glass recess
+            GUI.DrawTexture(recessRect, _crtRecessTex);
+
+            // 3. Retro Desktop Wallpaper
+            GUI.DrawTexture(screenRect, isColdman ? _wallpaperFirmBTex : _wallpaperFirmATex);
+
+            // 4. Desktop work area & bottom taskbar (32px tall)
+            const float taskbarH = 32f;
+            Rect desktopAreaRect = new Rect(screenRect.x, screenRect.y, screenRect.width, screenRect.height - taskbarH);
+            Rect taskbarRect = new Rect(screenRect.x, screenRect.yMax - taskbarH, screenRect.width, taskbarH);
+
+            int flaggedCount = CountFlaggedEmails(_activeFirm);
+
+            // 5. Left Desktop Icons Column (86px wide)
+            DrawDesktopIcons(desktopAreaRect, flaggedCount);
+
+            // 6. Active Application Window (classic Win95 beveled window)
+            const float iconColWidth = 86f;
+            Rect appWindowRect = new Rect(
+                desktopAreaRect.x + iconColWidth + 10f,
+                desktopAreaRect.y + 10f,
+                desktopAreaRect.width - iconColWidth - 20f,
+                desktopAreaRect.height - 20f);
+            DrawApplicationWindow(appWindowRect, flaggedCount);
+
+            // 7. Classic Bottom Taskbar
+            DrawTaskbar(taskbarRect, flaggedCount);
+        }
+
+        private void DrawDesktopIcons(Rect desktopAreaRect, int flaggedCount)
+        {
+            float colX = desktopAreaRect.x + 6f;
+            float colY = desktopAreaRect.y + 12f;
+            const float slotW = 78f;
+            const float slotH = 74f;
+            const float slotGap = 10f;
+
+            if (DrawDesktopIcon(
+                    new Rect(colX, colY, slotW, slotH),
+                    "SEC",
+                    "NetSec.exe",
+                    _iconNetSecTex,
+                    _activeTab == TerminalTab.NetworkDefense,
+                    flaggedCount))
+            {
+                _pendingTab = TerminalTab.NetworkDefense;
+            }
+
+            if (DrawDesktopIcon(
+                    new Rect(colX, colY + (slotH + slotGap), slotW, slotH),
+                    ">_",
+                    "RivalHack.exe",
+                    _iconRivalHackTex,
+                    _activeTab == TerminalTab.RivalHack,
+                    0))
+            {
+                _pendingTab = TerminalTab.RivalHack;
+            }
+
+            if (DrawDesktopIcon(
+                    new Rect(colX, colY + (slotH + slotGap) * 2f, slotW, slotH),
+                    "OFF",
+                    "StandUp.exe",
+                    _iconStandUpTex,
+                    false,
+                    0))
+            {
+                _pendingClose = true;
+            }
+        }
+
+        private bool DrawDesktopIcon(Rect slotRect, string glyph, string label, Texture2D iconBg, bool isSelected, int badgeCount)
+        {
+            bool clicked = GUI.Button(slotRect, GUIContent.none, GUIStyle.none);
+
+            if (isSelected)
+            {
+                GUI.DrawTexture(slotRect, _iconSelectedBgTex);
+            }
+
+            const float iconSize = 40f;
+            Rect iconRect = new Rect(slotRect.x + (slotRect.width - iconSize) * 0.5f, slotRect.y + 4f, iconSize, iconSize);
+            GUI.DrawTexture(iconRect, iconBg);
+            DrawBevel(iconRect, _bevelWhiteTex, _bevelDarkTex, 2f);
+            GUI.Label(iconRect, glyph, _desktopIconGlyphStyle);
+
+            if (badgeCount > 0)
+            {
+                string badgeText = badgeCount > 99 ? "99+" : badgeCount.ToString();
+                Rect badgeRect = new Rect(iconRect.xMax - 16f, iconRect.y - 4f, 22f, 16f);
+                GUI.DrawTexture(badgeRect, _badgeRedTex);
+                GUI.Label(badgeRect, badgeText, _desktopBadgeStyle);
+            }
+
+            Rect labelRect = new Rect(slotRect.x, iconRect.yMax + 3f, slotRect.width, 22f);
+            GUI.Label(labelRect, label, _desktopIconLabelStyle);
+
+            return clicked;
+        }
+
+        private void DrawApplicationWindow(Rect winRect, int flaggedCount)
+        {
+            // Light silver-gray window body (#D4D0C8) with classic 3D Win95 bevel borders
+            GUI.DrawTexture(winRect, _winBodyTex);
+            DrawBevel(winRect, _bevelWhiteTex, _bevelDarkTex, 2f);
+            DrawBevel(
+                new Rect(winRect.x + 2f, winRect.y + 2f, winRect.width - 4f, winRect.height - 4f),
+                _winBodyTex,
+                _bevelMidTex,
+                1f);
+
+            // Bold classic title bar (#000080 navy for NetSec, #6A1B9A purple for RivalHack)
+            const float titleH = 28f;
+            Rect titleRect = new Rect(winRect.x + 4f, winRect.y + 4f, winRect.width - 8f, titleH);
+            bool isDefense = _activeTab == TerminalTab.NetworkDefense;
+            GUI.DrawTexture(titleRect, isDefense ? _titleBarNavyTex : _titleBarPurpleTex);
+
+            string firmLabel = _activeFirm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(_activeFirm);
+            string appTitle = isDefense
+                ? $"NetSec.exe — {firmLabel} NETWORK DEFENSE ({flaggedCount} FLAGGED)"
+                : $"RivalHack.exe — {firmLabel} OFFENSIVE SUITE";
+
+            Rect titleTextRect = new Rect(titleRect.x + 8f, titleRect.y, titleRect.width - 36f, titleRect.height);
+            GUI.Label(titleTextRect, appTitle, _winTitleStyle);
+
+            // Classic raised silver [X] close button on the right
+            Rect closeRect = new Rect(titleRect.xMax - 24f, titleRect.y + 4f, 20f, 20f);
+            GUI.DrawTexture(closeRect, _taskbarBtnTex);
+            DrawBevel(closeRect, _bevelWhiteTex, _bevelDarkTex, 1.5f);
+            if (GUI.Button(closeRect, "X", _closeBtnStyle))
+            {
+                _pendingClose = true;
+            }
+
+            // Interior area below title bar
+            Rect innerRect = new Rect(
+                winRect.x + 8f,
+                titleRect.yMax + 6f,
+                winRect.width - 16f,
+                winRect.height - titleH - 16f);
+
+            GUILayout.BeginArea(innerRect);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(
+                isDefense ? "MODULE: DEFENSE & HEADER SCAN" : $"MODULE: RIVAL INTRUSION ({GetRivalFirm()})",
+                _metaStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("NETSEC OS v4.2", _subHeaderStyle);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(4f);
 
             if (!string.IsNullOrEmpty(_feedbackMessage) && Time.unscaledTime < _feedbackExpiresAt)
             {
                 GUILayout.Label(_feedbackMessage, _feedbackSuccess ? _feedbackOkStyle : _feedbackErrStyle, GUILayout.Height(24f));
-                GUILayout.Space(4f);
+                GUILayout.Space(5f);
             }
 
+            // Sunken light/white content pane (#F8F7F2)
+            Rect paneReserve = GUILayoutUtility.GetRect(10f, 10f, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+            GUI.DrawTexture(paneReserve, _winContentBgTex);
+            DrawBevel(paneReserve, _bevelMidTex, _bevelWhiteTex, 2f);
+
+            Rect contentAreaRect = new Rect(paneReserve.x + 6f, paneReserve.y + 6f, paneReserve.width - 12f, paneReserve.height - 12f);
+            GUILayout.BeginArea(contentAreaRect);
             if (_activeTab == TerminalTab.NetworkDefense)
             {
                 DrawNetworkDefenseTab();
@@ -412,57 +649,63 @@ namespace RivalFirms
             {
                 DrawRivalHackTab();
             }
-
             GUILayout.EndArea();
 
-            Rect hintRect = new Rect(bezelRect.x, bezelRect.yMax + 4f, bezelRect.width, 24f);
-            GUI.Label(hintRect, "Hold [Right-Click] to look around the office  |  [ESC] Stand Up", _hintBarStyle);
+            GUILayout.EndArea();
         }
 
-        private void DrawHeader()
+        private void DrawTaskbar(Rect taskbarRect, int flaggedCount)
         {
-            string firmLabel = _activeFirm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(_activeFirm);
+            GUI.DrawTexture(taskbarRect, _taskbarBgTex);
+            GUI.DrawTexture(new Rect(taskbarRect.x, taskbarRect.y, taskbarRect.width, 2f), _bevelWhiteTex);
 
-            GUILayout.BeginVertical(_headerBarStyle);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{firmLabel} — IT / HACKER TERMINAL", _titleStyle);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Stand Up [ESC]", GUILayout.Width(112f), GUILayout.Height(24f)))
+            // [Start] button (stands up / closes terminal)
+            Rect startRect = new Rect(taskbarRect.x + 4f, taskbarRect.y + 4f, 68f, taskbarRect.height - 8f);
+            GUI.DrawTexture(startRect, _taskbarBtnTex);
+            DrawBevel(startRect, _bevelWhiteTex, _bevelDarkTex, 1.5f);
+            if (GUI.Button(startRect, "Start", _taskbarStartStyle))
             {
                 _pendingClose = true;
             }
-            GUILayout.EndHorizontal();
-            GUILayout.EndVertical();
+
+            // Active app window tab pill
+            string activePillText = _activeTab == TerminalTab.NetworkDefense
+                ? $"NetSec.exe ({flaggedCount})"
+                : "RivalHack.exe";
+            Rect tabPillRect = new Rect(startRect.xMax + 8f, taskbarRect.y + 4f, 142f, taskbarRect.height - 8f);
+            GUI.DrawTexture(tabPillRect, _taskbarActiveTex);
+            DrawBevel(tabPillRect, _bevelDarkTex, _bevelWhiteTex, 1.5f);
+            GUI.Label(tabPillRect, activePillText, _taskbarTabStyle);
+
+            // Clock tray on the far right
+            string clockText = GetTaskbarClockText();
+            const float clockW = 92f;
+            Rect clockRect = new Rect(taskbarRect.xMax - clockW - 5f, taskbarRect.y + 4f, clockW, taskbarRect.height - 8f);
+            GUI.DrawTexture(clockRect, _taskbarBgTex);
+            DrawBevel(clockRect, _bevelMidTex, _bevelWhiteTex, 1.5f);
+            GUI.Label(clockRect, clockText, _taskbarClockStyle);
+
+            // Status hint text between active tab pill and clock
+            Rect hintRect = new Rect(tabPillRect.xMax + 10f, taskbarRect.y + 4f, clockRect.x - tabPillRect.xMax - 18f, taskbarRect.height - 8f);
+            if (hintRect.width > 90f)
+            {
+                GUI.Label(hintRect, "Hold [Right-Click] to look around", _taskbarHintStyle);
+            }
         }
 
-        private void DrawTabBar()
+        private static string GetTaskbarClockText()
         {
-            int flaggedCount = CountFlaggedEmails(_activeFirm);
-
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button(
-                    $"Network Defense ({flaggedCount})",
-                    _activeTab == TerminalTab.NetworkDefense ? _tabActiveStyle : _tabInactiveStyle,
-                    GUILayout.Height(28f),
-                    GUILayout.Width(185f)))
+            MatchLoopManager match = MatchLoopManager.Instance;
+            if (match != null && (match.currentPhase == MatchPhase.Workday || match.currentPhase == MatchPhase.Boardroom))
             {
-                _pendingTab = TerminalTab.NetworkDefense;
+                int day = Mathf.Max(1, match.currentDay);
+                int clamped = Mathf.Max(0, Mathf.FloorToInt(match.phaseTimeRemaining));
+                int mins = clamped / 60;
+                int secs = clamped % 60;
+                return $"D{day} {mins:00}:{secs:00}";
             }
 
-            GUILayout.Space(6f);
-
-            if (GUILayout.Button(
-                    "Rival Network Hack",
-                    _activeTab == TerminalTab.RivalHack ? _tabActiveStyle : _tabInactiveStyle,
-                    GUILayout.Height(28f),
-                    GUILayout.Width(175f)))
-            {
-                _pendingTab = TerminalTab.RivalHack;
-            }
-
-            GUILayout.FlexibleSpace();
-            GUILayout.Label("NETSEC OS v4.2", _subHeaderStyle);
-            GUILayout.EndHorizontal();
+            return DateTime.Now.ToString("HH:mm");
         }
 
         private void DrawNetworkDefenseTab()
@@ -478,11 +721,11 @@ namespace RivalFirms
 
             // Status strip
             GUILayout.BeginHorizontal(_cardStyle);
-            DrawStatusPill("POWER", powerCut ? "CUT!" : "ONLINE", powerCut ? new Color(1f, 0.35f, 0.35f) : new Color(0.32f, 0.90f, 0.48f));
+            DrawStatusPill("POWER", powerCut ? "CUT!" : "ONLINE", powerCut ? HexColor(0xB8, 0x16, 0x16) : HexColor(0x0B, 0x6E, 0x31));
             GUILayout.Space(18f);
-            DrawStatusPill("FIREWALL", hasFirewall ? "ACTIVE" : "NONE", hasFirewall ? new Color(0.32f, 0.90f, 0.48f) : new Color(0.70f, 0.76f, 0.84f));
+            DrawStatusPill("FIREWALL", hasFirewall ? "ACTIVE" : "NONE", hasFirewall ? HexColor(0x0B, 0x6E, 0x31) : HexColor(0x52, 0x56, 0x5C));
             GUILayout.Space(18f);
-            DrawStatusPill("BACKDOOR ALARM", hasBackdoorAlarm ? "ARMED" : "NONE", hasBackdoorAlarm ? new Color(0.32f, 0.90f, 0.48f) : new Color(0.70f, 0.76f, 0.84f));
+            DrawStatusPill("BACKDOOR ALARM", hasBackdoorAlarm ? "ARMED" : "NONE", hasBackdoorAlarm ? HexColor(0x0B, 0x6E, 0x31) : HexColor(0x52, 0x56, 0x5C));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
 
@@ -492,7 +735,7 @@ namespace RivalFirms
             if (intrusionAlert)
             {
                 GUILayout.BeginHorizontal(_alertBannerStyle);
-                GUILayout.Label("INTRUSION ALERT: RIVAL HACKER DETECTED IN YOUR NETWORK!", _sectionStyle);
+                GUILayout.Label("INTRUSION ALERT: RIVAL HACKER DETECTED IN YOUR NETWORK!", _alertSectionStyle);
                 GUILayout.FlexibleSpace();
                 if (GUILayout.Button("TRACE & KICK HACKER", _dangerBtnStyle, GUILayout.Width(190f), GUILayout.Height(30f)))
                 {
@@ -509,7 +752,7 @@ namespace RivalFirms
             if (backdoorAlert)
             {
                 GUILayout.BeginHorizontal(_alertBannerStyle);
-                GUILayout.Label("SECURITY ALERT: MAINTENANCE BACKDOOR WAS JUST OPENED!", _sectionStyle);
+                GUILayout.Label("SECURITY ALERT: MAINTENANCE BACKDOOR WAS JUST OPENED!", _alertSectionStyle);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
                 GUILayout.Space(6f);
@@ -542,16 +785,16 @@ namespace RivalFirms
                     {
                         if (email.verifiedResultIsForged)
                         {
-                            DrawBadge("VERIFIED FORGED", new Color(1f, 0.35f, 0.35f, 1f));
+                            DrawBadge("VERIFIED FORGED", HexColor(0xB8, 0x16, 0x16));
                         }
                         else
                         {
-                            DrawBadge("VERIFIED LEGIT", new Color(0.32f, 0.90f, 0.48f, 1f));
+                            DrawBadge("VERIFIED LEGIT", HexColor(0x0B, 0x6E, 0x31));
                         }
                     }
                     else
                     {
-                        DrawBadge("PENDING SCAN", new Color(0.95f, 0.78f, 0.25f, 1f));
+                        DrawBadge("PENDING SCAN", HexColor(0x9E, 0x5B, 0x00));
                     }
                     GUILayout.EndHorizontal();
 
@@ -596,7 +839,7 @@ namespace RivalFirms
             GUILayout.FlexibleSpace();
             DrawBadge(
                 rivalFirewall ? "RIVAL FIREWALL DETECTED (SLOWER BREACH)" : "STANDARD SECURITY",
-                rivalFirewall ? new Color(1f, 0.55f, 0.25f, 1f) : new Color(0.45f, 0.80f, 1f, 1f));
+                rivalFirewall ? HexColor(0xB3, 0x47, 0x00) : HexColor(0x10, 0x4E, 0x8B));
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
 
@@ -627,6 +870,7 @@ namespace RivalFirms
                 GUI.DrawTexture(barRect, _progressBgTex);
                 Rect fillRect = new Rect(barRect.x, barRect.y, barRect.width * Mathf.Clamp01(_hackProgress), barRect.height);
                 GUI.DrawTexture(fillRect, _progressFillTex);
+                DrawBevel(barRect, _bevelMidTex, _bevelWhiteTex, 1.5f);
 
                 GUILayout.Space(14f);
                 GUILayout.Label($"PACKET CALIBRATION — CLICK MATCHING HEX CODE:  [ {_targetHexCode} ]", _hexPromptStyle);
@@ -657,14 +901,14 @@ namespace RivalFirms
             GUILayout.BeginHorizontal(_cardStyle);
             if (_connectedAlertSent)
             {
-                DrawBadge("INTRUSION ALERT ACTIVE — RIVAL IT CAN TRACE & KICK YOU!", new Color(1f, 0.35f, 0.35f, 1f));
+                DrawBadge("INTRUSION ALERT ACTIVE — RIVAL IT CAN TRACE & KICK YOU!", HexColor(0xB8, 0x16, 0x16));
             }
             else
             {
-                DrawBadge($"STEALTH WINDOW: {_connectedTimeRemaining:0.0}s BEFORE AUTO-ALERT", new Color(0.95f, 0.78f, 0.25f, 1f));
+                DrawBadge($"STEALTH WINDOW: {_connectedTimeRemaining:0.0}s BEFORE AUTO-ALERT", HexColor(0x9E, 0x5B, 0x00));
             }
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("AUDIT BOOKS", _dangerBtnStyle, GUILayout.Width(130f), GUILayout.Height(26f)))
+            if (GUILayout.Button("AUDIT BOOKS FOR SCANDAL", _dangerBtnStyle, GUILayout.Width(190f), GUILayout.Height(26f)))
             {
                 NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
                 if (local != null)
@@ -710,11 +954,11 @@ namespace RivalFirms
                     GUILayout.FlexibleSpace();
                     if (email.isForged)
                     {
-                        DrawBadge("FORGED", new Color(1f, 0.45f, 0.25f, 1f));
+                        DrawBadge("FORGED", HexColor(0xB8, 0x16, 0x16));
                     }
                     else if (email.isInsiderTip)
                     {
-                        DrawBadge("INSIDER TIP", new Color(0.95f, 0.78f, 0.25f, 1f));
+                        DrawBadge("INSIDER TIP", HexColor(0x9E, 0x5B, 0x00));
                     }
                     GUILayout.EndHorizontal();
 
@@ -852,72 +1096,223 @@ namespace RivalFirms
                 return;
             }
 
-            _bezelTex = MakeSolidTexture(new Color(0.14f, 0.24f, 0.26f, 0.96f));
-            _hintBgTex = MakeSolidTexture(new Color(0.04f, 0.08f, 0.09f, 0.86f));
-            _windowBgTex = MakeSolidTexture(new Color(0.07f, 0.10f, 0.12f, 0.94f));
-            _headerBgTex = MakeSolidTexture(new Color(0.10f, 0.17f, 0.20f, 1f));
-            _cardBgTex = MakeSolidTexture(new Color(0.12f, 0.16f, 0.19f, 1f));
-            _tabActiveTex = MakeSolidTexture(new Color(0.14f, 0.48f, 0.52f, 1f));
-            _tabInactiveTex = MakeSolidTexture(new Color(0.15f, 0.19f, 0.22f, 1f));
-            _actionBtnTex = MakeSolidTexture(new Color(0.16f, 0.50f, 0.46f, 1f));
-            _dangerBtnTex = MakeSolidTexture(new Color(0.68f, 0.16f, 0.16f, 1f));
-            _alertBgTex = MakeSolidTexture(new Color(0.42f, 0.10f, 0.10f, 0.95f));
-            _progressBgTex = MakeSolidTexture(new Color(0.08f, 0.11f, 0.13f, 1f));
-            _progressFillTex = MakeSolidTexture(new Color(0.20f, 0.80f, 0.55f, 1f));
-            _feedbackOkTex = MakeSolidTexture(new Color(0.12f, 0.35f, 0.24f, 0.95f));
-            _feedbackErrTex = MakeSolidTexture(new Color(0.48f, 0.14f, 0.14f, 0.95f));
+            // Monitor bezel & CRT palette
+            _bezelFirmATex = MakeSolidTexture(HexColor(0xB5, 0xAC, 0x98));       // #B5AC98 warm retro beige
+            _bezelFirmBTex = MakeSolidTexture(HexColor(0x23, 0x27, 0x30));       // #232730 sleek dark slate
+            _bezelHighlightLightTex = MakeSolidTexture(HexColor(0xD4, 0xCC, 0xBA));
+            _bezelShadowLightTex = MakeSolidTexture(HexColor(0x74, 0x6D, 0x5E));
+            _bezelHighlightDarkTex = MakeSolidTexture(HexColor(0x3B, 0x41, 0x4F));
+            _bezelShadowDarkTex = MakeSolidTexture(HexColor(0x0E, 0x10, 0x15));
+            _crtRecessTex = MakeSolidTexture(HexColor(0x12, 0x14, 0x18));        // #121418 dark CRT recess
+            _ledGreenTex = MakeSolidTexture(HexColor(0x2E, 0xD5, 0x56));
 
-            _windowStyle = new GUIStyle(GUI.skin.box);
-            _windowStyle.normal.background = _windowBgTex;
+            // Desktop wallpapers
+            _wallpaperFirmATex = MakeSolidTexture(HexColor(0x7C, 0x98, 0x9B));   // #7C989B Win95 gray-teal
+            _wallpaperFirmBTex = MakeSolidTexture(HexColor(0x1C, 0x25, 0x32));   // #1C2532 Coldman dark slate-blue
 
-            _headerBarStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 10, 10) };
-            _headerBarStyle.normal.background = _headerBgTex;
+            // Windows 95 chrome & content surfaces
+            _winBodyTex = MakeSolidTexture(HexColor(0xD4, 0xD0, 0xC8));          // #D4D0C8 silver-gray
+            _winContentBgTex = MakeSolidTexture(HexColor(0xF8, 0xF7, 0xF2));     // #F8F7F2 off-white content pane
+            _cardBgTex = MakeSolidTexture(HexColor(0xFF, 0xFF, 0xFF));
+            _bevelWhiteTex = MakeSolidTexture(Color.white);                      // #FFFFFF
+            _bevelDarkTex = MakeSolidTexture(HexColor(0x40, 0x40, 0x40));        // #404040
+            _bevelMidTex = MakeSolidTexture(HexColor(0x80, 0x80, 0x80));         // #808080
+            _titleBarNavyTex = MakeSolidTexture(HexColor(0x00, 0x00, 0x80));     // #000080 Win95 navy
+            _titleBarPurpleTex = MakeSolidTexture(HexColor(0x6A, 0x1B, 0x9A));   // #6A1B9A corporate purple
+            _taskbarBgTex = MakeSolidTexture(HexColor(0xC0, 0xC0, 0xC0));        // #C0C0C0 Win95 taskbar
+            _taskbarBtnTex = MakeSolidTexture(HexColor(0xD4, 0xD0, 0xC8));
+            _taskbarActiveTex = MakeSolidTexture(HexColor(0xE4, 0xE2, 0xDC));
 
-            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Normal };
-            _titleStyle.normal.textColor = new Color(0.75f, 0.98f, 0.92f, 1f);
-            UiTheme.ApplyDisplayFont(_titleStyle);
+            // Desktop icon squares
+            _iconNetSecTex = MakeSolidTexture(HexColor(0x00, 0x52, 0x7A));
+            _iconRivalHackTex = MakeSolidTexture(HexColor(0x6A, 0x1B, 0x9A));
+            _iconStandUpTex = MakeSolidTexture(HexColor(0x9E, 0x26, 0x26));
+            _iconSelectedBgTex = MakeSolidTexture(new Color(0.0f, 0.0f, 0.50f, 0.42f));
+            _badgeRedTex = MakeSolidTexture(HexColor(0xCC, 0x1F, 0x1F));
 
-            _subHeaderStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
-            _subHeaderStyle.normal.textColor = new Color(0.62f, 0.82f, 0.80f, 1f);
+            // Buttons, alerts & progress
+            _actionBtnTex = MakeSolidTexture(HexColor(0x11, 0x5C, 0x54));
+            _dangerBtnTex = MakeSolidTexture(HexColor(0xB0, 0x1C, 0x1C));
+            _alertBgTex = MakeSolidTexture(HexColor(0x9E, 0x14, 0x14));
+            _progressBgTex = MakeSolidTexture(HexColor(0xD8, 0xD5, 0xCE));
+            _progressFillTex = MakeSolidTexture(HexColor(0x00, 0x00, 0x80));
+            _feedbackOkTex = MakeSolidTexture(HexColor(0xD4, 0xEF, 0xDF));
+            _feedbackErrTex = MakeSolidTexture(HexColor(0xF9, 0xD6, 0xD5));
+
+            Color darkInk = HexColor(0x11, 0x11, 0x11);
+            Color mutedInk = HexColor(0x4A, 0x4A, 0x4A);
+
+            _bezelBrandStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 10,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft
+            };
+            UiTheme.ApplyMonoFont(_bezelBrandStyle);
+
+            _winTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 15,
+                fontStyle = FontStyle.Normal,
+                alignment = TextAnchor.MiddleLeft
+            };
+            _winTitleStyle.normal.textColor = Color.white;
+            UiTheme.ApplyDisplayFont(_winTitleStyle);
+
+            _closeBtnStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                padding = new RectOffset(0, 0, 0, 0)
+            };
+            _closeBtnStyle.normal.background = null;
+            _closeBtnStyle.hover.background = null;
+            _closeBtnStyle.active.background = null;
+            _closeBtnStyle.normal.textColor = darkInk;
+            _closeBtnStyle.hover.textColor = HexColor(0xB0, 0x10, 0x10);
+            _closeBtnStyle.active.textColor = darkInk;
+
+            _desktopIconGlyphStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 15,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _desktopIconGlyphStyle.normal.textColor = Color.white;
+            UiTheme.ApplyMonoFont(_desktopIconGlyphStyle);
+
+            _desktopIconLabelStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.UpperCenter
+            };
+            _desktopIconLabelStyle.normal.textColor = Color.white;
+            UiTheme.ApplyBodyFont(_desktopIconLabelStyle);
+
+            _desktopBadgeStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 10,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _desktopBadgeStyle.normal.textColor = Color.white;
+            UiTheme.ApplyMonoFont(_desktopBadgeStyle);
+
+            _taskbarStartStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                padding = new RectOffset(0, 0, 0, 0)
+            };
+            _taskbarStartStyle.normal.background = null;
+            _taskbarStartStyle.hover.background = null;
+            _taskbarStartStyle.active.background = null;
+            _taskbarStartStyle.normal.textColor = darkInk;
+            _taskbarStartStyle.hover.textColor = HexColor(0x00, 0x00, 0x80);
+            _taskbarStartStyle.active.textColor = darkInk;
+
+            _taskbarTabStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft,
+                padding = new RectOffset(8, 6, 0, 0)
+            };
+            _taskbarTabStyle.normal.textColor = darkInk;
+            UiTheme.ApplyBodyFont(_taskbarTabStyle);
+
+            _taskbarHintStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Normal,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _taskbarHintStyle.normal.textColor = HexColor(0x28, 0x28, 0x28);
+            UiTheme.ApplyBodyFont(_taskbarHintStyle);
+
+            _taskbarClockStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _taskbarClockStyle.normal.textColor = darkInk;
+            UiTheme.ApplyMonoFont(_taskbarClockStyle);
+
+            _subHeaderStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleRight
+            };
+            _subHeaderStyle.normal.textColor = HexColor(0x00, 0x00, 0x80);
             UiTheme.ApplyMonoFont(_subHeaderStyle);
 
-            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Normal };
-            _sectionStyle.normal.textColor = Color.white;
+            _sectionStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 16,
+                fontStyle = FontStyle.Normal
+            };
+            _sectionStyle.normal.textColor = darkInk;
             UiTheme.ApplyDisplayFont(_sectionStyle);
 
-            _cardStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 10, 10) };
+            _alertSectionStyle = new GUIStyle(_sectionStyle);
+            _alertSectionStyle.normal.textColor = Color.white;
+
+            _cardStyle = new GUIStyle(GUI.skin.box)
+            {
+                padding = new RectOffset(10, 10, 8, 8)
+            };
             _cardStyle.normal.background = _cardBgTex;
 
-            _bodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
-            _bodyStyle.normal.textColor = new Color(0.90f, 0.94f, 0.96f, 1f);
+            _bodyStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 13,
+                wordWrap = true
+            };
+            _bodyStyle.normal.textColor = darkInk;
+            UiTheme.ApplyBodyFont(_bodyStyle);
 
-            _metaStyle = new GUIStyle(GUI.skin.label) { fontSize = 11 };
-            _metaStyle.normal.textColor = new Color(0.68f, 0.78f, 0.82f, 1f);
+            _metaStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11
+            };
+            _metaStyle.normal.textColor = mutedInk;
             UiTheme.ApplyMonoFont(_metaStyle);
 
-            _badgeStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold };
+            _badgeStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12,
+                fontStyle = FontStyle.Bold
+            };
+            UiTheme.ApplyMonoFont(_badgeStyle);
 
-            _tabActiveStyle = CreateButtonStyle(_tabActiveTex, 13, FontStyle.Bold);
-            _tabInactiveStyle = CreateButtonStyle(_tabInactiveTex, 13, FontStyle.Normal);
-            _actionBtnStyle = CreateButtonStyle(_actionBtnTex, 13, FontStyle.Bold);
-            _dangerBtnStyle = CreateButtonStyle(_dangerBtnTex, 13, FontStyle.Bold);
+            _actionBtnStyle = CreateButtonStyle(_actionBtnTex, 12, FontStyle.Bold);
+            _dangerBtnStyle = CreateButtonStyle(_dangerBtnTex, 12, FontStyle.Bold);
 
-            _alertBannerStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 8, 8) };
+            _alertBannerStyle = new GUIStyle(GUI.skin.box)
+            {
+                padding = new RectOffset(10, 10, 8, 8)
+            };
             _alertBannerStyle.normal.background = _alertBgTex;
 
             _feedbackOkStyle = new GUIStyle(GUI.skin.box)
             {
-                fontSize = 13,
+                fontSize = 12,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleLeft,
-                padding = new RectOffset(10, 10, 4, 4)
+                padding = new RectOffset(8, 8, 4, 4)
             };
             _feedbackOkStyle.normal.background = _feedbackOkTex;
-            _feedbackOkStyle.normal.textColor = new Color(0.80f, 1f, 0.86f, 1f);
+            _feedbackOkStyle.normal.textColor = HexColor(0x0B, 0x52, 0x26);
+            UiTheme.ApplyBodyFont(_feedbackOkStyle);
 
             _feedbackErrStyle = new GUIStyle(_feedbackOkStyle);
             _feedbackErrStyle.normal.background = _feedbackErrTex;
-            _feedbackErrStyle.normal.textColor = new Color(1f, 0.82f, 0.82f, 1f);
+            _feedbackErrStyle.normal.textColor = HexColor(0x8C, 0x13, 0x13);
 
             _hexPromptStyle = new GUIStyle(GUI.skin.label)
             {
@@ -925,19 +1320,18 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
-            _hexPromptStyle.normal.textColor = new Color(0.98f, 0.88f, 0.38f, 1f);
+            _hexPromptStyle.normal.textColor = HexColor(0x6A, 0x1B, 0x9A);
             UiTheme.ApplyMonoFont(_hexPromptStyle);
 
-            _hintBarStyle = new GUIStyle(GUI.skin.box)
-            {
-                fontSize = 11,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _hintBarStyle.normal.background = _hintBgTex;
-            _hintBarStyle.normal.textColor = new Color(0.75f, 0.95f, 0.92f, 1f);
-
             _stylesInitialized = true;
+        }
+
+        private static void DrawBevel(Rect rect, Texture2D topLeftTex, Texture2D bottomRightTex, float thickness)
+        {
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, thickness), topLeftTex);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, thickness, rect.height), topLeftTex);
+            GUI.DrawTexture(new Rect(rect.x, rect.yMax - thickness, rect.width, thickness), bottomRightTex);
+            GUI.DrawTexture(new Rect(rect.xMax - thickness, rect.y, thickness, rect.height), bottomRightTex);
         }
 
         private static GUIStyle CreateButtonStyle(Texture2D background, int fontSize, FontStyle fontStyle)
@@ -954,7 +1348,13 @@ namespace RivalFirms
             style.normal.textColor = Color.white;
             style.hover.textColor = Color.white;
             style.active.textColor = new Color(0.9f, 0.9f, 0.9f, 1f);
+            UiTheme.ApplyBodyFont(style);
             return style;
+        }
+
+        private static Color HexColor(byte r, byte g, byte b, byte a = 255)
+        {
+            return new Color32(r, g, b, a);
         }
 
         private static Texture2D MakeSolidTexture(Color color)

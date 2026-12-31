@@ -160,6 +160,11 @@ namespace RivalFirms
         public bool IsSeatedLocally { get; private set; }
 
         /// <summary>
+        /// True while seated and holding Right-Click to peek around the office (hides the monitor OS overlay).
+        /// </summary>
+        public bool IsLookingAroundWhileSeated { get; private set; }
+
+        /// <summary>
         /// Head/camera pivot transform used for Vivox 3D voice positioning and occlusion raycasts.
         /// </summary>
         public Transform HeadTransform => headTransform != null ? headTransform : transform;
@@ -286,6 +291,7 @@ namespace RivalFirms
             }
 
             IsSeatedLocally = false;
+            IsLookingAroundWhileSeated = false;
             _seatExitFrame = Time.frameCount;
             _isReturningFromSeat = true;
             _standUpElapsed = 0f;
@@ -780,6 +786,13 @@ namespace RivalFirms
 
             // Hold Right Mouse Button to freely look around the office while seated
             bool isFreeLooking = Mouse.current != null && Mouse.current.rightButton.isPressed;
+            IsLookingAroundWhileSeated = isFreeLooking;
+
+            if (playerCamera != null)
+            {
+                float targetFov = isFreeLooking ? 64f : 38f;
+                playerCamera.fieldOfView = Mathf.Lerp(playerCamera.fieldOfView, targetFov, fovT);
+            }
             if (isFreeLooking)
             {
                 Vector2 lookDelta = _lookAction != null

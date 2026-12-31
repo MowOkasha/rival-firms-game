@@ -163,8 +163,14 @@ namespace RivalFirms
             }
             else
             {
-                DrawConnectedHud();
-                DrawCrosshairAndPrompt();
+                bool terminalFocused =
+                    (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen) ||
+                    (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen);
+                if (!terminalFocused)
+                {
+                    DrawConnectedHud();
+                    DrawCrosshairAndPrompt();
+                }
             }
         }
 
