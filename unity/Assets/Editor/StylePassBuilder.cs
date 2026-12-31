@@ -51,6 +51,7 @@ namespace RivalFirms.Editor
             Meshes.Clear();
             BuildCeilings();
             BuildTrims();
+            BuildBossGlassFrames();
             BuildSigns();
             BuildDecor();
             TuneLights();
@@ -219,6 +220,56 @@ namespace RivalFirms.Editor
             Transform holder = Child(_root, "Trims");
             dark.Create(holder, "DarkTrim", trim);
             seams.Create(holder, "WallSeams", Mat("STY_WallSeam", 0x7A705C, 0.02f));
+        }
+
+        /// <summary>
+        /// Dark frame around the Boss's glass, resting on the solid panel below it. Replaces two full-height
+        /// partition models whose grid ran down over that panel.
+        /// </summary>
+        private static void BuildBossGlassFrames()
+        {
+            const float bar = 0.06f;
+            const float depth = 0.12f;
+            Shape frame = new Shape();
+            foreach (MeshRenderer pane in UnityEngine.Object.FindObjectsByType<MeshRenderer>())
+            {
+                if (!pane.name.Contains("_BossGlass_Pane"))
+                {
+                    continue;
+                }
+
+                Bounds b = pane.bounds;
+                foreach (float y in new[] { b.min.y + bar * 0.5f, b.max.y - bar * 0.5f })
+                {
+                    frame.Box(new Vector3(b.center.x, y, b.center.z), new Vector3(depth, bar, b.size.z));
+                }
+
+                int sections = Mathf.Max(1, Mathf.RoundToInt(b.size.z / 1.25f));
+                for (int i = 0; i <= sections; i++)
+                {
+                    float z = Mathf.Lerp(b.min.z + bar * 0.5f, b.max.z - bar * 0.5f, i / (float)sections);
+                    frame.Box(new Vector3(b.center.x, b.center.y, z), new Vector3(depth, b.size.y, bar));
+                }
+            }
+
+            frame.Create(Child(_root, "BossGlassFrames"), "Frame", StylePalette.Get("MAT_STA_Trim"));
+            foreach (Transform t in UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+            {
+                switch (t.name)
+                {
+                    case "CSN_BossGlassMullion_1":
+                    case "CSN_BossGlassMullion_2":
+                    case "CSN_LimeAccent_1": // hung across the outside window
+                    case "CSN_Mezzanine_1": // a balcony cut off by the ceiling, covering the room signs
+                    case "CSN_Mezzanine_2":
+                    case "CSN_Mezzanine_3":
+                        t.gameObject.SetActive(false);
+                        break;
+                    case "CSN_LimeAccent_2": // stuck out through the ceiling
+                        t.position = new Vector3(23.1f, 0.16f, t.position.z);
+                        break;
+                }
+            }
         }
 
         // ------------------------------------------------------------------
