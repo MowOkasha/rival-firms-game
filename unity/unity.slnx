@@ -1,5 +1,6 @@
 ﻿<Solution>
   <Project Path="Mirror.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="Edgegap.csproj" />
   <Project Path="com.rlabrecque.steamworks.net.csproj" />
   <Project Path="Unity.Mirror.CodeGen.csproj" />
@@ -7,7 +8,6 @@
   <Project Path="Mirror.Editor.csproj" />
   <Project Path="Mirror.Examples.csproj" />
   <Project Path="kcp2k.csproj" />
-  <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
   <Project Path="SimpleWebTransport.csproj" />
   <Project Path="FizzySteamworks.csproj" />

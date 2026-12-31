@@ -126,6 +126,11 @@ namespace RivalFirms
                     MarketManager.Instance.ServerRecordDailyStat("fire");
                 }
 
+                if (GameplaySfxManager.Instance != null)
+                {
+                    GameplaySfxManager.Instance.RpcPlayFireAlarm(transform.position);
+                }
+
                 if (interactor.connectionToClient != null)
                 {
                     interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Started a Breakroom fire in {ownerFirm}!");

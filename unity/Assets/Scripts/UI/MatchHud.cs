@@ -29,6 +29,7 @@ namespace RivalFirms
         private readonly List<NetworkedPlayerController> _rivalInternsBuffer = new List<NetworkedPlayerController>(12);
         private MatchPhase _lastObservedPhase = MatchPhase.Lobby;
         private Vector2 _boardroomScrollPos;
+        private Vector2 _revealScrollPos;
 
         private bool _stylesInitialized;
         private Texture2D _barBgTex;
@@ -45,6 +46,7 @@ namespace RivalFirms
         private Texture2D _standupBannerTex;
         private Texture2D _saboteurBtnTex;
         private Texture2D _controlsHintTex;
+        private Texture2D _revealCardBgTex;
 
         private GUIStyle _barStyle;
         private GUIStyle _phaseStyle;
@@ -69,6 +71,8 @@ namespace RivalFirms
         private GUIStyle _bodyStyle;
         private GUIStyle _noteStyle;
         private GUIStyle _controlsHintStyle;
+        private GUIStyle _revealCardStyle;
+        private GUIStyle _revealHeaderStyle;
 
         private void Awake()
         {
@@ -135,6 +139,7 @@ namespace RivalFirms
             DestroyTexture(ref _standupBannerTex);
             DestroyTexture(ref _saboteurBtnTex);
             DestroyTexture(ref _controlsHintTex);
+            DestroyTexture(ref _revealCardBgTex);
         }
 
         private void Update()
@@ -684,8 +689,8 @@ namespace RivalFirms
 
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _overlayBackdropTex);
 
-            float width = Mathf.Clamp(Screen.width * 0.62f, 560f, 740f);
-            float height = 400f;
+            float width = Mathf.Clamp(Screen.width * 0.66f, 600f, 780f);
+            float height = Mathf.Clamp(Screen.height - 96f, 480f, 560f);
             Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
             GUI.Box(panelRect, GUIContent.none, _panelStyle);
@@ -700,13 +705,37 @@ namespace RivalFirms
 
             GUILayout.Label(winnerHeadline, _overlayTitleStyle);
             GUILayout.Label($"Victory Condition: {FormatWinReason(match.winReason)}", _overlaySubtitleStyle);
-            GUILayout.Space(14f);
+            GUILayout.Space(12f);
 
             GUILayout.BeginHorizontal();
             DrawFinalBreakdownCard("FIRM A", firmA, new Color(0.45f, 0.72f, 1f, 1f));
             GUILayout.Space(12f);
             DrawFinalBreakdownCard("FIRM B", firmB, new Color(1f, 0.45f, 0.45f, 1f));
             GUILayout.EndHorizontal();
+
+            GUILayout.Space(12f);
+
+            // Highlighted Post-Match Secret Role Reveal box
+            GUILayout.BeginVertical(_revealCardStyle);
+            GUILayout.Label("END-OF-QUARTER REVEAL — WHO WAS THE MOLE?", _revealHeaderStyle);
+            GUILayout.Space(6f);
+
+            _revealScrollPos = GUILayout.BeginScrollView(_revealScrollPos, GUILayout.Height(112f));
+            SecretRoleManager secretRoles = SecretRoleManager.Instance;
+            if (secretRoles != null && secretRoles.PostMatchRevealLines.Count > 0)
+            {
+                for (int i = 0; i < secretRoles.PostMatchRevealLines.Count; i++)
+                {
+                    GUILayout.Label($"• {secretRoles.PostMatchRevealLines[i]}", _bodyStyle);
+                    GUILayout.Space(2f);
+                }
+            }
+            else
+            {
+                GUILayout.Label("No secret role reveal lines recorded for this quarter.", _noteStyle);
+            }
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
 
             GUILayout.FlexibleSpace();
 
@@ -857,6 +886,7 @@ namespace RivalFirms
             _standupBannerTex = MakeSolidTexture(new Color(0.11f, 0.16f, 0.24f, 0.94f));
             _saboteurBtnTex = MakeSolidTexture(new Color(0.76f, 0.44f, 0.10f, 1f));
             _controlsHintTex = MakeSolidTexture(new Color(0.08f, 0.10f, 0.14f, 0.86f));
+            _revealCardBgTex = MakeSolidTexture(new Color(0.22f, 0.15f, 0.08f, 0.96f));
 
             _barStyle = new GUIStyle(GUI.skin.box);
             _barStyle.normal.background = _barBgTex;
@@ -981,6 +1011,20 @@ namespace RivalFirms
             };
             _controlsHintStyle.normal.background = _controlsHintTex;
             _controlsHintStyle.normal.textColor = new Color(0.86f, 0.90f, 0.96f, 1f);
+
+            _revealCardStyle = new GUIStyle(GUI.skin.box)
+            {
+                padding = new RectOffset(14, 14, 10, 10)
+            };
+            _revealCardStyle.normal.background = _revealCardBgTex;
+
+            _revealHeaderStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 14,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            _revealHeaderStyle.normal.textColor = new Color(1f, 0.84f, 0.32f, 1f);
 
             _stylesInitialized = true;
         }

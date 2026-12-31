@@ -303,6 +303,11 @@ namespace RivalFirms
                 });
             }
 
+            if (GameplaySfxManager.Instance != null)
+            {
+                GameplaySfxManager.Instance.RpcPlayEmailDing(FirmId.None);
+            }
+
             ResetDailyStatCounters();
         }
 
@@ -649,6 +654,11 @@ namespace RivalFirms
             string betTag = isMegaBet ? " [MEGA-BET]" : string.Empty;
             feedback = $"{verb} {executedShares} {stock.ticker} for ${actualAmount:N0}{betTag}.";
 
+            if (GameplaySfxManager.Instance != null)
+            {
+                GameplaySfxManager.Instance.RpcPlayTradeChime(actingFirm, isMegaBet);
+            }
+
             ServerCheckEarlyWinConditions();
             return true;
         }
@@ -736,6 +746,11 @@ namespace RivalFirms
                 verifiedResultIsForged = false,
                 relatedTicker = stock.ticker
             });
+
+            if (GameplaySfxManager.Instance != null)
+            {
+                GameplaySfxManager.Instance.RpcPlayEmailDing(targetFirm);
+            }
 
             feedback = $"Injected forged {(fakeSurge ? "SURGE" : "CRASH")} tip for {stock.ticker} into {targetFirm} inbox!";
             return true;
@@ -961,6 +976,11 @@ namespace RivalFirms
                 verifiedResultIsForged = false,
                 relatedTicker = ticker
             });
+
+            if (GameplaySfxManager.Instance != null)
+            {
+                GameplaySfxManager.Instance.RpcPlayEmailDing(targetFirm);
+            }
         }
 
         [Server]

@@ -143,7 +143,18 @@ namespace RivalFirms
 
             FirmId assignedFirm = PickBalancedFirm();
             FirmRole assignedRole = PickRoleForFirm(assignedFirm);
-            Transform spawnPoint = GetNextSpawnPoint(assignedFirm);
+
+            Transform spawnPoint = null;
+            if (MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.Boardroom)
+            {
+                int seatIndex = CountPlayersInFirm(assignedFirm);
+                spawnPoint = MatchLoopManager.Instance.ServerGetBoardroomSeatForFirm(assignedFirm, seatIndex);
+            }
+
+            if (spawnPoint == null)
+            {
+                spawnPoint = GetNextSpawnPoint(assignedFirm);
+            }
 
             Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : Vector3.zero;
             Quaternion spawnRot = spawnPoint != null ? spawnPoint.rotation : Quaternion.identity;
@@ -163,6 +174,113 @@ namespace RivalFirms
             }
 
             NetworkServer.AddPlayerForConnection(conn, playerObj);
+        }
+
+        public override void OnServerDisconnect(NetworkConnectionToClient conn)
+        {
+            if (conn != null &&
+                conn.identity != null &&
+                conn.identity.TryGetComponent(out NetworkedPlayerController disconnectingPlayer) &&
+                disconnectingPlayer.role == FirmRole.Boss &&
+                (disconnectingPlayer.firmId == FirmId.FirmA || disconnectingPlayer.firmId == FirmId.FirmB))
+            {
+                TryPromoteReplacementBoss(conn, disconnectingPlayer);
+            }
+
+            base.OnServerDisconnect(conn);
+        }
+
+        private void TryPromoteReplacementBoss(
+            NetworkConnectionToClient disconnectingConn,
+            NetworkedPlayerController disconnectingBoss)
+        {
+            FirmId firm = disconnectingBoss.firmId;
+            NetworkedPlayerController loyalNonIntern = null;
+            NetworkedPlayerController anyNonIntern = null;
+            NetworkedPlayerController anyFirmMember = null;
+
+            SecretRoleManager secretRoles = SecretRoleManager.Instance;
+
+            foreach (NetworkConnectionToClient otherConn in NetworkServer.connections.Values)
+            {
+                if (otherConn == null || otherConn == disconnectingConn || otherConn.identity == null)
+                {
+                    continue;
+                }
+
+                if (!otherConn.identity.TryGetComponent(out NetworkedPlayerController candidate))
+                {
+                    continue;
+                }
+
+                if (candidate == disconnectingBoss || candidate.firmId != firm)
+                {
+                    continue;
+                }
+
+                if (anyFirmMember == null)
+                {
+                    anyFirmMember = candidate;
+                }
+
+                if (candidate.role != FirmRole.Intern)
+                {
+                    if (anyNonIntern == null)
+                    {
+                        anyNonIntern = candidate;
+                    }
+
+                    bool isLoyal = secretRoles == null || secretRoles.ServerIsPlayerLoyalToCurrentFirm(candidate);
+                    if (isLoyal && loyalNonIntern == null)
+                    {
+                        loyalNonIntern = candidate;
+                        break;
+                    }
+                }
+            }
+
+            NetworkedPlayerController promoted = loyalNonIntern != null
+                ? loyalNonIntern
+                : (anyNonIntern != null ? anyNonIntern : anyFirmMember);
+
+            if (promoted == null)
+            {
+                return;
+            }
+
+            promoted.role = FirmRole.Boss;
+
+            if (promoted.connectionToClient != null)
+            {
+                promoted.TargetTradeFeedback(
+                    promoted.connectionToClient,
+                    true,
+                    "Your Boss disconnected! You have been promoted to BOSS!");
+            }
+
+            Debug.Log(
+                $"[RivalFirmsNetworkManager] Boss '{disconnectingBoss.displayName}' disconnected from {firm}. Promoted '{promoted.displayName}' to Boss.",
+                this);
+        }
+
+        private int CountPlayersInFirm(FirmId firm)
+        {
+            int count = 0;
+
+            foreach (NetworkConnectionToClient connection in NetworkServer.connections.Values)
+            {
+                if (connection == null || connection.identity == null)
+                {
+                    continue;
+                }
+
+                if (connection.identity.TryGetComponent(out NetworkedPlayerController player) && player.firmId == firm)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         private FirmId PickBalancedFirm()

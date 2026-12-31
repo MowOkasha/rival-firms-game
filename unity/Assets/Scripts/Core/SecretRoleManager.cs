@@ -33,8 +33,10 @@ namespace RivalFirms
     /// and encrypted Burner Phone private comms.
     ///
     /// STRICT HIDDEN-STATE SECURITY:
-    /// - Zero public [SyncVar]s and zero public SyncLists are used for allegiance or messages.
+    /// - Zero public [SyncVar]s and zero public SyncLists are used for live allegiance or messages.
     /// - Allegiance lives exclusively in <see cref="_serverAllegiances"/> on the server.
+    /// - <see cref="PostMatchRevealLines"/> remains strictly empty during Lobby, Workday, and Boardroom,
+    ///   and is populated ONLY when transitioning into <see cref="MatchPhase.MatchOver"/>.
     /// - Private role briefings and Burner Phone messages are delivered ONLY via [TargetRpc].
     /// - Audible vibration tells are broadcast spatially via [ClientRpc] only when not in Silent Mode.
     /// </summary>
@@ -62,6 +64,12 @@ namespace RivalFirms
 
         // STRICT SERVER-ONLY STORAGE: Never synced to clients except individually via [TargetRpc].
         private readonly Dictionary<uint, SecretAllegiance> _serverAllegiances = new Dictionary<uint, SecretAllegiance>();
+
+        /// <summary>
+        /// End-of-quarter secret role reveal lines.
+        /// SECURITY RULE: Strictly empty during Lobby, Workday, and Boardroom; populated ONLY at MatchOver.
+        /// </summary>
+        public readonly SyncList<string> PostMatchRevealLines = new SyncList<string>();
 
         // Local-client-only cached state (populated ONLY via [TargetRpc] for the local player).
         public bool LocalIsDoubleAgent { get; private set; }
@@ -97,6 +105,12 @@ namespace RivalFirms
             }
         }
 
+        public override void OnStartServer()
+        {
+            base.OnStartServer();
+            PostMatchRevealLines.Clear();
+        }
+
         public override void OnStopClient()
         {
             base.OnStopClient();
@@ -123,6 +137,7 @@ namespace RivalFirms
         public void ServerAssignSecretRolesForMatch()
         {
             _serverAllegiances.Clear();
+            PostMatchRevealLines.Clear();
 
             List<NetworkedPlayerController> allPlayers = new List<NetworkedPlayerController>();
             List<NetworkedPlayerController> firmACandidates = new List<NetworkedPlayerController>();
@@ -308,6 +323,95 @@ namespace RivalFirms
         public bool ServerTryGetAllegiance(uint playerNetId, out SecretAllegiance allegiance)
         {
             return _serverAllegiances.TryGetValue(playerNetId, out allegiance);
+        }
+
+        /// <summary>
+        /// Populates <see cref="PostMatchRevealLines"/> at MatchOver so all players see
+        /// who the covert agents and book-cookers were during the Fiscal Quarter.
+        /// Must ONLY be called when transitioning into <see cref="MatchPhase.MatchOver"/>.
+        /// </summary>
+        [Server]
+        public void ServerPopulatePostMatchReveal()
+        {
+            PostMatchRevealLines.Clear();
+
+            bool anyCovertAgent = false;
+
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+            {
+                if (identity == null || !identity.TryGetComponent(out NetworkedPlayerController player))
+                {
+                    continue;
+                }
+
+                if (!_serverAllegiances.TryGetValue(player.netId, out SecretAllegiance allegiance))
+                {
+                    continue;
+                }
+
+                string playerName = string.IsNullOrWhiteSpace(player.displayName)
+                    ? $"Employee #{player.netId}"
+                    : player.displayName;
+                string firmLabel = FormatFirmName(player.firmId);
+                string trueFirmLabel = FormatFirmName(allegiance.trueAllegianceFirm);
+
+                if (allegiance.isDoubleDoubleAgent)
+                {
+                    PostMatchRevealLines.Add(
+                        $"{playerName} ({firmLabel}) — DOUBLE-DOUBLE AGENT (Secretly loyal to {trueFirmLabel}!)");
+                    anyCovertAgent = true;
+                }
+                else if (allegiance.isDoubleAgent)
+                {
+                    PostMatchRevealLines.Add(
+                        $"{playerName} ({firmLabel}) — DOUBLE AGENT (Working for {trueFirmLabel}!)");
+                    anyCovertAgent = true;
+                }
+            }
+
+            if (!anyCovertAgent)
+            {
+                PostMatchRevealLines.Add("No Double Agents were active this quarter — pure corporate paranoia!");
+            }
+
+            if (MarketManager.Instance != null && MarketManager.Instance.TradeLog != null)
+            {
+                List<string> forgedNames = new List<string>();
+                HashSet<string> seenForgers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                for (int i = 0; i < MarketManager.Instance.TradeLog.Count; i++)
+                {
+                    TradeRecord record = MarketManager.Instance.TradeLog[i];
+                    if (!record.isForged)
+                    {
+                        continue;
+                    }
+
+                    string forgerName = string.IsNullOrWhiteSpace(record.playerName)
+                        ? "Unknown Employee"
+                        : record.playerName.Trim();
+
+                    if (seenForgers.Add(forgerName))
+                    {
+                        forgedNames.Add(forgerName);
+                    }
+                }
+
+                if (forgedNames.Count > 0)
+                {
+                    PostMatchRevealLines.Add($"Cooked the Books: {string.Join(", ", forgedNames)}");
+                }
+            }
+        }
+
+        private static string FormatFirmName(FirmId firm)
+        {
+            return firm switch
+            {
+                FirmId.FirmA => "Firm A",
+                FirmId.FirmB => "Firm B",
+                _ => "Unassigned"
+            };
         }
 
         // ------------------------------------------------------------------

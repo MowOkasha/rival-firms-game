@@ -98,6 +98,11 @@ namespace RivalFirms
                     MarketManager.Instance.ServerRecordDailyStat("breaker");
                 }
 
+                if (GameplaySfxManager.Instance != null)
+                {
+                    GameplaySfxManager.Instance.RpcPlayBreakerPowerCut(transform.position);
+                }
+
                 if (interactor.connectionToClient != null)
                 {
                     interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Power cut for {ownerFirm}!");

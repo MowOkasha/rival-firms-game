@@ -203,6 +203,11 @@ namespace RivalFirms
                         interactor.connectionToClient,
                         false,
                         $"ID Keycard Required ({requiredKeycardFirm} ID or Secretary Visitor Pass).");
+
+                    if (GameplaySfxManager.Instance != null)
+                    {
+                        GameplaySfxManager.Instance.TargetPlayDoorDenied(interactor.connectionToClient);
+                    }
                 }
                 return;
             }

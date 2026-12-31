@@ -1,0 +1,598 @@
+using System;
+using Mirror;
+using UnityEngine;
+
+namespace RivalFirms
+{
+    /// <summary>
+    /// Lightweight, zero-asset procedural gameplay SFX manager for Rival Firms.
+    /// Synthesizes crisp AudioClips at runtime via AudioClip.Create and exposes
+    /// server-callable Mirror ClientRpc/TargetRpc audio triggers with clean local fallbacks.
+    /// </summary>
+    public class GameplaySfxManager : NetworkBehaviour
+    {
+        private const int SampleRate = 44100;
+
+        public static GameplaySfxManager Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+        }
+
+        [Header("Audio Settings")]
+        [SerializeField, Range(0f, 1f)] private float masterVolume = 0.72f;
+        [SerializeField] private bool isMuted;
+
+        public AudioClip TradeChimeClip { get; private set; }
+        public AudioClip MegaBetChimeClip { get; private set; }
+        public AudioClip EmailDingClip { get; private set; }
+        public AudioClip PowerDownClip { get; private set; }
+        public AudioClip FireAlarmClip { get; private set; }
+        public AudioClip DoorDeniedClip { get; private set; }
+        public AudioClip ClosingBellClip { get; private set; }
+
+        private AudioSource _2dSource;
+        private bool _clipsGenerated;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning("[GameplaySfxManager] Multiple GameplaySfxManager instances detected; keeping latest.", this);
+            }
+
+            Instance = this;
+            EnsureAudioSource();
+            GenerateClipsIfNeeded();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+
+            DestroyClip(ref _tradeChime);
+            DestroyClip(ref _megaBetChime);
+            DestroyClip(ref _emailDing);
+            DestroyClip(ref _powerDown);
+            DestroyClip(ref _fireAlarm);
+            DestroyClip(ref _doorDenied);
+            DestroyClip(ref _closingBell);
+
+            TradeChimeClip = null;
+            MegaBetChimeClip = null;
+            EmailDingClip = null;
+            PowerDownClip = null;
+            FireAlarmClip = null;
+            DoorDeniedClip = null;
+            ClosingBellClip = null;
+            _clipsGenerated = false;
+        }
+
+        // Backing clip references for clean disposal
+        private AudioClip _tradeChime;
+        private AudioClip _megaBetChime;
+        private AudioClip _emailDing;
+        private AudioClip _powerDown;
+        private AudioClip _fireAlarm;
+        private AudioClip _doorDenied;
+        private AudioClip _closingBell;
+
+        public void SetMuted(bool muted)
+        {
+            isMuted = muted;
+        }
+
+        public void SetMasterVolume(float volume)
+        {
+            masterVolume = Mathf.Clamp01(volume);
+        }
+
+        // --------------------------------------------------------------------
+        // Mirror RPCs (Server -> Clients)
+        // --------------------------------------------------------------------
+
+        /// <summary>
+        /// Plays the trade or Mega-Bet chime for local players belonging to <paramref name="firm"/>
+        /// (or all players if <paramref name="firm"/> is <see cref="FirmId.None"/>).
+        /// </summary>
+        [ClientRpc]
+        public void RpcPlayTradeChime(FirmId firm, bool isMegaBet)
+        {
+            if (firm != FirmId.None && !IsLocalPlayerOnFirm(firm))
+            {
+                return;
+            }
+
+            PlayTradeChimeLocal(isMegaBet);
+        }
+
+        /// <summary>
+        /// Plays the office inbox ping for local players belonging to <paramref name="targetFirm"/>
+        /// (or all players if <paramref name="targetFirm"/> is <see cref="FirmId.None"/>).
+        /// </summary>
+        [ClientRpc]
+        public void RpcPlayEmailDing(FirmId targetFirm)
+        {
+            if (targetFirm != FirmId.None && !IsLocalPlayerOnFirm(targetFirm))
+            {
+                return;
+            }
+
+            PlayEmailDingLocal();
+        }
+
+        /// <summary>
+        /// Plays the descending electric power-down hum at the breaker's world position
+        /// (plus a subtle global cue so everyone in the office feels the blackout).
+        /// </summary>
+        [ClientRpc]
+        public void RpcPlayBreakerPowerCut(Vector3 worldPos)
+        {
+            PlayBreakerPowerCutLocal(worldPos);
+        }
+
+        /// <summary>
+        /// Plays the urgent 2-beep office smoke alarm at the fire's world position.
+        /// </summary>
+        [ClientRpc]
+        public void RpcPlayFireAlarm(Vector3 worldPos)
+        {
+            PlayFireAlarmLocal(worldPos);
+        }
+
+        /// <summary>
+        /// Plays the resonant metallic NYSE Closing Bell globally for all players.
+        /// </summary>
+        [ClientRpc]
+        public void RpcPlayClosingBell()
+        {
+            PlayClosingBellLocal();
+        }
+
+        /// <summary>
+        /// Plays the short low double-buzz exclusively for the denied player.
+        /// </summary>
+        [TargetRpc]
+        public void TargetPlayDoorDenied(NetworkConnectionToClient target)
+        {
+            PlayDoorDeniedLocal();
+        }
+
+        // --------------------------------------------------------------------
+        // Local Fallback Helpers
+        // --------------------------------------------------------------------
+
+        public void PlayTradeChimeLocal(bool isMegaBet)
+        {
+            GenerateClipsIfNeeded();
+            Play2D(isMegaBet ? _megaBetChime : _tradeChime, isMegaBet ? 0.95f : 0.78f);
+        }
+
+        public void PlayEmailDingLocal()
+        {
+            GenerateClipsIfNeeded();
+            Play2D(_emailDing, 0.70f);
+        }
+
+        public void PlayBreakerPowerCutLocal(Vector3 worldPos)
+        {
+            GenerateClipsIfNeeded();
+            PlayWorld(_powerDown, worldPos, 0.95f);
+            // Subtle global low-volume bed so distant players still register the power cut
+            Play2D(_powerDown, 0.25f);
+        }
+
+        public void PlayFireAlarmLocal(Vector3 worldPos)
+        {
+            GenerateClipsIfNeeded();
+            PlayWorld(_fireAlarm, worldPos, 0.95f);
+            // Subtle global alert bed so the office hears the smoke alarm
+            Play2D(_fireAlarm, 0.22f);
+        }
+
+        public void PlayClosingBellLocal()
+        {
+            GenerateClipsIfNeeded();
+            Play2D(_closingBell, 0.95f);
+        }
+
+        public void PlayDoorDeniedLocal()
+        {
+            GenerateClipsIfNeeded();
+            Play2D(_doorDenied, 0.80f);
+        }
+
+        // --------------------------------------------------------------------
+        // Playback Helpers
+        // --------------------------------------------------------------------
+
+        private void EnsureAudioSource()
+        {
+            if (_2dSource != null)
+            {
+                return;
+            }
+
+            _2dSource = GetComponent<AudioSource>();
+            if (_2dSource == null)
+            {
+                _2dSource = gameObject.AddComponent<AudioSource>();
+            }
+
+            _2dSource.playOnAwake = false;
+            _2dSource.loop = false;
+            _2dSource.spatialBlend = 0f;
+        }
+
+        private void Play2D(AudioClip clip, float volumeScale)
+        {
+            if (isMuted || clip == null || masterVolume <= 0.001f)
+            {
+                return;
+            }
+
+            EnsureAudioSource();
+            if (_2dSource != null)
+            {
+                _2dSource.PlayOneShot(clip, Mathf.Clamp01(masterVolume * volumeScale));
+            }
+        }
+
+        private void PlayWorld(AudioClip clip, Vector3 worldPos, float volumeScale)
+        {
+            if (isMuted || clip == null || masterVolume <= 0.001f)
+            {
+                return;
+            }
+
+            float finalVolume = Mathf.Clamp01(masterVolume * volumeScale);
+            AudioSource.PlayClipAtPoint(clip, worldPos, finalVolume);
+        }
+
+        private static bool IsLocalPlayerOnFirm(FirmId targetFirm)
+        {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (local == null)
+            {
+                return false;
+            }
+
+            return local.firmId == targetFirm || local.EffectiveFirm == targetFirm;
+        }
+
+        private static void DestroyClip(ref AudioClip clip)
+        {
+            if (clip != null)
+            {
+                Destroy(clip);
+                clip = null;
+            }
+        }
+
+        // --------------------------------------------------------------------
+        // Procedural AudioClip Synthesis
+        // --------------------------------------------------------------------
+
+        private void GenerateClipsIfNeeded()
+        {
+            if (_clipsGenerated)
+            {
+                return;
+            }
+
+            _tradeChime = BuildTradeChime();
+            _megaBetChime = BuildMegaBetChime();
+            _emailDing = BuildEmailDing();
+            _powerDown = BuildPowerDown();
+            _fireAlarm = BuildFireAlarm();
+            _doorDenied = BuildDoorDenied();
+            _closingBell = BuildClosingBell();
+
+            TradeChimeClip = _tradeChime;
+            MegaBetChimeClip = _megaBetChime;
+            EmailDingClip = _emailDing;
+            PowerDownClip = _powerDown;
+            FireAlarmClip = _fireAlarm;
+            DoorDeniedClip = _doorDenied;
+            ClosingBellClip = _closingBell;
+
+            _clipsGenerated = true;
+        }
+
+        /// <summary>
+        /// Bright ascending two-tone coin / cha-ching (B5 -> E6 with crisp harmonic shimmer).
+        /// </summary>
+        private static AudioClip BuildTradeChime()
+        {
+            const float duration = 0.36f;
+            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[sampleCount];
+
+            const float freq1 = 987.77f;  // B5
+            const float freq2 = 1318.51f; // E6
+            const float splitTime = 0.085f;
+
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float t = i / (float)SampleRate;
+                float sample = 0f;
+
+                if (t < splitTime)
+                {
+                    float env = AttackDecay(t, 0.004f, 14f);
+                    sample += (Mathf.Sin(TwoPi * freq1 * t) * 0.72f
+                        + Mathf.Sin(TwoPi * freq1 * 2f * t) * 0.22f) * env;
+                }
+
+                if (t >= splitTime)
+                {
+                    float t2 = t - splitTime;
+                    float env = AttackDecay(t2, 0.004f, 10.5f);
+                    sample += (Mathf.Sin(TwoPi * freq2 * t2) * 0.68f
+                        + Mathf.Sin(TwoPi * freq2 * 2f * t2) * 0.24f
+                        + Mathf.Sin(TwoPi * freq2 * 3f * t2) * 0.08f) * env;
+                }
+
+                data[i] = Mathf.Clamp(sample * 0.65f, -1f, 1f);
+            }
+
+            return CreateClip("SFX_TradeChime", data);
+        }
+
+        /// <summary>
+        /// Rich 3-note major chord fanfare (C5 -> E5 -> G5 -> bright C6 chord shimmer).
+        /// </summary>
+        private static AudioClip BuildMegaBetChime()
+        {
+            const float duration = 0.68f;
+            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[sampleCount];
+
+            float[] freqs = { 523.25f, 659.25f, 783.99f, 1046.50f }; // C5, E5, G5, C6
+            float[] starts = { 0.00f, 0.065f, 0.13f, 0.195f };
+            float[] decays = { 6.5f, 6.0f, 5.5f, 4.2f };
+
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float t = i / (float)SampleRate;
+                float sample = 0f;
+
+                for (int n = 0; n < freqs.Length; n++)
+                {
+                    if (t < starts[n])
+                    {
+                        continue;
+                    }
+
+                    float nt = t - starts[n];
+                    float env = AttackDecay(nt, 0.005f, decays[n]);
+                    float f = freqs[n];
+                    sample += (Mathf.Sin(TwoPi * f * nt) * 0.65f
+                        + Mathf.Sin(TwoPi * f * 2f * nt) * 0.22f
+                        + Mathf.Sin(TwoPi * f * 3f * nt) * 0.08f) * env;
+                }
+
+                data[i] = Mathf.Clamp(sample * 0.42f, -1f, 1f);
+            }
+
+            return CreateClip("SFX_MegaBetChime", data);
+        }
+
+        /// <summary>
+        /// Pleasant office inbox notification ping (soft two-partial chime).
+        /// </summary>
+        private static AudioClip BuildEmailDing()
+        {
+            const float duration = 0.32f;
+            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[sampleCount];
+
+            const float f1 = 783.99f;  // G5
+            const float f2 = 1174.66f; // D6
+
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float t = i / (float)SampleRate;
+                float env1 = AttackDecay(t, 0.006f, 12f);
+                float s1 = (Mathf.Sin(TwoPi * f1 * t) * 0.75f
+                    + Mathf.Sin(TwoPi * f1 * 2f * t) * 0.15f) * env1;
+
+                float s2 = 0f;
+                if (t >= 0.055f)
+                {
+                    float t2 = t - 0.055f;
+                    float env2 = AttackDecay(t2, 0.005f, 11f);
+                    s2 = (Mathf.Sin(TwoPi * f2 * t2) * 0.72f
+                        + Mathf.Sin(TwoPi * f2 * 2f * t2) * 0.18f) * env2;
+                }
+
+                data[i] = Mathf.Clamp((s1 + s2) * 0.48f, -1f, 1f);
+            }
+
+            return CreateClip("SFX_EmailDing", data);
+        }
+
+        /// <summary>
+        /// Descending electric hum + breaker clunk for cutting firm power.
+        /// </summary>
+        private static AudioClip BuildPowerDown()
+        {
+            const float duration = 0.76f;
+            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[sampleCount];
+
+            float phase = 0f;
+            float buzzPhase = 0f;
+
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float t = i / (float)SampleRate;
+                float norm = t / duration;
+
+                // Exponential frequency drop from 240 Hz down to 38 Hz
+                float freq = Mathf.Lerp(240f, 38f, 1f - Mathf.Pow(1f - norm, 2.2f));
+                phase += TwoPi * freq / SampleRate;
+                buzzPhase += TwoPi * (freq * 2f) / SampleRate;
+
+                float fadeOut = 1f - norm * norm;
+                float attack = Mathf.Clamp01(t / 0.012f);
+                float env = attack * fadeOut;
+
+                // Softly clipped hum + subtle switch clunk at t < 0.03s
+                float hum = Mathf.Sin(phase) * 0.65f + Mathf.Sin(buzzPhase) * 0.25f + Mathf.Sin(phase * 3f) * 0.12f;
+                float clunk = t < 0.035f
+                    ? Mathf.Sin(TwoPi * 95f * t) * Mathf.Exp(-t * 95f) * 0.75f
+                    : 0f;
+
+                data[i] = Mathf.Clamp((hum * env * 0.62f) + clunk, -1f, 1f);
+            }
+
+            return CreateClip("SFX_PowerDown", data);
+        }
+
+        /// <summary>
+        /// Urgent 2-beep office smoke / fire alarm (~2.95 kHz piezo chirp).
+        /// </summary>
+        private static AudioClip BuildFireAlarm()
+        {
+            const float duration = 0.56f;
+            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[sampleCount];
+
+            const float freq = 2950f;
+
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float t = i / (float)SampleRate;
+                bool inBeep1 = t >= 0.01f && t <= 0.19f;
+                bool inBeep2 = t >= 0.29f && t <= 0.47f;
+
+                if (!inBeep1 && !inBeep2)
+                {
+                    data[i] = 0f;
+                    continue;
+                }
+
+                float localT = inBeep1 ? (t - 0.01f) : (t - 0.29f);
+                const float beepLen = 0.18f;
+                float edgeEnv = Mathf.Clamp01(localT / 0.006f) * Mathf.Clamp01((beepLen - localT) / 0.008f);
+
+                // Crisp piezo tone with slight square-wave bite
+                float raw = Mathf.Sin(TwoPi * freq * t) * 0.75f
+                    + Mathf.Sin(TwoPi * freq * 2f * t) * 0.18f
+                    + Mathf.Sin(TwoPi * 980f * t) * 0.12f;
+
+                data[i] = Mathf.Clamp(raw * edgeEnv * 0.45f, -1f, 1f);
+            }
+
+            return CreateClip("SFX_FireAlarm", data);
+        }
+
+        /// <summary>
+        /// Short low double-buzz for denied keycard / locked access.
+        /// </summary>
+        private static AudioClip BuildDoorDenied()
+        {
+            const float duration = 0.32f;
+            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[sampleCount];
+
+            const float freq1 = 165f;
+            const float freq2 = 138f;
+
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float t = i / (float)SampleRate;
+                bool pulse1 = t >= 0.005f && t <= 0.115f;
+                bool pulse2 = t >= 0.165f && t <= 0.295f;
+
+                if (!pulse1 && !pulse2)
+                {
+                    data[i] = 0f;
+                    continue;
+                }
+
+                float f = pulse1 ? freq1 : freq2;
+                float localT = pulse1 ? (t - 0.005f) : (t - 0.165f);
+                float pulseLen = pulse1 ? 0.11f : 0.13f;
+                float env = Mathf.Clamp01(localT / 0.006f) * Mathf.Clamp01((pulseLen - localT) / 0.012f);
+
+                // Buzzy odd harmonics (soft-clipped square character)
+                float buzz = Mathf.Sin(TwoPi * f * t) * 0.60f
+                    + Mathf.Sin(TwoPi * f * 3f * t) * 0.28f
+                    + Mathf.Sin(TwoPi * f * 5f * t) * 0.14f;
+
+                data[i] = Mathf.Clamp(buzz * env * 0.58f, -1f, 1f);
+            }
+
+            return CreateClip("SFX_DoorDenied", data);
+        }
+
+        /// <summary>
+        /// Resonant metallic NYSE brass bell strike with inharmonic bell partials and clapper transient.
+        /// </summary>
+        private static AudioClip BuildClosingBell()
+        {
+            const float duration = 1.45f;
+            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
+            float[] data = new float[sampleCount];
+
+            const float fundamental = 880f; // A5 brass bell base
+            // Classic metallic bell partial ratios, amplitudes, and decay rates
+            float[] ratios = { 1.00f, 2.00f, 2.756f, 4.07f, 5.404f };
+            float[] amps = { 0.52f, 0.30f, 0.22f, 0.14f, 0.08f };
+            float[] decays = { 2.4f, 3.6f, 4.8f, 6.5f, 9.0f };
+
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float t = i / (float)SampleRate;
+                float attack = Mathf.Clamp01(t / 0.0025f);
+                float tailFade = Mathf.Clamp01((duration - t) / 0.08f);
+
+                float bell = 0f;
+                for (int p = 0; p < ratios.Length; p++)
+                {
+                    float freq = fundamental * ratios[p];
+                    // Slight beating shimmer on lower partials for authentic brass resonance
+                    float detune = p == 0 ? 1.0025f : 1f;
+                    float partial = Mathf.Sin(TwoPi * freq * t);
+                    if (p == 0)
+                    {
+                        partial = (partial + Mathf.Sin(TwoPi * freq * detune * t)) * 0.5f;
+                    }
+
+                    bell += partial * amps[p] * Mathf.Exp(-t * decays[p]);
+                }
+
+                // Bright metallic clapper strike transient
+                float clapper = t < 0.025f
+                    ? (Mathf.Sin(TwoPi * 3620f * t) + Mathf.Sin(TwoPi * 4980f * t) * 0.6f) * Mathf.Exp(-t * 140f) * 0.28f
+                    : 0f;
+
+                data[i] = Mathf.Clamp((bell + clapper) * attack * tailFade * 0.72f, -1f, 1f);
+            }
+
+            return CreateClip("SFX_ClosingBell", data);
+        }
+
+        private const float TwoPi = Mathf.PI * 2f;
+
+        private static float AttackDecay(float t, float attackSeconds, float decayRate)
+        {
+            float attack = attackSeconds > 0f ? Mathf.Clamp01(t / attackSeconds) : 1f;
+            return attack * Mathf.Exp(-t * decayRate);
+        }
+
+        private static AudioClip CreateClip(string clipName, float[] samples)
+        {
+            AudioClip clip = AudioClip.Create(clipName, samples.Length, 1, SampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+    }
+}

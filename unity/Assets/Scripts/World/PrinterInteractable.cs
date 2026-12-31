@@ -194,6 +194,11 @@ namespace RivalFirms
                     MarketManager.Instance.ServerRecordDailyStat("fire");
                 }
 
+                if (GameplaySfxManager.Instance != null)
+                {
+                    GameplaySfxManager.Instance.RpcPlayFireAlarm(transform.position);
+                }
+
                 if (player.connectionToClient != null)
                 {
                     player.TargetTradeFeedback(player.connectionToClient, true, $"Set the {ownerFirm} printer on fire!");

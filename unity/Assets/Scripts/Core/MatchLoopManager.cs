@@ -293,10 +293,20 @@ namespace RivalFirms
                 return;
             }
 
+            if (SecretRoleManager.Instance != null)
+            {
+                SecretRoleManager.Instance.ServerPopulatePostMatchReveal();
+            }
+
             winningFirm = winner;
             winReason = reason;
             phaseTimeRemaining = 0f;
             currentPhase = MatchPhase.MatchOver;
+
+            if (GameplaySfxManager.Instance != null)
+            {
+                GameplaySfxManager.Instance.RpcPlayClosingBell();
+            }
         }
 
         [Server]
@@ -356,11 +366,41 @@ namespace RivalFirms
             return true;
         }
 
+        /// <summary>
+        /// Returns a Conference Room seat transform for the specified firm (wrapping by index),
+        /// resolving scene seats on demand. Used for Boardroom teleports and late-join spawns.
+        /// </summary>
+        [Server]
+        public Transform ServerGetBoardroomSeatForFirm(FirmId firm, int index)
+        {
+            EnsureBoardroomSeatsResolved();
+
+            Transform[] seats = firm switch
+            {
+                FirmId.FirmA => firmABoardroomSeats,
+                FirmId.FirmB => firmBBoardroomSeats,
+                _ => null
+            };
+
+            if (seats == null || seats.Length == 0)
+            {
+                return null;
+            }
+
+            int safeIndex = index < 0 ? 0 : index % seats.Length;
+            return seats[safeIndex];
+        }
+
         [Server]
         private void EnterBoardroom()
         {
             currentPhase = MatchPhase.Boardroom;
             phaseTimeRemaining = boardroomDuration;
+
+            if (GameplaySfxManager.Instance != null)
+            {
+                GameplaySfxManager.Instance.RpcPlayClosingBell();
+            }
 
             EnsureBoardroomSeatsResolved();
 
@@ -387,14 +427,14 @@ namespace RivalFirms
                 }
 
                 Transform seat = null;
-                if (player.firmId == FirmId.FirmA && firmABoardroomSeats != null && firmABoardroomSeats.Length > 0)
+                if (player.firmId == FirmId.FirmA)
                 {
-                    seat = firmABoardroomSeats[firmASeatIdx % firmABoardroomSeats.Length];
+                    seat = ServerGetBoardroomSeatForFirm(FirmId.FirmA, firmASeatIdx);
                     firmASeatIdx++;
                 }
-                else if (player.firmId == FirmId.FirmB && firmBBoardroomSeats != null && firmBBoardroomSeats.Length > 0)
+                else if (player.firmId == FirmId.FirmB)
                 {
-                    seat = firmBBoardroomSeats[firmBSeatIdx % firmBBoardroomSeats.Length];
+                    seat = ServerGetBoardroomSeatForFirm(FirmId.FirmB, firmBSeatIdx);
                     firmBSeatIdx++;
                 }
 
@@ -456,10 +496,20 @@ namespace RivalFirms
                 }
             }
 
+            if (SecretRoleManager.Instance != null)
+            {
+                SecretRoleManager.Instance.ServerPopulatePostMatchReveal();
+            }
+
             winningFirm = winner;
             winReason = WinReason.ClosingBell;
             phaseTimeRemaining = 0f;
             currentPhase = MatchPhase.MatchOver;
+
+            if (GameplaySfxManager.Instance != null)
+            {
+                GameplaySfxManager.Instance.RpcPlayClosingBell();
+            }
         }
 
         private void OnPhaseChanged(MatchPhase oldPhase, MatchPhase newPhase)
