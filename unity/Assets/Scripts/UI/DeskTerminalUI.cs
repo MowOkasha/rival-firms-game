@@ -955,10 +955,19 @@ namespace RivalFirms
                 if (email.kind == EmailKind.Link && !email.linkOpened)
                 {
                     // The address is the only clue.
-                    if (GUILayout.Button(email.link, _linkStyle, GUILayout.ExpandWidth(false)))
+                    bool mayOpen = local != null && local.role != FirmRole.Intern;
+                    GUI.enabled = mayOpen;
+                    if (GUILayout.Button($"Open  {email.link}", _linkStyle, GUILayout.ExpandWidth(false), GUILayout.Height(30f)))
                     {
-                        local?.CmdOpenLink(email.emailId);
+                        local.CmdOpenLink(email.emailId);
                     }
+
+                    GUI.enabled = true;
+                    GUILayout.Label(mayOpen ? "Check the address first." : "Interns can't open links.", _emailMetaStyle);
+                }
+                else if (email.kind == EmailKind.Link)
+                {
+                    GUILayout.Label($"{email.link}   |   Opened by {(string.IsNullOrEmpty(email.openedBy) ? "somebody" : email.openedBy)}", _emailMetaStyle);
                 }
                 else if (!string.IsNullOrWhiteSpace(email.relatedTicker))
                 {
@@ -1273,6 +1282,7 @@ namespace RivalFirms
                 fontStyle = FontStyle.Bold
             };
             _emailSubjectStyle.normal.textColor = darkInk;
+            _emailSubjectStyle.wordWrap = false;
             UiTheme.ApplyBodyFont(_emailSubjectStyle);
 
             _emailMetaStyle = new GUIStyle(GUI.skin.label)
@@ -1290,7 +1300,7 @@ namespace RivalFirms
             _emailBodyStyle.normal.textColor = darkInk;
             UiTheme.ApplyBodyFont(_emailBodyStyle);
 
-            _linkStyle = new GUIStyle(_emailBodyStyle) { wordWrap = false };
+            _linkStyle = new GUIStyle(_win95ButtonStyle) { wordWrap = false, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(10, 10, 4, 4) };
             _linkStyle.normal.textColor = HexColor(0x10, 0x30, 0xD0);
             _linkStyle.hover.textColor = HexColor(0xB0, 0x20, 0x90);
 

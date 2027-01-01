@@ -347,7 +347,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7945134836546778099}
+  - {fileID: 6684311098932219623}
   m_Father: {fileID: 2364646893849853360}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7440293918335118243
@@ -652,7 +652,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1860d5047c3de414e8cbfb342ff76f23, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.PlayerProceduralAnimator
-  body: {fileID: 3090450971591660998}
+  body: {fileID: 1757185910262638802}
   handAnchor: {fileID: 2679226814383798903}
 --- !u!114 &7655739614999445396
 MonoBehaviour:
@@ -765,7 +765,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8253626965187681823}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &8799972505366451156
+--- !u!1001 &5232747158191451840
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -822,10 +822,10 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
---- !u!114 &3090450971591660998 stripped
+--- !u!114 &1757185910262638802 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5835737775297070610, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
-  m_PrefabInstance: {fileID: 8799972505366451156}
+  m_PrefabInstance: {fileID: 5232747158191451840}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
@@ -833,8 +833,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4fc8300b9ce7449cc9b126dab2f18c5a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.CharacterVisual
---- !u!4 &7945134836546778099 stripped
+--- !u!4 &6684311098932219623 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1467331628012527655, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
-  m_PrefabInstance: {fileID: 8799972505366451156}
+  m_PrefabInstance: {fileID: 5232747158191451840}
   m_PrefabAsset: {fileID: 0}

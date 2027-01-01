@@ -4,7 +4,7 @@ using UnityEngine;
 namespace RivalFirms
 {
     /// <summary>
-    /// Electrical Breaker Panel in each firm's Breaker Closet.
+    /// A firm's breaker. Both stand in the power room off the maintenance corridor.
     /// Saboteurs with Wire Cutters can cut power (killing lights and Desk PCs);
     /// IT or loyal staff can repair it to restore power.
     /// </summary>
@@ -81,19 +81,19 @@ namespace RivalFirms
             {
                 if (HackSessionController.ActsAsIT(interactor))
                 {
-                    return "Hold: fix the power (IT is faster)";
+                    return $"Hold: fix {FirmNames.Get(ownerFirm)}'s power (IT is faster)";
                 }
 
-                return "Hold: fix the power";
+                return $"Hold: fix {FirmNames.Get(ownerFirm)}'s power";
             }
 
             PlayerInventory inventory = interactor != null ? interactor.GetComponent<PlayerInventory>() : null;
             if (inventory != null && inventory.visibleHandItem == ItemType.WireCutters)
             {
-                return "Cut Power (Wire Cutters)";
+                return $"Cut {FirmNames.Get(ownerFirm)}'s power";
             }
 
-            return "Breaker Panel (Need Wire Cutters)";
+            return $"{FirmNames.Get(ownerFirm)}'s power. You need wire cutters";
         }
 
         [Server]
@@ -113,12 +113,14 @@ namespace RivalFirms
                 }
 
                 isPowerCut = true;
-                BotWitness.Saw(interactor, Deed.CutPower);
                 if (FirmSystemsManager.Instance != null)
                 {
                     FirmSystemsManager.Instance.ServerSetPowerCut(ownerFirm, true);
                 }
 
+                // After the lights go, so everyone knows whose lights they were.
+                CaseFile.NoteNearby(ownerFirm, transform.position, "Was in the power room when our power went", 3);
+                BotWitness.Saw(interactor, Deed.CutPower);
                 if (MarketManager.Instance != null)
                 {
                     MarketManager.Instance.ServerRecordDailyStat("breaker");
@@ -132,7 +134,7 @@ namespace RivalFirms
 
                 if (interactor.connectionToClient != null)
                 {
-                    interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Power cut for {ownerFirm}!");
+                    interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"{FirmNames.Get(ownerFirm)} is in the dark!");
                 }
             }
             else
@@ -146,7 +148,7 @@ namespace RivalFirms
 
                 if (interactor.connectionToClient != null)
                 {
-                    interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"Power restored for {ownerFirm}!");
+                    interactor.TargetTradeFeedback(interactor.connectionToClient, true, $"{FirmNames.Get(ownerFirm)} has power again!");
                 }
 
                 if (interactor.role == FirmRole.Intern && DemotionPoachingManager.Instance != null)

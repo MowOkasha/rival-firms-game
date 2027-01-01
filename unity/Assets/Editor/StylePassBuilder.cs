@@ -50,8 +50,11 @@ namespace RivalFirms.Editor
             _root = new GameObject(RootName).transform;
             _root.gameObject.AddComponent<OfficePowerMood>();
             Meshes.Clear();
+            GrowOffices();
             BuildCeilings();
             BuildLayout();
+            BuildBigOffice();
+            BuildChattyNpcs();
             SetPace();
             BuildTrims();
             BuildBossGlassFrames();
@@ -91,7 +94,7 @@ namespace RivalFirms.Editor
 
         private static readonly Zone[] Zones =
         {
-            new Zone("FirmA", -27f, -7f, -10f, 10f, CeilingY), new Zone("Lobby", -7f, 7f, -10f, 10f, CeilingY), new Zone("FirmB", 7f, 27f, -10f, 10f, CeilingY),
+            new Zone("FirmA", -41f, -7f, -10f, 10f, CeilingY), new Zone("Lobby", -7f, 7f, -10f, 10f, CeilingY), new Zone("FirmB", 7f, 41f, -10f, 10f, CeilingY),
             new Zone("ConferenceA", -20f, -8f, -18f, -10f, ConferenceCeilingY), new Zone("ConferenceB", 8f, 20f, -18f, -10f, ConferenceCeilingY)
         };
 
@@ -163,7 +166,7 @@ namespace RivalFirms.Editor
                 Bounds b = wall.bounds;
                 bool isWall = b.size.y > 3.5f && (n.Contains("Wall") || n.Contains("Partition")) && !n.StartsWith("Maint_", StringComparison.Ordinal);
                 bool isHeader = n.Contains("Header") && b.size.y < 1.6f && b.size.y > 0.7f;
-                if (!wall.enabled || (!isWall && !isHeader) || (wall.transform.IsChildOf(_root) && n != EntryWallName))
+                if (!wall.enabled || (!isWall && !isHeader) || (wall.transform.IsChildOf(_root) && n != EntryWallName && !n.StartsWith("Inner_", StringComparison.Ordinal)))
                 {
                     continue;
                 }
@@ -272,7 +275,7 @@ namespace RivalFirms.Editor
                         t.gameObject.SetActive(false);
                         break;
                     case "CSN_LimeAccent_2": // stuck out through the ceiling
-                        t.position = new Vector3(23.1f, 0.16f, t.position.z);
+                        t.position = new Vector3(23.1f + Grow, 0.16f, t.position.z);
                         break;
                 }
             }
@@ -324,15 +327,30 @@ namespace RivalFirms.Editor
                 // Room signs above the doorways, facing the room you come from.
                 Sign(holder, "BREAKROOM", new Vector3(s * 10.5f, 2.80f, 3.84f), 180f, 1.35f, 0.19f, plate, cream);
                 Sign(holder, "SERVER ROOM", new Vector3(s * 17.5f, 2.80f, 3.84f), 180f, 1.5f, 0.19f, plate, cream);
-                Sign(holder, "BREAKER CLOSET", new Vector3(s * 24f, 2.80f, 3.84f), 180f, 1.7f, 0.19f, yellow, StylePalette.Rgb(0x2A2620));
-                Sign(holder, "MANAGER", new Vector3(s * 18.82f, 2.80f, -4f), inward, 1.2f, 0.19f, brand, cream);
-                Sign(holder, "PRINTER & RECORDS", new Vector3(s * 18.87f, 2.80f, 1f), inward, 1.9f, 0.19f, plate, cream);
+                Sign(holder, "BACK ROOM", new Vector3(s * 24f, 2.80f, 3.84f), 180f, 1.3f, 0.19f, plate, cream);
+                Sign(holder, "MANAGER", new Vector3(s * (18.82f + Grow), 2.80f, -4f), inward, 1.2f, 0.19f, brand, cream);
+                Sign(holder, "PRINTER & RECORDS", new Vector3(s * (18.87f + Grow), 2.80f, 1f), inward, 1.9f, 0.19f, plate, cream);
                 Sign(holder, "CONFERENCE ROOM", new Vector3(s * 14f + 1.9f, 1.72f, -9.84f), 0f, 1.1f, 0.17f, plate, cream);
                 Sign(holder, "PERFORMANCE BOARD", new Vector3(s * 7.28f, 2.72f, -6.5f), jk ? 270f : 90f, 1.9f, 0.17f, brand, cream);
                 Sign(holder, "MAINTENANCE ONLY", new Vector3(s * 24f, 2.80f, 9.84f), 180f, 1.7f, 0.17f, yellow, StylePalette.Rgb(0x2A2620));
             }
 
-            Sign(holder, "MAINTENANCE CORRIDOR", new Vector3(0f, 2.45f, 13.84f), 180f, 2.4f, 0.24f, yellow, StylePalette.Rgb(0x2A2620));
+            foreach (int s in new[] { -1, 1 })
+            {
+                float inward = s < 0 ? 90f : 270f;
+                void Door(string name, float x, float z, float facing, float width) => Sign(holder, name, new Vector3(s * x, 2.80f, z), facing, width, 0.19f, plate, cream);
+                Door("RESEARCH", 18.86f, -6.1f, inward, 1.2f);
+                Door("OFFICES", 18.86f, 2.9f, inward, 1.2f);
+                Door("ACCOUNTS", 21f, 1.94f, 0f, 1.2f);
+                Door("ARCHIVE", 26.86f, 2.8f, inward, 1.2f);
+                Door("STORAGE", 26.86f, -5.3f, inward, 1.2f);
+                Door("LOUNGE", 32f, 3.86f, 180f, 1.2f);
+                Door("FILES", 33.86f, 5.8f, inward, 1.0f);
+                Door("FILES", 38.4f, 3.86f, 180f, 1.0f);
+            }
+
+            Sign(holder, "MAINTENANCE CORRIDOR", new Vector3(5f, 2.45f, 13.84f), 180f, 2.4f, 0.24f, yellow, StylePalette.Rgb(0x2A2620));
+            Sign(holder, "POWER ROOM", new Vector3(0f, 2.92f, 13.84f), 180f, 1.9f, 0.28f, yellow, StylePalette.Rgb(0x2A2620));
             Sign(holder, "ELEVATORS", new Vector3(0f, 2.68f, -9.80f), 0f, 1.4f, 0.22f, plate, cream);
 
             // Directions hanging in the lobby, readable from both sides.
@@ -481,10 +499,11 @@ namespace RivalFirms.Editor
                 Place(holder, "Shared/STA_WaterCooler", new Vector3(s * 7.42f, 0f, 2.9f), jk ? 270f : 90f);
 
                 // Desks
-                foreach (float x in new[] { 11f, 15.5f })
+                foreach (Vector2 desk in new[] { new Vector2(11f, -5.5f), new Vector2(11f, -0.5f), new Vector2(22.2f, -7.2f), new Vector2(22.2f, -1.6f) })
                 {
-                    foreach (float z in new[] { -5.5f, -0.5f })
                     {
+                        float x = desk.x;
+                        float z = desk.y;
                         Place(holder, "Shared/STA_LetterTrays", new Vector3(s * x + 0.62f, 0.82f, z - 0.12f), 8f);
                         if (jk)
                         {
@@ -496,13 +515,13 @@ namespace RivalFirms.Editor
                 // Walls. The wall behind each group faces the yaw given.
                 Place(holder, "Shared/STA_WallClock", new Vector3(s * 7.13f, 2.25f, 1.2f), jk ? 270f : 90f);
                 Place(holder, "Shared/STA_Poster", new Vector3(s * 7.13f, 1.65f, 5.4f), jk ? 270f : 90f);
-                Place(holder, "Shared/STA_Certificate", new Vector3(s * 21.2f, 1.72f, -9.87f), 0f);
-                Place(holder, "Shared/STA_Certificate", new Vector3(s * 20.5f, 1.72f, -9.87f), 0f);
-                Place(holder, "Shared/STA_Poster", new Vector3(s * 21.6f, 1.65f, -1.87f), 0f);
+                Place(holder, "Shared/STA_Certificate", new Vector3(s * (21.2f + Grow), 1.72f, -9.87f), 0f);
+                Place(holder, "Shared/STA_Certificate", new Vector3(s * (20.5f + Grow), 1.72f, -9.87f), 0f);
+                Place(holder, "Shared/STA_Poster", new Vector3(s * (21.6f + Grow), 1.65f, -1.87f), 0f);
                 Place(holder, "Shared/STA_Poster", new Vector3(s * 5.6f, 1.65f, -9.87f), 0f);
                 Place(holder, "Shared/STA_WallClock", new Vector3(s * 6.87f, 2.25f, 2.6f), jk ? 90f : 270f);
 
-                foreach (Vector2 p in new[] { new Vector2(13.5f, -3f), new Vector2(23f, -5f), new Vector2(10.5f, 7f), new Vector2(17.5f, 7f), new Vector2(3f, 1f) })
+                foreach (Vector2 p in new[] { new Vector2(13.5f, -3f), new Vector2(37f, -5f), new Vector2(22f, -6f), new Vector2(29f, 0f), new Vector2(10.5f, 7f), new Vector2(17.5f, 7f), new Vector2(3f, 1f) })
                 {
                     Place(holder, "Shared/STA_SmokeDetector", new Vector3(s * p.x, CeilingY - 0.002f, p.y), 0f);
                 }
@@ -553,7 +572,9 @@ namespace RivalFirms.Editor
             foreach (int s in new[] { -1, 1 })
             {
                 List<Light> added = new List<Light>();
-                foreach (Vector2 p in new[] { new Vector2(9.5f, -7f), new Vector2(16.5f, -7f), new Vector2(9.5f, 1.2f), new Vector2(16.5f, 1.2f), new Vector2(8.3f, -2f) })
+                foreach (Vector2 p in new[] { new Vector2(9.5f, -7f), new Vector2(16.5f, -7f), new Vector2(9.5f, 1.2f), new Vector2(16.5f, 1.2f), new Vector2(8.3f, -2f),
+                    new Vector2(22f, -6.2f), new Vector2(22.4f, -0.4f), new Vector2(21.5f, 2.9f), new Vector2(26f, -6f), new Vector2(26f, 1.5f), new Vector2(29f, 2.2f), new Vector2(29.4f, -2f),
+                    new Vector2(29f, -5.3f), new Vector2(29.4f, -8.6f), new Vector2(32f, -6f), new Vector2(32f, 1.5f), new Vector2(30.5f, 7.2f), new Vector2(35.3f, 7f), new Vector2(38.5f, 7f) })
                 {
                     Light light = Child(holder, $"Fill_{(s < 0 ? "FirmA" : "FirmB")}_{added.Count}").gameObject.AddComponent<Light>();
                     light.transform.position = new Vector3(s * p.x, 2.15f, p.y);

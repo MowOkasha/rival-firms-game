@@ -1,6 +1,6 @@
 # 12 — The Whole Game on a Few Pages
 
-What the game does **today** (version 0.11.0), checked against the code. The last part, [Gaps to talk about](#gaps-to-talk-about), is opinion.
+What the game does **today** (version 0.12.0), checked against the code. The last part, [Gaps to talk about](#gaps-to-talk-about), is opinion.
 
 ---
 
@@ -103,6 +103,7 @@ It pays **\$1,500**, and their real firm sees this firm's money for 60 seconds.
 
 - **Spotting a fake:** look at the address. `bean-wire.com` is real. `bean-w1re.com` isn't.
 - **Not sure?** Flag it. IT can scan it and always gets the right answer, but that takes time the tip may not have.
+- **Bots leave fresh links alone** for 30 seconds if there's a person in the firm. The email says who opened it.
 - **A virus** locks that computer until IT walks over and holds **E** for 8 seconds.
 
 Prices move by 12% to 50%, over about 18 seconds, and usually twitch the **wrong way first**.
@@ -169,13 +170,13 @@ Cutting their power first means nobody can defend.
 
 ### Hiding a body
 1. Stand next to anybody who is knocked out and press **V** to drag them. You walk at about half speed, and **V** again lets go.
-2. Drag them to a **supply cupboard** and press **E**. Each side has three: printer room, breaker closet and the maintenance corridor. One person fits in each.
+2. Drag them to a **supply cupboard** and press **E**. Each side has four, in Accounts, Files, the back room and the corridor, and there's one in the power room. One person fits in each.
 3. They sleep **30 seconds longer**, and nobody can wake them without opening the cupboard.
 4. Anyone can hold **E** to look inside. A colleague who finds them wakes them up, which blows your disguise and costs your firm the usual fine.
 
 They fall out on their own when they wake up, or when the meeting starts. Being seen dragging somebody is a clue, and a photo of it counts as a crime.
 
-**The shop,** on the panel under the meeting room TV (Boss only, lasts all match): firewall \$4,000 (hackers start further behind), back door alarm \$3,000, premium espresso \$2,000.
+**The shop,** on the panel under the meeting room TV (Boss only, open all day, lasts all match): firewall \$4,000 (hackers start further behind), back door alarm \$3,000, premium espresso \$2,000.
 
 ---
 
@@ -216,20 +217,42 @@ They fall out on their own when they wake up, or when the meeting starts. Being 
 ---
 
 ## The map
-The two offices mirror each other, with the lobby between them.
+The two offices mirror each other, with the lobby between them. Each is a small maze: short hallways, no two openings in line, and most rooms have two ways in.
 
 | Room | What's there |
 | :--- | :--- |
-| **Lobby** (shared) | Café, two receptionists, two vending machines |
+| **Lobby** (shared) | Café, two receptionists, five regulars, two vending machines |
 | **Entry hall** | A wall behind each front door, so nobody sees in |
-| **Trading floor** | 4 computers, screens to crouch behind, trade board, ticker |
-| **Boss's office** | Boss's computer, **tool closet**, security cameras, blinds |
-| **Printer room** | The printer, for faking receipts, and a **supply cupboard** |
+| **Trading floor** | **2 computers**, screens to crouch behind, trade board, ticker |
+| **Research** | **1 computer**, bookshelves |
+| **Accounts** | **1 computer**, filing cabinets, a **supply cupboard** |
+| **Archive** and **Storage** | Tall shelves you have to snake round |
+| **Lounge** and **Files** | The long way round, from the back room to the printer. A **supply cupboard**. |
+| **Boss's office** | At the far end. Boss's computer, **tool closet**, security cameras, blinds |
+| **Printer room** | The printer, for faking receipts |
 | **Breakroom** | Coffee, fire extinguisher |
 | **Server room** | IT's computer |
-| **Breaker closet** | The power, the back door, and a **supply cupboard** |
+| **Back room** | The back door, and a **supply cupboard** |
 | **Meeting room** | Table, TV, shop panel, and a podium with **its own small screen** |
 | **Maintenance corridor** (shared) | Joins the two back doors. Two **supply cupboards**. |
+| **Power room** (shared) | Off the corridor. **Both firms' breakers**, facing each other, and a **supply cupboard**. |
+
+### The power room
+- Each firm uses its own back door to get here, so you can cut the rivals' power **without going into their office**.
+- To get it back, they have to come here too. Bots take about 10 to 20 seconds.
+- **In an office without power, bots can't see anybody**, however close. Their security cameras are dead as well. The corridor and the power room stay lit.
+
+### People in the lobby
+Press **E**. Only you hear the answer. Everyone but the barista has one offer a day.
+
+| Who | What you get | Cost (your own pay) |
+| :--- | :--- | :--- |
+| **Barista Greg** | A coffee | Free |
+| **Karen from HR** | The clues against one of your colleagues | \$300 |
+| **Brenda** | Roughly what the rivals are worth, to the nearest \$20,000 | \$400 |
+| **Finance Bro Kyle** | The next price move. Right about 70% of the time. | Free |
+| **Intern Timmy** | A lighter, cigarettes or a wrench | Free |
+| **Your own receptionist** | Whether a rival paid to get in recently, but not who | Free |
 
 ## Controls
 
@@ -269,12 +292,15 @@ Three small jobs a day, drawn from a shuffled deck for your role. One comes back
 | The intro video showed old rules | Filmed again for 0.10.1 |
 | Only the Boss could use photos | Anybody can show theirs on the TV, and everyone sees the picture |
 | A knocked-out rival just lay there | Drag them away and hide them |
+| One big open office | A maze of rooms, with the computers spread out |
+| Cutting the power meant breaking in | One shared power room behind both offices |
 
 **Still open**
-1. **Real voice chat.** The code is there, but it needs your Unity account to switch it on ([Q-001](../OPEN_QUESTIONS.md)). Typing isn't the same as shouting.
-2. **Balance.** The prices, fines and bets have only been tried by bots. One big bet can still swing a day.
-3. **It's a lot to learn.** Emails, candles, hacks, tools, votes and events all start on day 1. *Idea: a short practice day, or hold back hacking and the closet until day 2.*
-4. **Small games.** With 3 people per firm there's one Analyst, and a vote needs two people to agree.
+1. **The intro video** still shows the old, smaller office.
+2. **Real voice chat.** The code is there, but it needs your Unity account to switch it on ([Q-001](../OPEN_QUESTIONS.md)). Typing isn't the same as shouting.
+3. **Balance.** The prices, fines and bets have only been tried by bots. One big bet can still swing a day.
+4. **It's a lot to learn.** Emails, candles, hacks, tools, votes and events all start on day 1. *Idea: a short practice day, or hold back hacking and the closet until day 2.*
+5. **Small games.** With 3 people per firm there's one Analyst, and a vote needs two people to agree.
 
 ### What to watch in your next playtest
 - Do Analysts shout tips at the Boss, or quietly trade alone?

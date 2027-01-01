@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
@@ -294,6 +295,34 @@ namespace RivalFirms
             }
         }
 
+        /// <summary>Bots let people have first go at a link. After this they click it themselves, while the tip is still worth something.</summary>
+        public const float LinkGraceSeconds = 30f;
+
+        /// <summary>A fresh link that a person in the firm could still click.</summary>
+        [Server]
+        public static bool LeaveLinkForPeople(MarketEmail email)
+        {
+            return email.kind == EmailKind.Link && !email.linkOpened && Time.time - email.timeSent < LinkGraceSeconds
+                && BotManager.Everyone.Any(p => p != null && !p.isBot && !p.isAway && p.firmId == email.targetFirm && p.role != FirmRole.Intern);
+        }
+
+        /// <summary>What a stock will do next, for somebody who overheard it.</summary>
+        [Server]
+        public bool ServerPeekNextMove(out string company, out bool up)
+        {
+            company = string.Empty;
+            up = false;
+            if (_pendingEvents.Count == 0)
+            {
+                return false;
+            }
+
+            PendingEvent next = _pendingEvents.OrderBy(e => e.wait).First();
+            company = Stocks[next.stock].companyName;
+            up = next.delta > 0f;
+            return true;
+        }
+
         /// <summary>Opening a link at a desk. A real one tells the whole firm what is coming. A fake one kills the computer.</summary>
         [Server]
         public bool ServerOpenLink(NetworkedPlayerController player, int emailId, DeskTerminalInteractable desk, out string feedback)
@@ -310,6 +339,7 @@ namespace RivalFirms
             if (_serverForgedEmailIds.Contains(emailId))
             {
                 email.linkOpened = true;
+                email.openedBy = player.EffectiveDisplayName;
                 email.isVerifiedByIT = true;
                 email.verifiedResultIsForged = true;
                 _serverEmails[index] = email;
@@ -327,6 +357,7 @@ namespace RivalFirms
             {
                 bool up = report.delta > 0f;
                 email.linkOpened = true;
+                email.openedBy = player.EffectiveDisplayName;
                 email.direction = (sbyte)(up ? 1 : -1);
                 email.body += $"\n\nREPORT: {email.relatedTicker} is about to {(up ? "SURGE" : "CRASH")}. Nobody else has seen this.";
                 _serverEmails[index] = email;

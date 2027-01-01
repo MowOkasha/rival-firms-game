@@ -295,7 +295,7 @@ namespace RivalFirms
                 TaskId.BuyTool => "In your office",
                 TaskId.ScanEmail => "The computer in the server room",
                 TaskId.FixSomething => "Power, fires or computers",
-                TaskId.MoleOpenDoor => "In the breaker closet, from inside",
+                TaskId.MoleOpenDoor => "In the back room, from inside",
                 TaskId.MoleFire => "Find a lighter. Bins burn nicely",
                 TaskId.MoleVirus => "Look for a misspelled address",
                 TaskId.MoleLoseMoney => "Buy the top, sell the bottom",

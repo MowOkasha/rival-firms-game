@@ -32,17 +32,18 @@ namespace RivalFirms.Editor
             foreach (int s in new[] { -1, 1 })
             {
                 FirmId firm = s < 0 ? FirmId.FirmA : FirmId.FirmB;
-                BuildCloset(Child(holder, "ToolCloset_" + firm), firm, new Vector3(s * 22.3f, 0f, -2.14f));
+                BuildCloset(Child(holder, "ToolCloset_" + firm), firm, new Vector3(s * (22.3f + Grow), 0f, -2.14f));
                 BuildVending(Child(holder, "Vending_" + firm), new Vector3(s * 6.46f, 0f, 6.1f), s < 0 ? 90f : 270f);
-                foreach (Vector3 at in new[] { new Vector3(7.45f, 0f, 3.45f), new Vector3(19.45f, 0f, -1.4f), new Vector3(7.5f, 0f, 7.7f), new Vector3(16.7f, 0f, -9.5f) })
+                foreach (Vector3 at in new[] { new Vector3(7.45f, 0f, 3.45f), new Vector3(33.45f, 0f, -1.4f), new Vector3(24.5f, 0f, 1.35f), new Vector3(27.5f, 0f, 9.6f), new Vector3(7.5f, 0f, 7.7f), new Vector3(16.7f, 0f, -9.5f) })
                 {
                     BuildBin(holder, firm, new Vector3(at.x * s, 0f, at.z));
                 }
 
                 BuildPodiumScreen(holder, firm, s * 14f);
                 BuildCupboard(holder, firm, new Vector3(s * 22.3f, 0f, 9.45f), 180f);
-                BuildCupboard(holder, firm, new Vector3(s * 20.6f, 0f, 3.45f), 180f);
+                BuildCupboard(holder, firm, new Vector3(s * 23.9f, 0f, -2.45f), 0f);
                 BuildCupboard(holder, firm, new Vector3(s * 14.5f, 0f, 13.45f), 180f);
+                BuildCupboard(holder, firm, new Vector3(s * 35f, 0f, 9.45f), 180f);
             }
 
             BuildBin(holder, FirmId.None, new Vector3(4.95f, 0f, 7.0f));

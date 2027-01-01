@@ -47,7 +47,7 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
 
 ### 5. Saboteur *(Boss-assigned mission, not a starting slot)*
 - **How it works:** At the start of a day (or mid-day from the Boss's office), the Boss spends company cash to assign one Analyst as the firm's **Saboteur**, granting access to the **Saboteur Kit**:
-  - **Wire Cutters:** Cut power at the rival's Breaker Closet (kills lights + trading PCs until IT repairs it).
+  - **Wire Cutters:** Cut the rivals' power in the shared power room (kills lights, PCs and cameras until somebody repairs it).
   - **Fake-Email USB:** Plug into a rival PC or mail terminal to inject a bogus market tip into their inbox.
   - **Lighter / Rigged Toaster:** Start a comedic fire in the rival's Breakroom or Printer Corner (triggers alarms and forces chaos).
   - **Bonk Mallet (Identity Theft):** Bonk an isolated rival employee on the head to knock them out for **60 seconds** (dizzy in their undershirt) and steal their **suit, nametag, and office keycard**.
@@ -88,7 +88,7 @@ A bonked player lies on the floor in their undershirt, where colleagues can see 
 | **Wire cutters, broom, spy camera** | Shoves them back |
 | **Anything else** | A harmless bop |
 
-Wrenches lie around both server rooms, both breaker closets and the maintenance corridor. Thrown things can be picked up again, except coffee.
+Wrenches lie around both server rooms, both back rooms and the maintenance corridor. Thrown things can be picked up again, except coffee.
 
 ### Daily Tasks
 Everyone gets 3 small errands per workday, chosen for their job (make a trade, check the cameras, hack the rivals, point dramatically). Each pays \$250 and finishing all of them pays \$500 more. They get people moving, so it's harder to tell who is up to something. **Only you can see your list.** Double Agents get a fourth, secret one.

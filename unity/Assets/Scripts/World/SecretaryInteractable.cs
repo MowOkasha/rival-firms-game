@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
@@ -16,6 +17,32 @@ namespace RivalFirms
         [Header("Firm Reception Configuration")]
         [Tooltip("If set to FirmA or FirmB, this secretary guards that specific firm's reception.")]
         [SerializeField] public FirmId guardedFirm = FirmId.None;
+
+        // Host only: when somebody paid to get past.
+        private readonly List<double> _bribes = new List<double>();
+
+        /// <summary>What a receptionist admits to their own firm. Never who, only that it happened.</summary>
+        [Server]
+        private string ServerReport()
+        {
+            _bribes.RemoveAll(t => NetworkTime.time - t > 150d);
+            if (_bribes.Count == 0)
+            {
+                return new[] { "All quiet. Nobody paid me. I mean, nobody came.", "Nothing to report. Love your shoes.", "Quiet day. Suspiciously quiet." }[Random.Range(0, 3)];
+            }
+
+            double ago = NetworkTime.time - _bribes[_bribes.Count - 1];
+            return $"Somebody from the other firm came through {(ago < 60d ? "just now" : "a minute or two ago")}. I may have helped.";
+        }
+
+        [TargetRpc]
+        private void TargetSay(NetworkConnectionToClient target, string line)
+        {
+            if (TryGetComponent(out AmbientOfficeNpc npc))
+            {
+                npc.Say(line);
+            }
+        }
 
         public bool CanInteract(NetworkedPlayerController player)
         {
@@ -36,7 +63,7 @@ namespace RivalFirms
                 string firmName = FirmNames.Get(guardedFirm);
                 if (player.firmId == guardedFirm)
                 {
-                    return $"Speak to {firmName} Secretary";
+                    return "Ask reception who came by";
                 }
 
                 PlayerInventory firmInv = player.GetComponent<PlayerInventory>();
@@ -71,11 +98,9 @@ namespace RivalFirms
                 PlayerTasks.Done(player, TaskId.GreetReception);
                 if (player.connectionToClient != null)
                 {
-                    player.TargetTradeFeedback(
-                        player.connectionToClient,
-                        true,
-                        $"Welcome back to {FirmNames.Get(guardedFirm)}! Everything is quiet at reception.");
+                    TargetSay(player.connectionToClient, ServerReport());
                 }
+
                 return;
             }
 
@@ -136,6 +161,11 @@ namespace RivalFirms
             }
 
             MarketManager.Instance.ServerRecordDailyStat("bribe");
+            _bribes.Add(NetworkTime.time);
+            if (player.connectionToClient != null)
+            {
+                TargetSay(player.connectionToClient, "I never saw you. Sixty seconds, darling.");
+            }
 
             if (player.connectionToClient != null)
             {

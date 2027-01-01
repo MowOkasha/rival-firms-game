@@ -4,18 +4,15 @@
 Two mirrored rival offices sit across from each other on the same floor, separated by a **Shared Neutral Zone** in the front and connected by a risky **Maintenance / Utility Corridor** in the back.
 
 ```text
-+-----------------------+       +-------------------------+       +-----------------------+
-|   JK MORGAN (FIRM A)  | <===> |   SHARED NEUTRAL ZONE   | <===> |COLDMAN SNACKS (FIRM B)|
-|  - Trading Floor      |       |   - Main Lobby          |       |  - Trading Floor      |
-|  - Boss's Glass Office|       |   - Coffee Shop / Café  |       |  - Boss's Glass Office|
-|  - Server & Mail Room |       |   - Elevators           |       |  - Server & Mail Room |
-|  - Printer Corner     |       +-------------------------+       |  - Printer Corner     |
-|  - Breakroom          |                                         |  - Breakroom          |
-|  - Breaker Closet     |                                         |  - Breaker Closet     |
-+-----------+-----------+                                         +-----------+-----------+
-            |                                                                 |
-            +============= [ Maintenance / Utility Corridor ] ================+
-                           (Keycard Backdoors, Vents, Breaker Access)
+              [ POWER ROOM: both breakers ]
+  ==========[ Maintenance corridor ]==========
+  | Files | Lounge | Back | Server | Break |        LOBBY        (Coldman Snacks
+  |       |        | room | room   | room  |   Café, reception,   is the mirror
+  |Printer| h |Archive| h |Accounts |      |   elevators,         image, on the
+  |-------| a |-------| a |---------|Trading|  vending machines   other side)
+  | Boss  | l |Storage| l |Research | floor |
+  |       | l |       | l |         |      |
+                                 [ Meeting room ]
 ```
 
 ---
@@ -23,7 +20,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 ## Rooms Inside Each Firm
 
 1. **Open Trading Floor**
-   - Rows of Analyst desks, PCs, a giant live **Stock Ticker** on the wall, and the **Performance Board** (showing each Analyst's reported trades—including any cooked books).
+   - Two Analyst desks (the other two are in Research and Accounts), a giant live **Stock Ticker** on the wall, and the **Performance Board** (showing each Analyst's reported trades—including any cooked books).
    - An **entry hall** behind the front door: a wall with the firm's name that you walk round on either side. No desk can be seen from the lobby, even with the door open.
    - Chest-high screens between the desks. Standing people see over them, crouching people can hide.
    - Past the entry hall the floor is open, so the Boss can patrol, micromanage, and peek over shoulders.
@@ -46,9 +43,10 @@ Two mirrored rival offices sit across from each other on the same floor, separat
    - Coffee machine, microwave, toaster, and watercooler.
    - Prime target for comedic sabotage (starting a fire, spiking coffee to make workers dizzy/slow) and a natural spot for hushed proximity-chat accusations.
 
-6. **Breaker / Utility Closet**
-   - Controls office electricity. Cutting or flipping the breaker kills lights and trading PCs until IT repairs it.
-   - Positioned near the back exit so Saboteurs infiltrating via the Maintenance Corridor have a high-risk, high-reward target.
+6. **Power Room & Back Rooms**
+   - Both firms' breakers now share one **power room** off the maintenance corridor. Cutting one kills that office's lights, PCs and cameras until somebody repairs it.
+   - The old closets are back rooms: the back door and a supply cupboard.
+   - Bots can't see anybody in an office without power.
 
 7. **Meeting Room**
    - Off the south side of each trading floor. JK Morgan has a mahogany table with blue swivel chairs, Coldman Snacks a white one with mesh chairs.
@@ -64,6 +62,12 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 
 ---
 
+8. **The maze in between** (Research, Accounts, Archive, Storage, Lounge, Files)
+   - Each office grew by 14 m. The Boss and the printer are at the far end, about 27 m on foot from the trading desks.
+   - Hallways are 2 m wide. No two openings line up, and most rooms have two ways in, so you can always be cut off or slip away.
+
+---
+
 ## Shared & Connecting Spaces
 
 ### Shared Neutral Zone (Lobby, Café, Elevators & Reception)
@@ -75,7 +79,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 - **STARDOLLARS COFFEE:** The café, with a barista bar, fridges, pastry case and menu board.
 - **Café poaching:** A Boss can quietly offer a rival Intern a job here, not only in the Boardroom.
 - **Elevators:** Two recessed stainless steel elevators on the south lobby wall.
-- **Café regulars and staff:** 7 animated characters make the floor feel alive. Their name tags end in `(npc)`, so nobody mistakes them for players.
+- **Café regulars and staff:** 7 animated characters. All of them can be talked to with E. Their name tags end in `(npc)`, so nobody mistakes them for players.
 
 ### Doors
 - Doors swing **away from whoever opens them**, from either side, and can be closed again by aiming at the open door.

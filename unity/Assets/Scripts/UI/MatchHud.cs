@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace RivalFirms
 {
@@ -23,6 +24,7 @@ namespace RivalFirms
         private const int MaxBoardroomTopTrades = 5;
 
         public bool IsBoardroomPanelOpen { get; private set; }
+        private int _panelOpenedFrame;
 
         private readonly List<TradeRecord> _dayTradesBuffer = new List<TradeRecord>(32);
         private readonly List<NetworkedPlayerController> _sameFirmStaffBuffer = new List<NetworkedPlayerController>(12);
@@ -92,6 +94,7 @@ namespace RivalFirms
             }
 
             IsBoardroomPanelOpen = open;
+            _panelOpenedFrame = Time.frameCount;
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
             if (local == null)
             {
@@ -150,13 +153,19 @@ namespace RivalFirms
                 return;
             }
 
-            // Unlock cursor automatically when MatchOver starts; auto-close Boardroom panel when leaving Boardroom.
+            if (IsBoardroomPanelOpen && _panelOpenedFrame != Time.frameCount && Keyboard.current != null
+                && (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.eKey.wasPressedThisFrame))
+            {
+                SetBoardroomPanelOpen(false);
+            }
+
+            // Unlock cursor automatically when MatchOver starts; auto-close the panel when the day changes under it.
             if (match.currentPhase != _lastObservedPhase)
             {
                 MatchPhase previousPhase = _lastObservedPhase;
                 _lastObservedPhase = match.currentPhase;
 
-                if (previousPhase == MatchPhase.Boardroom && match.currentPhase != MatchPhase.Boardroom && IsBoardroomPanelOpen)
+                if (previousPhase != match.currentPhase && IsBoardroomPanelOpen)
                 {
                     SetBoardroomPanelOpen(false);
                 }
@@ -212,13 +221,19 @@ namespace RivalFirms
                 || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen)
                 || (PoachOfferUI.Instance != null && PoachOfferUI.Instance.IsOpen)
                 || (BurnerPhoneUI.Instance != null && BurnerPhoneUI.Instance.IsOpen);
-            if (match.currentPhase == MatchPhase.Boardroom && !terminalOpen)
+            if (terminalOpen)
+            {
+                return;
+            }
+
+            if (match.currentPhase == MatchPhase.Boardroom)
             {
                 DrawBoardroomStandUpBanner();
-                if (IsBoardroomPanelOpen)
-                {
-                    DrawBoardroomOverlay(match);
-                }
+            }
+
+            if (IsBoardroomPanelOpen)
+            {
+                DrawBoardroomOverlay(match);
             }
         }
 
@@ -409,14 +424,14 @@ namespace RivalFirms
 
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"BOARDROOM — DAY {match.currentDay} CLOSING SUMMARY", _overlayTitleStyle);
+            GUILayout.Label(match.currentPhase == MatchPhase.Boardroom ? $"DAY {match.currentDay}: CLOSING SUMMARY" : $"DAY {match.currentDay}: SHOP AND STAFF", _overlayTitleStyle);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Close", _dangerBtnStyle, GUILayout.Width(72f), GUILayout.Height(26f)))
             {
                 SetBoardroomPanelOpen(false);
             }
             GUILayout.EndHorizontal();
-            GUILayout.Label($"Next workday begins in {FormatTimer(match.phaseTimeRemaining)}", _overlaySubtitleStyle);
+            GUILayout.Label($"{(match.currentPhase == MatchPhase.Boardroom ? "Next workday begins in" : "The day ends in")} {FormatTimer(match.phaseTimeRemaining)}. E or Esc closes this.", _overlaySubtitleStyle);
             GUILayout.Space(8f);
 
             _boardroomScrollPos = GUILayout.BeginScrollView(_boardroomScrollPos);

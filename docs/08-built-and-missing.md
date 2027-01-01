@@ -45,6 +45,9 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 35 | **Typed talking** | Press Enter. Only people nearby receive it. | [12](12-game-summary.md) |
 | 36 | **Photos in the meeting** | Press P to put your photo on the TV. Everybody at the table sees the real picture. | [12](12-game-summary.md) |
 | 37 | **Dragging & hiding** | Press V to drag somebody who is knocked out, and stuff them in a supply cupboard | [12](12-game-summary.md) |
+| 38 | **Bigger, maze-like offices** | 14 m longer, six new rooms, computers spread out, and a shared power room | [04](04-office-layout.md) |
+| 39 | **Talking to the lobby** | Coffee, gossip, tips and junk from the café regulars | [12](12-game-summary.md) |
+| 40 | **The dark hides you** | Bots can't see anybody in an office without power | [12](12-game-summary.md) |
 
 ---
 

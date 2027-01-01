@@ -66,6 +66,20 @@ namespace RivalFirms
             _nameTag.Set($"{npcName} (npc)", new Color(0.86f, 0.84f, 0.78f, 1f));
         }
 
+        private SpeechBubble _bubble;
+
+        /// <summary>Says something over their head, on this computer only.</summary>
+        public void Say(string line)
+        {
+            if (_bubble == null)
+            {
+                _bubble = SpeechBubble.Create(transform);
+                _bubble.SetHeight(isSeated ? 2.0f : 2.4f);
+            }
+
+            _bubble.Show(line, 3.2f + line.Length * 0.06f);
+        }
+
         private void OnDestroy()
         {
             if (_sharedBodyMaterial != null)

@@ -331,7 +331,7 @@ namespace RivalFirms
         private IEnumerator HandOver()
         {
             NetworkedPlayerController who = Receiver();
-            yield return Body.GoTo(() => who != null ? who.transform.position : (Vector3?)null, 1.7f, giveUp: 14f);
+            yield return Body.GoTo(() => who != null && !BotSenses.IsDark(who.transform.position) ? who.transform.position : (Vector3?)null, 1.7f, giveUp: 14f);
             if (!Body.Arrived || who == null)
             {
                 yield break;
@@ -456,7 +456,7 @@ namespace RivalFirms
         private IEnumerator FoamBonk()
         {
             NetworkedPlayerController who = CloseVictim()?.Who;
-            yield return Body.GoTo(() => who != null ? who.transform.position : (Vector3?)null, 1.5f, hurry: true, giveUp: 6f);
+            yield return Body.GoTo(() => who != null && !BotSenses.IsDark(who.transform.position) ? who.transform.position : (Vector3?)null, 1.5f, hurry: true, giveUp: 6f);
             if (!Body.Arrived || who == null)
             {
                 yield break;
@@ -481,7 +481,7 @@ namespace RivalFirms
             NetworkedPlayerController who = victim.Who;
             // From behind, if there is room to get behind.
             yield return Body.GoTo(() => who != null ? who.transform.position - who.transform.forward * 0.9f : (Vector3?)null, 1.1f, hurry: true, giveUp: 9f);
-            if (who == null || BotNav.Flat(who.transform.position - Body.Position).magnitude > 2.4f)
+            if (who == null || BotSenses.IsDark(who.transform.position) || BotNav.Flat(who.transform.position - Body.Position).magnitude > 2.4f)
             {
                 yield break;
             }
@@ -692,7 +692,7 @@ namespace RivalFirms
             NetworkedPlayerController who = target.Who;
             bool chase = Senses.IsIntruder(target);
             yield return Body.GoTo(() => who != null ? (target.InView ? who.transform.position : target.Position) : (Vector3?)null, 1.5f, hurry: chase, giveUp: 12f);
-            if (who == null || BotNav.Flat(who.transform.position - Body.Position).magnitude > 2.6f)
+            if (who == null || BotSenses.IsDark(who.transform.position) || BotNav.Flat(who.transform.position - Body.Position).magnitude > 2.6f)
             {
                 yield break;
             }
@@ -734,7 +734,7 @@ namespace RivalFirms
 
             if (BotNav.Flat(who.transform.position - Body.Position).magnitude > 7f)
             {
-                yield return Body.GoTo(() => who != null ? who.transform.position : (Vector3?)null, 6f, hurry: true, giveUp: 6f);
+                yield return Body.GoTo(() => who != null && !BotSenses.IsDark(who.transform.position) ? who.transform.position : (Vector3?)null, 6f, hurry: true, giveUp: 6f);
             }
 
             if (who == null)
@@ -778,7 +778,7 @@ namespace RivalFirms
             }
 
             NetworkedPlayerController who = target.Who;
-            yield return Body.GoTo(() => who != null ? who.transform.position : (Vector3?)null, 1.6f, hurry: IsShady(target), giveUp: 10f);
+            yield return Body.GoTo(() => who != null && !BotSenses.IsDark(who.transform.position) ? who.transform.position : (Vector3?)null, 1.6f, hurry: IsShady(target), giveUp: 10f);
             if (!Body.Arrived || who == null)
             {
                 yield break;
@@ -807,7 +807,7 @@ namespace RivalFirms
 
             Say(string.Format(BotLines.Pick(BotLines.Body), mate.Who.displayName));
             NetworkedPlayerController who = mate.Who;
-            yield return Body.GoTo(() => who != null ? who.transform.position : (Vector3?)null, 1.3f, hurry: true);
+            yield return Body.GoTo(() => who != null && !BotSenses.IsDark(who.transform.position) ? who.transform.position : (Vector3?)null, 1.3f, hurry: true);
             if (!Body.Arrived || who == null)
             {
                 mate.Down = false;

@@ -77,9 +77,6 @@ namespace RivalFirms
             Vector3 place = actor.transform.position;
             switch (deed)
             {
-                case Deed.CutPower:
-                    NoteNearby(scene, place, "Was near the breaker when the power went", 3);
-                    break;
                 case Deed.StartedFire:
                     NoteNearby(scene, place, "Was right there when the fire started", 3);
                     if (scene == actor.firmId)

@@ -97,6 +97,7 @@ namespace RivalFirms
         /// <summary>The address in a <see cref="EmailKind.Link"/> email.</summary>
         public string link;
         public bool linkOpened;
+        public string openedBy;
         public bool isFlaggedForIT;
         public bool isVerifiedByIT;
         public bool verifiedResultIsForged;

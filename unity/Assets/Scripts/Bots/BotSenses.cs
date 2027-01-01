@@ -73,7 +73,18 @@ namespace RivalFirms
             }
 
             _nextTick = Time.time + Tick;
-            bool dark = FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(RoomOf(transform.position));
+            bool dark = IsDark(transform.position);
+            foreach (Sighting seen in _seen.Values)
+            {
+                // Whoever it was chasing melts into the dark.
+                if (seen.Noticed && IsDark(seen.Position))
+                {
+                    seen.InView = false;
+                    seen.Noticed = false;
+                    seen.Impostor = false;
+                }
+            }
+
             foreach (NetworkedPlayerController other in BotManager.Everyone)
             {
                 if (other != null && other != _me)
@@ -161,8 +172,20 @@ namespace RivalFirms
             return FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.GetAssignedSaboteurNetId(Mine) == other.netId;
         }
 
+        /// <summary>An office without power. Nobody standing in one can be made out, however close they are.</summary>
+        public static bool IsDark(Vector3 position)
+        {
+            FirmId room = RoomOf(position);
+            return room != FirmId.None && FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(room);
+        }
+
         public bool CanSee(NetworkedPlayerController other, float range)
         {
+            if (IsDark(other.transform.position))
+            {
+                return false;
+            }
+
             Vector3 eye = _body.Eye;
             Vector3 chest = other.transform.position + Vector3.up * (other.isSeatedAtDesk ? 0.95f : 1.25f);
             Vector3 to = chest - eye;
@@ -254,7 +277,8 @@ namespace RivalFirms
                 seen.LastSeen = Time.time;
             }
 
-            bool againstUs = RoomOf(actor.transform.position) == Mine || (victim != null && victim.firmId == Mine);
+            bool againstUs = RoomOf(actor.transform.position) == Mine || (victim != null && victim.firmId == Mine)
+                || (deed == Deed.CutPower && FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(Mine));
             if (!againstUs && deed != Deed.UsedPhone)
             {
                 return;
@@ -299,6 +323,11 @@ namespace RivalFirms
         /// <summary>The camera wall shows everybody in the office, but not what they are thinking.</summary>
         public void CheckCameras()
         {
+            if (FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(Mine))
+            {
+                return;
+            }
+
             foreach (NetworkedPlayerController other in BotManager.Everyone)
             {
                 if (other == null || other == _me || other.isAway || !OfficeZones.IsInsideOffice(Mine, other.transform.position))
@@ -326,6 +355,11 @@ namespace RivalFirms
         /// <summary>A teammate shouted about an intruder.</summary>
         public void HearAbout(Sighting told)
         {
+            if (IsDark(told.Position))
+            {
+                return;
+            }
+
             if (!_seen.TryGetValue(told.Who.netId, out Sighting seen))
             {
                 seen = new Sighting { Who = told.Who };

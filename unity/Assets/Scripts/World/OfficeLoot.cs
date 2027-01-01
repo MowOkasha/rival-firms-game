@@ -16,7 +16,8 @@ namespace RivalFirms
         {
             new Vector3(8.0f, 0.1f, -8.6f), new Vector3(25.7f, 0.1f, 8.9f), new Vector3(21.5f, 0.1f, 4.6f), new Vector3(25.9f, 0.1f, 3.4f),
             new Vector3(14.6f, 0.1f, 4.9f), new Vector3(8.0f, 0.1f, 5.0f), new Vector3(18.4f, 0.1f, 3.3f), new Vector3(23.4f, 0.1f, 3.3f),
-            new Vector3(18.3f, 0.1f, -9.2f), new Vector3(9.0f, 0.1f, -16.4f), new Vector3(18.9f, 0.1f, -11.0f), new Vector3(13.25f, 0.1f, -7.4f)
+            new Vector3(18.3f, 0.1f, -9.2f), new Vector3(9.0f, 0.1f, -16.4f), new Vector3(18.9f, 0.1f, -11.0f), new Vector3(13.25f, 0.1f, -7.4f),
+            new Vector3(24.2f, 0.1f, -9.2f), new Vector3(27.7f, 0.1f, -2.3f), new Vector3(30.3f, 0.1f, 3.4f), new Vector3(27.7f, 0.1f, -9.3f), new Vector3(33.2f, 0.1f, 4.7f), new Vector3(39.4f, 0.1f, 9.3f), new Vector3(40.2f, 0.1f, 3.2f)
         };
 
         public static readonly Vector3[] LobbySpots =
@@ -48,6 +49,7 @@ namespace RivalFirms
 
             Placed.Clear();
             ToolShelfItem.ServerRestockAll();
+            LobbyNpc.ServerNewDay();
             foreach (float side in new[] { -1f, 1f })
             {
                 Scatter(

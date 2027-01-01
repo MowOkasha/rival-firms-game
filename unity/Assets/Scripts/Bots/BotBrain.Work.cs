@@ -221,7 +221,7 @@ namespace RivalFirms
         private bool HasUnreadMail()
         {
             Market.ServerReadInbox(Me, _inbox);
-            return _inbox.Any(e => IsMine(e) && !_read.Contains(e.emailId));
+            return _inbox.Any(e => IsMine(e) && !_read.Contains(e.emailId) && !MarketManager.LeaveLinkForPeople(e));
         }
 
         private IEnumerator ReadEmail()
@@ -236,7 +236,7 @@ namespace RivalFirms
             PlayerTasks.Done(Me, TaskId.ReadEmail);
             yield return Random.Range(1f, 2f);
             Market.ServerReadInbox(Me, _inbox);
-            foreach (MarketEmail email in _inbox.Where(e => IsMine(e) && !_read.Contains(e.emailId)).ToList())
+            foreach (MarketEmail email in _inbox.Where(e => IsMine(e) && !_read.Contains(e.emailId) && !MarketManager.LeaveLinkForPeople(e)).ToList())
             {
                 yield return 0.5f + _skill.Reaction;
                 _read.Add(email.emailId);
@@ -441,7 +441,8 @@ namespace RivalFirms
         private IEnumerable<MarketEmail> UnscannedMail()
         {
             Market.ServerReadInbox(Me, _inbox);
-            return _inbox.Where(e => IsMine(e) && (e.isInsiderTip || e.kind == EmailKind.Link) && !e.isVerifiedByIT && Now - e.timeSent < 50f);
+            return _inbox.Where(e => IsMine(e) && (e.isInsiderTip || e.kind == EmailKind.Link) && !e.isVerifiedByIT && Now - e.timeSent < 50f
+                && (e.isFlaggedForIT || !MarketManager.LeaveLinkForPeople(e)));
         }
 
         private IEnumerator ScanEmails()
@@ -675,7 +676,8 @@ namespace RivalFirms
 
         private static readonly Vector3[] Haunts =
         {
-            new Vector3(13f, 0f, -3f), new Vector3(9f, 0f, 1f), new Vector3(13f, 0f, 2f), new Vector3(10.5f, 0f, 6f), new Vector3(17f, 0f, 1f), new Vector3(23f, 0f, 0f), new Vector3(14f, 0f, -12f)
+            new Vector3(13f, 0f, -3f), new Vector3(9f, 0f, 1f), new Vector3(13f, 0f, 2f), new Vector3(10.5f, 0f, 6f), new Vector3(17f, 0f, 1f), new Vector3(37f, 0f, 1f), new Vector3(14f, 0f, -12f),
+            new Vector3(22f, 0f, -5f), new Vector3(26f, 0f, -3f), new Vector3(30f, 0f, 2.5f), new Vector3(30.5f, 0f, 6f), new Vector3(32f, 0f, -3f), new Vector3(38f, 0f, 6f)
         };
 
         private IEnumerator Stroll()
