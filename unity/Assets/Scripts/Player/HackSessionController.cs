@@ -56,6 +56,12 @@ namespace RivalFirms
         /// <summary>Server: the firm whose network this player is currently inside, or None.</summary>
         public FirmId ServerBreachedFirm => _serverPhase == HackPhase.Connected ? _serverTarget : FirmId.None;
 
+        /// <summary>Server: breaking in, or already inside.</summary>
+        public bool ServerIsBusy => _serverPhase != HackPhase.Idle;
+
+        /// <summary>Server: which of the two codes on this player's own screen matches.</summary>
+        public bool ServerCorrectIsLeft => _serverCorrectIsLeft;
+
         private void Awake()
         {
             _player = GetComponent<NetworkedPlayerController>();
@@ -119,6 +125,12 @@ namespace RivalFirms
         [Command]
         public void CmdStartBreach()
         {
+            ServerStartBreach();
+        }
+
+        [Server]
+        public void ServerStartBreach()
+        {
             if (_serverPhase != HackPhase.Idle)
             {
                 return;
@@ -141,6 +153,12 @@ namespace RivalFirms
 
         [Command]
         public void CmdCalibrate(bool pickedLeft)
+        {
+            ServerCalibrate(pickedLeft);
+        }
+
+        [Server]
+        public void ServerCalibrate(bool pickedLeft)
         {
             if (_serverPhase != HackPhase.Breaching || NetworkTime.time < _serverNextCalibration)
             {
@@ -177,6 +195,12 @@ namespace RivalFirms
 
         [Command]
         public void CmdAuditBooks()
+        {
+            ServerAuditBooks();
+        }
+
+        [Server]
+        public void ServerAuditBooks()
         {
             if (MarketManager.Instance == null)
             {

@@ -60,6 +60,13 @@ namespace RivalFirms
         [SyncVar(hook = nameof(OnAwayChanged))]
         public bool isAway;
 
+        /// <summary>Played by the computer. Shown in the waiting room, so everyone knows who is real.</summary>
+        [SyncVar]
+        public bool isBot;
+
+        /// <summary>Host only: what moves this character when no person does.</summary>
+        public BotBody Bot { get; set; }
+
         private readonly List<GameObject> _hiddenWhileAway = new List<GameObject>();
 
         [SyncVar(hook = nameof(OnVivoxIdChanged))]
@@ -1264,6 +1271,12 @@ namespace RivalFirms
         [Command]
         private void CmdTryInteract(NetworkIdentity targetNetId)
         {
+            ServerTryInteract(targetNetId);
+        }
+
+        [Server]
+        public void ServerTryInteract(NetworkIdentity targetNetId)
+        {
             if (targetNetId == null)
             {
                 return;
@@ -1574,6 +1587,34 @@ namespace RivalFirms
             }
         }
 
+        /// <summary>People move themselves, so they are told where to go. Bots are simply put there.</summary>
+        [Server]
+        public void ServerTeleport(Vector3 pos, Quaternion rot)
+        {
+            if (Bot != null)
+            {
+                Bot.Teleport(pos, rot);
+            }
+            else if (connectionToClient != null)
+            {
+                TargetTeleport(connectionToClient, pos, rot);
+            }
+        }
+
+        [Server]
+        public void ServerSitInMeeting(Vector3 pos, Quaternion rot)
+        {
+            isSeatedAtDesk = true;
+            if (Bot != null)
+            {
+                Bot.SitAt(pos, rot);
+            }
+            else if (connectionToClient != null)
+            {
+                TargetSitInMeeting(connectionToClient, pos, rot);
+            }
+        }
+
         [TargetRpc]
         public void TargetTeleport(NetworkConnectionToClient target, Vector3 pos, Quaternion rot)
         {
@@ -1707,7 +1748,7 @@ namespace RivalFirms
             Transform spawnPoint = ServerFindFirmSpawnPoint(desiredFirm, netId);
             if (spawnPoint != null && connectionToClient != null)
             {
-                TargetTeleport(connectionToClient, spawnPoint.position, spawnPoint.rotation);
+                ServerTeleport(spawnPoint.position, spawnPoint.rotation);
             }
         }
 

@@ -99,3 +99,12 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Context / Doc Reference:** `docs/03-roles-and-abilities.md`.
 - **Proposed Default:** Yes, for the comedy. Four safe seconds after waking up stop anyone being kept on the floor.
 - **Owner Decision:**
+
+### [Q-010] Bots and Secret Roles
+- **Status:** Open
+- **Milestone / System:** Bots (`BotManager`, `SecretRoleManager`)
+- **Blocking:** No
+- **Question:** Should a bot be allowed to be the Double Agent when people are playing?
+- **Context / Doc Reference:** `docs/10-bots.md`, `docs/03-roles-and-abilities.md`.
+- **Proposed Default:** Yes, with the same odds as anyone. A bot can also be voted Saboteur.
+- **Owner Decision:**

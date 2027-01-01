@@ -165,6 +165,7 @@ namespace RivalFirms
                 return;
             }
 
+            BotWitness.Saw(_player, Deed.Threw, victim);
             PlayerTasks.Done(_player, TaskId.ThrowSomething);
             Vector3 push = velocity;
             push.y = 0f;
@@ -174,7 +175,14 @@ namespace RivalFirms
             string thing = ItemMetadata.GetDisplayName(item).ToLowerInvariant();
             if (victim.connectionToClient != null && victim.TryGetComponent(out ThrowController theirs))
             {
-                theirs.TargetHit(victim.connectionToClient, weight, push * (weight == ThrowWeight.Light ? 1.5f : weight == ThrowWeight.Medium ? 5f : 6.5f));
+                Vector3 shove = push * (weight == ThrowWeight.Light ? 1.5f : weight == ThrowWeight.Medium ? 5f : 6.5f);
+                victim.Bot?.Push(shove);
+                if (weight == ThrowWeight.Messy)
+                {
+                    victim.Bot?.Blind(SplatSeconds);
+                }
+
+                theirs.TargetHit(victim.connectionToClient, weight, shove);
                 victim.TargetTradeFeedback(victim.connectionToClient, false, weight == ThrowWeight.Messy ? $"{thrower} threw coffee in your face!" : $"{thrower} hit you with a {thing}!");
             }
 

@@ -96,6 +96,11 @@ namespace RivalFirms
                 network.ServerForgetAwayPlayers();
             }
 
+            if (BotManager.Instance != null)
+            {
+                BotManager.Instance.ServerFillNow();
+            }
+
             winningFirm = FirmId.None;
             winReason = WinReason.None;
             currentDay = 1;
@@ -260,7 +265,7 @@ namespace RivalFirms
 
                 if (spawn != null && player.connectionToClient != null)
                 {
-                    player.TargetTeleport(player.connectionToClient, spawn.position, spawn.rotation);
+                    player.ServerTeleport(spawn.position, spawn.rotation);
                 }
             }
         }
@@ -480,15 +485,14 @@ namespace RivalFirms
             Transform podium = player.role == FirmRole.Boss ? PodiumSpotOf(player.firmId) : null;
             if (podium != null)
             {
-                player.TargetTeleport(player.connectionToClient, podium.position, podium.rotation);
+                player.ServerTeleport(podium.position, podium.rotation);
                 return;
             }
 
             Transform seat = ServerGetBoardroomSeatForFirm(player.firmId, chair);
             if (seat != null)
             {
-                player.isSeatedAtDesk = true;
-                player.TargetSitInMeeting(player.connectionToClient, seat.position, seat.rotation);
+                player.ServerSitInMeeting(seat.position, seat.rotation);
             }
         }
 

@@ -284,6 +284,13 @@ namespace RivalFirms
             return true;
         }
 
+        /// <summary>Who wants to hire this Intern, or None.</summary>
+        [Server]
+        public FirmId ServerPendingOfferFor(NetworkedPlayerController player)
+        {
+            return _pendingPoachOffers.TryGetValue(player.netId, out FirmId firm) ? firm : FirmId.None;
+        }
+
         [Server]
         public void ServerResendOffer(NetworkedPlayerController player)
         {
@@ -428,7 +435,7 @@ namespace RivalFirms
 
             if (player.connectionToClient != null)
             {
-                player.TargetTeleport(player.connectionToClient, pos, rot);
+                player.ServerTeleport(pos, rot);
             }
         }
 

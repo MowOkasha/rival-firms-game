@@ -256,6 +256,25 @@ namespace RivalFirms
             return parent * _closedLocalRotation * Quaternion.Euler(openEulerOffset * swing) * leaf.normalized;
         }
 
+        public Bounds LeafBounds => blockingCollider.bounds;
+
+        public Collider Leaf => blockingCollider;
+
+        /// <summary>Could this player get through, coming from where they are, if they tried the handle?</summary>
+        public bool CouldOpen(NetworkedPlayerController player)
+        {
+            if (isOpen || !isLocked)
+            {
+                return isOpen || HasAccess(player);
+            }
+
+            // Back doors open from the office side. From the corridor they need wire cutters.
+            bool comesFromOffice = player.transform.position.z < transform.position.z
+                && (backdoorAlarmFirm == FirmId.None || player.firmId == backdoorAlarmFirm || OfficeZones.IsInsideOffice(backdoorAlarmFirm, player.transform.position));
+            return (unlockableFromInside && comesFromOffice)
+                || (player.TryGetComponent(out PlayerInventory inventory) && inventory.visibleHandItem == ItemType.WireCutters);
+        }
+
         private Vector3 LeafCentre => blockingCollider is BoxCollider box ? box.transform.TransformPoint(box.center) : blockingCollider.transform.position;
 
         private bool CanLockpickFromOutside(NetworkedPlayerController interactor)
@@ -392,6 +411,11 @@ namespace RivalFirms
 
         private bool LocalPlayerInDoorway()
         {
+            if (BotManager.IsBotWithin(blockingCollider.bounds, 0.34f))
+            {
+                return true;
+            }
+
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
             if (local == null)
             {

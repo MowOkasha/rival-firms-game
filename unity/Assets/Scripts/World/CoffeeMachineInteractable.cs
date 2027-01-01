@@ -52,6 +52,7 @@ namespace RivalFirms
             if (ShouldSpike(interactor))
             {
                 isSpiked = true;
+                BotWitness.Saw(interactor, Deed.SpikedCoffee);
                 if (inv != null && inv.visibleHandItem == ItemType.CoffeeSpiker)
                 {
                     inv.ServerConsumeVisibleHandItem(ItemType.CoffeeSpiker);

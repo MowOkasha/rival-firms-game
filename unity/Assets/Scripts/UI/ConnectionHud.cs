@@ -154,7 +154,7 @@ namespace RivalFirms
             bool lobby = InWaitingRoom;
             bool host = NetworkServer.active;
             const float width = 1180f;
-            const float height = 800f;
+            const float height = 860f;
             MenuGui.Fill(new Rect(0f, 0f, MenuGui.Width, MenuGui.Height), new Color(0.03f, 0.04f, 0.06f, 0.55f));
             Rect sheet = new Rect((MenuGui.Width - width) * 0.5f, (MenuGui.Height - height) * 0.5f + 30f, width, height);
             MenuGui.Sheet(sheet, lobby ? "WAITING ROOM" : "PAUSED", local.firmId == FirmId.FirmB ? MenuGui.Wine : MenuGui.Navy);
@@ -269,7 +269,7 @@ namespace RivalFirms
                     }
 
                     MenuGui.Text(new Rect(box.x + 16f, y, box.width - 32f, 44f), name, 20, player.isAway ? MenuGui.InkSoft : MenuGui.Ink, anchor: TextAnchor.MiddleLeft);
-                    MenuGui.Text(new Rect(box.x + 16f, y, box.width - 30f, 44f), player.isAway ? "Away" : RoleName(player.role), 15, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
+                    MenuGui.Text(new Rect(box.x + 16f, y, box.width - 30f, 44f), player.isAway ? "Away" : player.isBot && lobby ? $"Bot · {RoleName(player.role)}" : RoleName(player.role), 15, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
                     y += 47f;
                 }
 
@@ -283,6 +283,11 @@ namespace RivalFirms
             if (lobby)
             {
                 FirmId other = local.firmId == FirmId.FirmA ? FirmId.FirmB : FirmId.FirmA;
+                if (NetworkServer.active)
+                {
+                    DrawBotSettings(new Rect(r.x, belowY + 58f, r.width, 48f));
+                }
+
                 if (MenuGui.Button(new Rect(r.x, belowY, r.width, 48f), $"Switch to {FirmNames.Get(other)}", MenuGui.ButtonKind.Secondary, 20))
                 {
                     local.CmdSwitchFirm(other);
@@ -294,6 +299,27 @@ namespace RivalFirms
                 string day = match != null ? $"Day {Mathf.Max(1, match.currentDay)} of {Mathf.Max(1, match.totalDays)}. The game keeps going while this is open." : string.Empty;
                 MenuGui.Text(new Rect(r.x, belowY, r.width, 48f), day, 19, MenuGui.InkSoft, anchor: TextAnchor.MiddleCenter);
             }
+        }
+
+        /// <summary>Two buttons that step through the choices: how big each team is, and how nasty the bots are.</summary>
+        private static void DrawBotSettings(Rect r)
+        {
+            float half = (r.width - 12f) * 0.5f;
+            int size = BotManager.TeamSize;
+            string fill = size == 0 ? "Bots: off" : $"Bots: fill to {size} v {size}";
+            if (MenuGui.Button(new Rect(r.x, r.y, half, r.height), fill, MenuGui.ButtonKind.Secondary, 19))
+            {
+                BotManager.TeamSize = size == 0 ? 3 : size >= 6 ? 0 : size + 1;
+            }
+
+            bool before = GUI.enabled;
+            GUI.enabled = before && size > 0;
+            if (MenuGui.Button(new Rect(r.x + half + 12f, r.y, half, r.height), $"Bot skill: {BotManager.Skill}", MenuGui.ButtonKind.Secondary, 19))
+            {
+                BotManager.Skill = (BotSkill)(((int)BotManager.Skill + 1) % 3);
+            }
+
+            GUI.enabled = before;
         }
 
         private static string RoleName(FirmRole role)

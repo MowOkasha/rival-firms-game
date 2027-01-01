@@ -194,6 +194,7 @@ namespace RivalFirms
             if (held == ItemType.Lighter)
             {
                 isOnFire = true;
+                BotWitness.Saw(player, Deed.StartedFire);
                 if (MarketManager.Instance != null)
                 {
                     MarketManager.Instance.ServerRecordDailyStat("fire");

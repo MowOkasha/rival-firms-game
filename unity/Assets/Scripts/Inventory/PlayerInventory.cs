@@ -188,6 +188,12 @@ namespace RivalFirms
         [Command]
         private void CmdSwapHandAndPocket()
         {
+            ServerSwapHandAndPocket();
+        }
+
+        [Server]
+        public void ServerSwapHandAndPocket()
+        {
             if (visibleHandItem == ItemType.None && _serverHiddenPocketItem == ItemType.None)
             {
                 return;
@@ -229,6 +235,12 @@ namespace RivalFirms
 
         [Command]
         private void CmdUseHeldItem()
+        {
+            ServerUseHeldItem();
+        }
+
+        [Server]
+        public void ServerUseHeldItem()
         {
             if (visibleHandItem == ItemType.None)
             {

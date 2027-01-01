@@ -775,7 +775,7 @@ namespace RivalFirms.Editor
             animator.FindProperty("handAnchor").objectReferenceValue = player.transform.Find("Head/HandAnchor");
             animator.ApplyModifiedPropertiesWithoutUndo();
 
-            foreach (System.Type part in new[] { typeof(ThrowController), typeof(PlayerTasks) })
+            foreach (System.Type part in new[] { typeof(ThrowController), typeof(PlayerTasks), typeof(PlayerSpeech) })
             {
                 if (player.GetComponent(part) == null)
                 {

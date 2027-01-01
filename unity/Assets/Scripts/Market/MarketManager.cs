@@ -421,6 +421,7 @@ namespace RivalFirms
             // Price it like a real order so the amount on the Performance Board doesn't give the forgery away.
             float fakeAmount = fakeShares * stock.currentPrice;
             _serverForgedTradeIds.Add(_nextTradeRecordId);
+            BotWitness.Saw(player, Deed.CookedBooks);
 
             // Forged trade adds $0 real cash to the firm, but inflates the Performance Board and leaves a scandal trail!
             TradeLog.Add(new TradeRecord
@@ -947,6 +948,32 @@ namespace RivalFirms
                 _sentInboxMasks[conn.connectionId] = mask;
                 TargetReplaceInbox(conn, _serverEmails.FindAll(e => (InboxBit(e.targetFirm) & mask) != 0).ToArray());
             }
+        }
+
+        /// <summary>The emails this player is allowed to open right now. Says nothing about which are fake.</summary>
+        [Server]
+        public void ServerReadInbox(NetworkedPlayerController player, List<MarketEmail> into)
+        {
+            into.Clear();
+            int mask = InboxBit(player.firmId);
+            if (player.TryGetComponent(out HackSessionController hack))
+            {
+                mask |= InboxBit(hack.ServerBreachedFirm);
+            }
+
+            foreach (MarketEmail email in _serverEmails)
+            {
+                if ((InboxBit(email.targetFirm) & mask) != 0)
+                {
+                    into.Add(email);
+                }
+            }
+        }
+
+        /// <summary>What a careful reader would notice: real tips always come from the same kind of address.</summary>
+        public static bool SenderLooksOdd(MarketEmail email)
+        {
+            return email.isInsiderTip && email.sender != BuildLegitSender(email.relatedTicker);
         }
 
         [Server]

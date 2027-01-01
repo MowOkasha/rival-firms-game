@@ -262,7 +262,12 @@ namespace RivalFirms
         [Command(requiresAuthority = false)]
         public void CmdNextSlide(NetworkConnectionToClient sender = null)
         {
-            NetworkedPlayerController player = PlayerOf(sender);
+            ServerNextSlide(PlayerOf(sender));
+        }
+
+        [Server]
+        public void ServerNextSlide(NetworkedPlayerController player)
+        {
             if (player == null || player.role != FirmRole.Boss)
             {
                 return;
@@ -287,6 +292,12 @@ namespace RivalFirms
 
             ServerCastVote(player, candidate);
         }
+
+        [Server]
+        public bool ServerTryGetReport(FirmId firm, out MeetingReport report) => _reports.TryGetValue(firm, out report);
+
+        [Server]
+        public bool ServerHasVoted(NetworkedPlayerController player) => _votes.ContainsKey(player.netId);
 
         [Server]
         public void ServerCastVote(NetworkedPlayerController player, uint candidate)

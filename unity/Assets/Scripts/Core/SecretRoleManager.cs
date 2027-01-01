@@ -511,6 +511,8 @@ namespace RivalFirms
                 }
             }
 
+            BotWitness.Saw(sender, Deed.UsedPhone);
+
             // Echo to sender via private TargetRpc.
             if (sender.connectionToClient != null)
             {

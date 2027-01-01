@@ -166,6 +166,12 @@ namespace RivalFirms
         [Command]
         private void CmdAttemptSlap()
         {
+            ServerAttemptSlap();
+        }
+
+        [Server]
+        public void ServerAttemptSlap()
+        {
             if (_playerController == null || _playerController.role != FirmRole.Boss)
             {
                 return;
@@ -328,9 +334,11 @@ namespace RivalFirms
             Vector3 knockbackImpulse = slapDir * KnockbackHorizontal + Vector3.up * KnockbackUp;
             if (closestTarget.TryGetComponent(out SlapController targetSlap) && closestTarget.connectionToClient != null)
             {
+                closestTarget.Bot?.Push(knockbackImpulse);
                 targetSlap.TargetReceiveSlap(closestTarget.connectionToClient, knockbackImpulse, isSameFirm, isOverSlapped);
             }
 
+            BotWitness.Saw(_playerController, Deed.Slapped, closestTarget);
             PlayerTasks.Done(_playerController, TaskId.SlapSomeone);
             RpcPlaySlapEffect(hitPoint);
         }

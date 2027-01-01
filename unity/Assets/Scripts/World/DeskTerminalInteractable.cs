@@ -166,6 +166,7 @@ namespace RivalFirms
 
                 if (injected)
                 {
+                    BotWitness.Saw(interactor, Deed.PlantedEmail);
                     PlayerInventory inventory = interactor.GetComponent<PlayerInventory>();
                     if (inventory != null)
                     {

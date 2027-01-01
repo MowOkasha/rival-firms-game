@@ -183,6 +183,12 @@ namespace RivalFirms
         [Command]
         private void CmdSnapEvidencePhoto()
         {
+            ServerSnapEvidencePhoto();
+        }
+
+        [Server]
+        public void ServerSnapEvidencePhoto()
+        {
             if (_playerController == null || _inventory == null)
             {
                 return;
@@ -229,6 +235,12 @@ namespace RivalFirms
 
         [Command]
         public void CmdSubmitEvidencePhotos()
+        {
+            ServerSubmitEvidencePhotos();
+        }
+
+        [Server]
+        public void ServerSubmitEvidencePhotos()
         {
             if (_playerController == null)
             {

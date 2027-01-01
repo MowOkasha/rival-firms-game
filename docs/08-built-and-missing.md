@@ -29,6 +29,7 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 19 | **The daily meeting** | Real tables, a podium, a TV with a silly slide deck, a photo of the best employee and a vote on the Saboteur | [02](02-core-loop.md) |
 | 20 | **Throwing** | Throw anything you hold. Heavy things knock people out, coffee blinds them. | [03](03-roles-and-abilities.md) |
 | 21 | **Daily tasks** | A small private checklist for each job | [03](03-roles-and-abilities.md) |
+| 22 | **Bots** | Fill empty seats, do every job, sabotage, lie, accuse and vote, with three skill levels | [10](10-bots.md) |
 
 ---
 
@@ -40,7 +41,7 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | **Test over Steam** | Hosting through Steam works with one account. Nobody has joined through an invite yet. | Two computers with two Steam accounts, on the newest build |
 | **Own Steam page (App ID)** | Uses Valve's shared test game, so Steam shows "Spacewar" | A Steamworks account and App ID, then the release steps in [09](09-steam-and-testing.md). **Owner task.** |
 | **Full-lobby test** | Not done | 6 to 12 real players, mainly to tune prices, timers and pay |
-| **Bots** | Not started. How to build them is being decided. | A design we agree on first |
+| **Bots in real matches** | Only tested on one computer. Their points need tuning with real players | Playtests |
 | **Mixamo skeletal animations** *(optional)* | Characters are animated by code: walking, sitting, pointing, holding, being knocked out | A rigged character, then clips from Mixamo |
 | **Spending personal pay** *(optional)* | Pay is a score only | A decision on [Q-004](../OPEN_QUESTIONS.md) |
 

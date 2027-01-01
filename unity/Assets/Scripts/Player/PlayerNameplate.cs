@@ -30,7 +30,8 @@ namespace RivalFirms
             }
 
             string shownName = string.IsNullOrWhiteSpace(_player.EffectiveDisplayName) ? "Employee" : _player.EffectiveDisplayName;
-            _tag.Set(shownName, ColorFor(shownName, _player.EffectiveFirm));
+            bool waiting = MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.Lobby;
+            _tag.Set(_player.isBot && waiting ? shownName + " (bot)" : shownName, ColorFor(shownName, _player.EffectiveFirm));
             _tag.SetHeight(_player.isSeatedAtDesk ? SeatedHeight : StandingHeight);
             _tag.SetHidden(_player.isLocalPlayer || (_bonk != null && _bonk.isKnockedOut));
         }

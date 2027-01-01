@@ -154,6 +154,12 @@ namespace RivalFirms
         [Command]
         public void CmdPerformEmote(HandEmoteType emote)
         {
+            ServerPerformEmote(emote);
+        }
+
+        [Server]
+        public void ServerPerformEmote(HandEmoteType emote)
+        {
             if (!Enum.IsDefined(typeof(HandEmoteType), emote))
             {
                 return;
@@ -198,6 +204,17 @@ namespace RivalFirms
 
             _pointTarget = target;
         }
+
+        /// <summary>Points at a place for a few seconds, for characters without a mouse.</summary>
+        [Server]
+        public void ServerPointAt(Vector3 target)
+        {
+            ServerPerformEmote(HandEmoteType.Point);
+            _pointTarget = target;
+            emoteEndsAt = NetworkTime.time + 2.2d;
+        }
+
+        public Vector3 PointTarget => _pointTarget;
 
         /// <summary>Keeps the point going while the key is held.</summary>
         [Command]

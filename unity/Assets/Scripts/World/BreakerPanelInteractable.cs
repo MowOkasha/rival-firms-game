@@ -91,6 +91,7 @@ namespace RivalFirms
                 }
 
                 isPowerCut = true;
+                BotWitness.Saw(interactor, Deed.CutPower);
                 if (FirmSystemsManager.Instance != null)
                 {
                     FirmSystemsManager.Instance.ServerSetPowerCut(ownerFirm, true);

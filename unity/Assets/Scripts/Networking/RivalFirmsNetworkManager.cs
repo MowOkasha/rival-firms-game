@@ -78,6 +78,11 @@ namespace RivalFirms
                 gameObject.AddComponent<RejoinService>();
             }
 
+            if (GetComponent<BotManager>() == null)
+            {
+                gameObject.AddComponent<BotManager>();
+            }
+
             Application.wantsToQuit += OnWantsToQuit;
         }
 
@@ -186,6 +191,7 @@ namespace RivalFirms
 
         public override void OnStopServer()
         {
+            BotManager.Instance?.ServerEnd();
             base.OnStopServer();
             _awayPlayers.Clear();
             _tickets.Clear();
@@ -239,7 +245,7 @@ namespace RivalFirms
 
         private bool OnWantsToQuit()
         {
-            if (!NetworkServer.active || !NetworkClient.active || NetworkServer.connections.Count < 2)
+            if (!NetworkServer.active || !NetworkClient.active || NetworkServer.connections.Count - BotManager.BotCount < 2)
             {
                 return true;
             }
@@ -307,6 +313,7 @@ namespace RivalFirms
         public override void OnStartServer()
         {
             base.OnStartServer();
+            BotManager.Instance?.ServerBegin();
             _awayPlayers.Clear();
             _tickets.Clear();
             NetworkServer.RegisterHandler<SeatTicketMessage>(OnSeatTicket, false);
@@ -330,7 +337,7 @@ namespace RivalFirms
         /// <summary>Who this is. Steam vouches for the account. On a local network the player's own secret ticket does.</summary>
         private string IdentityOf(NetworkConnectionToClient conn)
         {
-            if (conn is LocalConnectionToClient)
+            if (conn is LocalConnectionToClient || conn is BotConnection)
             {
                 return null;
             }
@@ -477,6 +484,12 @@ namespace RivalFirms
                 return;
             }
 
+            // Somebody real takes over a bot's seat, job and all.
+            if (BotManager.Instance != null && BotManager.Instance.ServerTryGiveSeat(conn))
+            {
+                return;
+            }
+
             DiscoverSpawnPointsIfEmpty();
 
             FirmId assignedFirm = PickBalancedFirm();
@@ -555,7 +568,10 @@ namespace RivalFirms
 
             SecretRoleManager secretRoles = SecretRoleManager.Instance;
 
-            foreach (NetworkConnectionToClient otherConn in NetworkServer.connections.Values)
+            // People first, then bots.
+            List<NetworkConnectionToClient> candidates = new List<NetworkConnectionToClient>(NetworkServer.connections.Values);
+            candidates.Sort((a, b) => (a is BotConnection).CompareTo(b is BotConnection));
+            foreach (NetworkConnectionToClient otherConn in candidates)
             {
                 if (otherConn == null || otherConn == disconnectingConn || otherConn.identity == null)
                 {
@@ -588,6 +604,12 @@ namespace RivalFirms
                     if (isLoyal && loyalNonIntern == null)
                     {
                         loyalNonIntern = candidate;
+                    }
+
+                    // A person always beats a bot to the big chair.
+                    if (loyalNonIntern != null || !(otherConn is BotConnection))
+                    {
+                        loyalNonIntern = loyalNonIntern != null ? loyalNonIntern : candidate;
                         break;
                     }
                 }
@@ -636,6 +658,12 @@ namespace RivalFirms
 
         private FirmId PickBalancedFirm()
         {
+            if (BotManager.BotCount > 0)
+            {
+                // Bots make room, so only people count.
+                return BotManager.PeopleIn(FirmId.FirmA) <= BotManager.PeopleIn(FirmId.FirmB) ? FirmId.FirmA : FirmId.FirmB;
+            }
+
             return CountPlayersInFirm(FirmId.FirmA) <= CountPlayersInFirm(FirmId.FirmB) ? FirmId.FirmA : FirmId.FirmB;
         }
 

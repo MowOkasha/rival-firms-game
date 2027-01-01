@@ -347,7 +347,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 3789431174192782834}
+  - {fileID: 8700535305630677743}
   m_Father: {fileID: 2364646893849853360}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7440293918335118243
@@ -373,6 +373,7 @@ GameObject:
   - component: {fileID: 177590042560422048}
   - component: {fileID: 8356849803753959694}
   - component: {fileID: 62145293326527839}
+  - component: {fileID: 8210101699867223823}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -497,6 +498,7 @@ MonoBehaviour:
   displayName: Employee
   careerEarnings: 0
   isAway: 0
+  isBot: 0
   vivoxPlayerId: 
   isSeatedAtDesk: 0
   headTransform: {fileID: 8253626965187681823}
@@ -647,7 +649,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1860d5047c3de414e8cbfb342ff76f23, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.PlayerProceduralAnimator
-  body: {fileID: 8086060652407667655}
+  body: {fileID: 4332238551263780058}
   handAnchor: {fileID: 2679226814383798903}
 --- !u!114 &7655739614999445396
 MonoBehaviour:
@@ -713,6 +715,22 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 1
   syncInterval: 0
+--- !u!114 &8210101699867223823
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59bb4448ff7054ee286f55144407eb17, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.PlayerSpeech
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
 --- !u!1 &7705763504844163333
 GameObject:
   m_ObjectHideFlags: 0
@@ -744,7 +762,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8253626965187681823}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &2363195478015524309
+--- !u!1001 &7846256349770783432
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -801,15 +819,10 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
---- !u!4 &3789431174192782834 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1467331628012527655, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
-  m_PrefabInstance: {fileID: 2363195478015524309}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &8086060652407667655 stripped
+--- !u!114 &4332238551263780058 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5835737775297070610, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
-  m_PrefabInstance: {fileID: 2363195478015524309}
+  m_PrefabInstance: {fileID: 7846256349770783432}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
@@ -817,3 +830,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4fc8300b9ce7449cc9b126dab2f18c5a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.CharacterVisual
+--- !u!4 &8700535305630677743 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1467331628012527655, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
+  m_PrefabInstance: {fileID: 7846256349770783432}
+  m_PrefabAsset: {fileID: 0}

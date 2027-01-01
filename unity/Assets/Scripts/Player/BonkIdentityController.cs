@@ -248,6 +248,12 @@ namespace RivalFirms
         [Command]
         private void CmdAttemptBonk()
         {
+            ServerAttemptBonk();
+        }
+
+        [Server]
+        public void ServerAttemptBonk()
+        {
             if (_player == null || _inventory == null || isKnockedOut)
             {
                 return;
@@ -332,6 +338,7 @@ namespace RivalFirms
             closestBonk.knockoutEndsAt = NetworkTime.time + KnockoutDuration;
             closestBonk.hasSuitStolen = true;
             closestBonk.bonkerNetId = netId;
+            BotWitness.Saw(_player, Deed.Bonked, closestTarget);
             MeetingManager.RecordFail(closestTarget.firmId, $"{closestTarget.displayName} got bonked and robbed of their suit.");
 
             // Drop target's Visible Hand item onto the floor.

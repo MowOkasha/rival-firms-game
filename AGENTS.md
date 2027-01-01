@@ -34,6 +34,7 @@ Always read the relevant doc before implementing a system:
 - `docs/07-tech-stack-and-mvp.md` — Locked free-tier tech stack & 4-Milestone Phase 1 MVP roadmap
 - `docs/08-built-and-missing.md` — What is built beyond the plan and what is still missing (keep it current)
 - `docs/09-steam-and-testing.md` — Menus, Steam invites, dev mode, builds and the steps for public release
+- `docs/10-bots.md` — How bots decide, their points, skill levels and code map
 
 ---
 

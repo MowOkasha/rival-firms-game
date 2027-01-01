@@ -92,3 +92,6 @@ System versions and graphics are Unity 6.7's official minimums. Memory and speed
 5. Sign and notarize the Mac app with an Apple Developer account, so Macs open it without a warning.
 
 After that, accepting an invite also starts the game for friends who don't have it open.
+
+## Testing alone with bots
+Host a game, press **Esc**, and set the team size and skill under the rosters. Bots walk in straight away. Set it to **off** to test with only real players.
