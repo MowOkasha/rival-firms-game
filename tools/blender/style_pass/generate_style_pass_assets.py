@@ -9,6 +9,7 @@ material names; the colours here are only for previewing.
 """
 import math
 import os
+import sys
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
@@ -223,6 +224,43 @@ def limb(name, pivot, length, top, mid, end, mat):
     return p
 
 
+def faces():
+    """Three expressions over the same head. Unity shows one at a time."""
+    neutral, happy, sad = (Part(f"Face_{n}", (0, 0, 1.36)) for n in ("Neutral", "Happy", "Sad"))
+    for s in (-1, 1):
+        neutral.box((0.034, 0.012, 0.030), (s * 0.078, -0.188, 1.570), "MAT_CHR_Eye")
+        neutral.box((0.092, 0.026, 0.026), (s * 0.084, -0.190, 1.622), "MAT_CHR_Hair", rot=(0, s * -9, 0), bevel=0.004)
+
+        # Happy: wide open eyes, raised brows that bend upwards.
+        happy.box((0.036, 0.012, 0.042), (s * 0.078, -0.188, 1.570), "MAT_CHR_Eye")
+        happy.box((0.050, 0.026, 0.022), (s * 0.060, -0.190, 1.640), "MAT_CHR_Hair", rot=(0, s * -16, 0), bevel=0.004)
+        happy.box((0.050, 0.026, 0.022), (s * 0.104, -0.186, 1.640), "MAT_CHR_Hair", rot=(0, s * 16, 0), bevel=0.004)
+
+        # Sad: half closed eyes, brows up in the middle, a tear.
+        sad.box((0.036, 0.012, 0.020), (s * 0.078, -0.188, 1.562), "MAT_CHR_Eye")
+        sad.box((0.092, 0.026, 0.026), (s * 0.082, -0.190, 1.622), "MAT_CHR_Hair", rot=(0, s * 20, 0), bevel=0.004)
+        sad.box((0.016, 0.012, 0.050), (s * 0.090, -0.188, 1.515), "MAT_CHR_Tear", bevel=0.004)
+
+    def mouth(part, half, drop, middle, thick, mat, y=-0.184):
+        """A curve of short bars. Positive drop puts the middle below the corners: a smile."""
+        steps = 6
+        points = []
+        for i in range(steps + 1):
+            t = i / steps * 2 - 1
+            points.append((t * half, middle - drop * (1 - t * t)))
+        for (x0, z0), (x1, z1) in zip(points, points[1:]):
+            length = math.hypot(x1 - x0, z1 - z0) + 0.006
+            part.box((length, 0.014, thick), ((x0 + x1) / 2, y, (z0 + z1) / 2), mat, rot=(0, -math.degrees(math.atan2(z1 - z0, x1 - x0)), 0))
+
+    # An open grin: dark mouth with a row of teeth under the upper lip.
+    for i in range(5):
+        t = 0.9 - i * 0.16
+        happy.box((0.136 * t, 0.014, 0.013), (0, -0.180, 1.492 - i * 0.011), "MAT_CHR_Eye")
+    happy.box((0.108, 0.010, 0.014), (0, -0.188, 1.489), "MAT_STA_White")
+    mouth(sad, 0.046, -0.026, 1.462, 0.014, "MAT_CHR_Eye")
+    return [neutral, happy, sad]
+
+
 def worker():
     parts = []
     body = Part("Torso", (0, 0, 0.86))
@@ -248,10 +286,9 @@ def worker():
     head.loft([(1.32, 0, 0.004, 0.066, 0.066), (1.40, 0, 0.004, 0.068, 0.068)], "MAT_CHR_Skin", sides=10)
     head.loft([(z, 0, 0, rx, ry) for z, rx, ry in HEAD], "MAT_CHR_Skin", sides=12, square=2.7)
     for s in (-1, 1):
-        head.box((0.034, 0.012, 0.030), (s * 0.078, -0.188, 1.570), "MAT_CHR_Eye")
-        head.box((0.092, 0.026, 0.026), (s * 0.084, -0.190, 1.622), "MAT_CHR_Hair", rot=(0, s * -9, 0), bevel=0.004)
         head.box((0.026, 0.050, 0.070), (s * 0.208, 0.010, 1.565), "MAT_CHR_Skin", bevel=0.010)
     parts.append(head)
+    parts.extend(faces())
 
     parts.append(hair("Hair_Bowl", lambda f: 1.668 if f > 0.45 else (1.570 if f > -0.3 else 1.49), 1.850))
     parts.append(hair("Hair_Swept", lambda f: 1.690 if f > 0.45 else (1.590 if f > -0.3 else 1.51), 1.845, lift=0.055, fringe_push=0.045))
@@ -562,6 +599,8 @@ def props():
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     export("Characters", "CHR_OfficeWorker", worker())
+    if "--character" in sys.argv:
+        return
     export("Shared", "SHD_DoorStandard", [door()], keep_axes=True)
     export("JKMorgan", "JMK_PottedPlant", [plant()], keep_axes=True)
     for folder, items in props().items():

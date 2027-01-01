@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,7 +16,8 @@ namespace RivalFirms
         private enum TerminalTab
         {
             MarketTrading = 0,
-            FirmInbox = 1
+            FirmInbox = 1,
+            Bets = 2
         }
 
         public static DeskTerminalUI Instance { get; private set; }
@@ -37,6 +39,7 @@ namespace RivalFirms
         private RenderTexture _liveTexture;
 
         private Vector2 _marketScrollPos;
+        private int _stock;
         private Vector2 _inboxScrollPos;
 
         private NetworkedPlayerController _subscribedPlayer;
@@ -57,6 +60,7 @@ namespace RivalFirms
         private Texture2D _bevelMidTex;
         private Texture2D _titleBarNavyTex;
         private Texture2D _titleBarPurpleTex;
+        private Texture2D _titleBarWineTex;
         private Texture2D _taskbarBgTex;
         private Texture2D _taskbarBtnTex;
         private Texture2D _taskbarActiveTex;
@@ -104,6 +108,7 @@ namespace RivalFirms
         private GUIStyle _emailMetaStyle;
         private GUIStyle _emailBodyStyle;
         private GUIStyle _badgeStyle;
+        private GUIStyle _linkStyle;
 
         private void Awake()
         {
@@ -136,6 +141,7 @@ namespace RivalFirms
             DestroyTexture(ref _bevelMidTex);
             DestroyTexture(ref _titleBarNavyTex);
             DestroyTexture(ref _titleBarPurpleTex);
+            DestroyTexture(ref _titleBarWineTex);
             DestroyTexture(ref _taskbarBgTex);
             DestroyTexture(ref _taskbarBtnTex);
             DestroyTexture(ref _taskbarActiveTex);
@@ -169,8 +175,9 @@ namespace RivalFirms
 
             EnsurePlayerFeedbackSubscription();
 
-            // A cut breaker kills the PC even while someone is using it.
-            if (FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(_activeFirm))
+            // A cut breaker, a virus or a fire kills the PC even while someone is using it.
+            if ((FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(_activeFirm))
+                || (_monitor != null && _monitor.desk != null && _monitor.desk.trouble != DeskTrouble.None))
             {
                 Close(relockCursor: true);
                 return;
@@ -188,10 +195,11 @@ namespace RivalFirms
         public void Open(bool isBossTerminal, FirmId firm, MonitorScreen monitor = null)
         {
             AttachMonitor(monitor);
-            _isBossTerminal = isBossTerminal;
+            // A Boss only ever bets, whichever chair they steal.
+            _isBossTerminal = isBossTerminal || (NetworkedPlayerController.LocalPlayer != null && NetworkedPlayerController.LocalPlayer.role == FirmRole.Boss);
             _activeFirm = firm;
-            _activeTab = TerminalTab.MarketTrading;
-            _pendingTab = TerminalTab.MarketTrading;
+            _activeTab = _isBossTerminal ? TerminalTab.Bets : TerminalTab.MarketTrading;
+            _pendingTab = _activeTab;
             _pendingClose = false;
             IsOpen = true;
 
@@ -414,13 +422,21 @@ namespace RivalFirms
             const float slotH = 74f;
             const float slotGap = 10f;
 
-            if (DrawDesktopIcon(
-                    new Rect(colX, colY, slotW, slotH),
-                    "$",
-                    "Market.exe",
-                    _iconMarketTex,
-                    !_drawingIdle && _activeTab == TerminalTab.MarketTrading,
-                    0))
+            if (_isBossTerminal)
+            {
+                MarketManager market = MarketManager.Instance;
+                int openBets = 0;
+                for (int i = 0; market != null && i < market.OptionBets.Count; i++)
+                {
+                    openBets += market.OptionBets[i].firmId == _activeFirm ? 1 : 0;
+                }
+
+                if (DrawDesktopIcon(new Rect(colX, colY, slotW, slotH), "x5", "Bets.exe", _titleBarWineTex, !_drawingIdle && _activeTab == TerminalTab.Bets, _drawingIdle ? 0 : openBets))
+                {
+                    _pendingTab = TerminalTab.Bets;
+                }
+            }
+            else if (DrawDesktopIcon(new Rect(colX, colY, slotW, slotH), "$", "Market.exe", _iconMarketTex, !_drawingIdle && _activeTab == TerminalTab.MarketTrading, 0))
             {
                 _pendingTab = TerminalTab.MarketTrading;
             }
@@ -492,12 +508,13 @@ namespace RivalFirms
             const float titleH = 28f;
             Rect titleRect = new Rect(winRect.x + 4f, winRect.y + 4f, winRect.width - 8f, titleH);
             bool isMarket = _activeTab == TerminalTab.MarketTrading;
-            GUI.DrawTexture(titleRect, isMarket ? _titleBarNavyTex : _titleBarPurpleTex);
+            GUI.DrawTexture(titleRect, isMarket ? _titleBarNavyTex : _activeTab == TerminalTab.Bets ? _titleBarWineTex : _titleBarPurpleTex);
 
             string firmLabel = _activeFirm == FirmId.None ? "CORPORATE" : FirmNames.GetUpper(_activeFirm);
             string modeLabel = _isBossTerminal ? "BOSS MAIN TERMINAL" : "ANALYST DESK PC";
             string appTitle = isMarket
                 ? $"Market.exe — {firmLabel} ({modeLabel})"
+                : _activeTab == TerminalTab.Bets ? $"Bets.exe — {firmLabel} CALLS & PUTS"
                 : $"Email.exe — {firmLabel} FIRM INBOX ({emailCount})";
 
             Rect titleTextRect = new Rect(titleRect.x + 8f, titleRect.y, titleRect.width - 36f, titleRect.height);
@@ -538,6 +555,10 @@ namespace RivalFirms
             {
                 DrawMarketTradingTab();
             }
+            else if (_activeTab == TerminalTab.Bets)
+            {
+                DrawBetsTab();
+            }
             else
             {
                 DrawFirmInboxTab();
@@ -557,12 +578,12 @@ namespace RivalFirms
             FirmFinanceState finance = market != null ? market.GetFirmFinance(_activeFirm) : default;
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"CASH: ${finance.liquidCash:N0}", _financeValueStyle, GUILayout.Width(165f));
+            GUILayout.Label($"{(finance.liquidCash < 0f ? "DEBT" : "CASH")}: {MarketManager.Money(finance.liquidCash)}", _financeValueStyle, GUILayout.Width(165f));
             GUILayout.Label($"STOCKS: ${finance.stockValuation:N0}", _financeValueStyle, GUILayout.Width(175f));
             GUILayout.Label($"NET: ${finance.netWorth:N0}", _financeValueStyle);
             GUILayout.FlexibleSpace();
             GUILayout.Label(
-                _isBossTerminal ? "BOSS: $25K MEGA-BETS" : "ANALYST: $5K LIMIT",
+                _isBossTerminal ? "BORROWED MONEY" : "$5K PER TRADE",
                 _subHeaderStyle);
             GUILayout.EndHorizontal();
         }
@@ -584,6 +605,7 @@ namespace RivalFirms
             // Active app window tab pill
             string activePillText = _activeTab == TerminalTab.MarketTrading
                 ? "Market.exe"
+                : _activeTab == TerminalTab.Bets ? "Bets.exe"
                 : $"Email.exe ({emailCount})";
             Rect tabPillRect = new Rect(startRect.xMax + 8f, taskbarRect.y + 4f, 136f, taskbarRect.height - 8f);
             GUI.DrawTexture(tabPillRect, _taskbarActiveTex);
@@ -629,93 +651,245 @@ namespace RivalFirms
 
             FirmFinanceState finance = market.GetFirmFinance(_activeFirm);
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            _stock = Mathf.Clamp(_stock, 0, market.Stocks.Count - 1);
 
-            _marketScrollPos = GUILayout.BeginScrollView(_marketScrollPos);
-
-            for (int i = 0; i < market.Stocks.Count; i++)
+            DrawStockPicker(market);
+            StockState stock = market.Stocks[_stock];
+            (int mine, float average) = market.MyLot(_stock);
+            Rect chart = GUILayoutUtility.GetRect(100f, 120f, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+            if (Event.current.type == EventType.Repaint)
             {
-                StockState stock = market.Stocks[i];
-                float referencePrice = stock.basePrice > 0.001f
-                    ? stock.basePrice
-                    : (stock.previousPrice > 0.001f ? stock.previousPrice : stock.currentPrice);
-                float deltaPct = referencePrice > 0.001f
-                    ? ((stock.currentPrice - referencePrice) / referencePrice) * 100f
-                    : 0f;
-
-                var heldShares = finance.GetShares(i);
-
-                GUILayout.BeginVertical(_cardStyle);
-                GUILayout.BeginHorizontal();
-
-                // Left: Ticker + Company Name
-                GUILayout.BeginVertical(GUILayout.Width(124f));
-                GUILayout.Label(stock.ticker ?? "----", _tickerStyle);
-                GUILayout.Label(stock.companyName ?? string.Empty, _companyStyle);
-                GUILayout.EndVertical();
-
-                // Center: Price + % Change + Held Shares
-                GUILayout.BeginVertical(GUILayout.Width(116f));
-                GUILayout.Label($"${stock.currentPrice:0.00}", _priceStyle);
-
-                Color prevDeltaColor = _deltaStyle.normal.textColor;
-                string arrow = deltaPct > 0.05f ? "▲" : (deltaPct < -0.05f ? "▼" : "─");
-                string sign = deltaPct >= 0f ? "+" : string.Empty;
-                _deltaStyle.normal.textColor = deltaPct > 0.05f
-                    ? new Color(0.04f, 0.48f, 0.20f, 1f)
-                    : (deltaPct < -0.05f ? new Color(0.72f, 0.11f, 0.11f, 1f) : new Color(0.35f, 0.38f, 0.42f, 1f));
-                GUILayout.Label($"{arrow} {sign}{deltaPct:0.0}%", _deltaStyle);
-                _deltaStyle.normal.textColor = prevDeltaColor;
-
-                GUILayout.Label($"Owned: {heldShares:0.##} sh", _sharesStyle);
-                GUILayout.EndVertical();
-
-                GUILayout.FlexibleSpace();
-
-                // Right: Order Buttons
-                GUILayout.BeginVertical();
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Buy $1k", _buyButtonStyle, GUILayout.Width(68f), GUILayout.Height(26f)))
-                {
-                    RequestTrade(local, i, true, 1000f, false);
-                }
-                if (GUILayout.Button("Buy $5k", _buyButtonStyle, GUILayout.Width(68f), GUILayout.Height(26f)))
-                {
-                    RequestTrade(local, i, true, 5000f, false);
-                }
-                GUILayout.Space(4f);
-                if (GUILayout.Button("Sell $1k", _sellButtonStyle, GUILayout.Width(68f), GUILayout.Height(26f)))
-                {
-                    RequestTrade(local, i, false, 1000f, false);
-                }
-                if (GUILayout.Button("Sell $5k", _sellButtonStyle, GUILayout.Width(68f), GUILayout.Height(26f)))
-                {
-                    RequestTrade(local, i, false, 5000f, false);
-                }
-                GUILayout.EndHorizontal();
-
-                if (_isBossTerminal)
-                {
-                    GUILayout.Space(4f);
-                    GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("MEGA-BUY $25k", _megaBuyButtonStyle, GUILayout.Width(138f), GUILayout.Height(28f)))
-                    {
-                        RequestTrade(local, i, true, 25000f, true);
-                    }
-                    GUILayout.Space(4f);
-                    if (GUILayout.Button("MEGA-SELL $25k", _megaSellButtonStyle, GUILayout.Width(138f), GUILayout.Height(28f)))
-                    {
-                        RequestTrade(local, i, false, 25000f, true);
-                    }
-                    GUILayout.EndHorizontal();
-                }
-
-                GUILayout.EndVertical();
-                GUILayout.EndHorizontal();
-                GUILayout.EndVertical();
-                GUILayout.Space(6f);
+                DrawCandles(chart, market.ChartOf(_stock), stock, mine > 0 ? average : 0f);
             }
 
-            GUILayout.EndScrollView();
+            GUILayout.Space(6f);
+            GUILayout.BeginHorizontal();
+            float gain = mine * (stock.currentPrice - average);
+            GUILayout.Label($"Firm owns {finance.GetShares(_stock)}", _sharesStyle, GUILayout.Width(150f));
+            Color keep = _sharesStyle.normal.textColor;
+            _sharesStyle.normal.textColor = mine <= 0 ? keep : gain >= 0f ? Good : Bad;
+            GUILayout.Label(
+                mine > 0 ? $"You bought {mine} at ${average:0.00}: {(gain >= 0f ? "+" : string.Empty)}{MarketManager.Money(gain)}" : "Buy low, sell high. You keep 10% of your profit.",
+                _sharesStyle);
+            _sharesStyle.normal.textColor = keep;
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4f);
+
+            GUILayout.BeginHorizontal();
+            TradeButton(local, "BUY $1k", true, 1000f, _buyButtonStyle);
+            TradeButton(local, "BUY $5k", true, 5000f, _buyButtonStyle);
+            GUILayout.Space(14f);
+            TradeButton(local, "SELL $1k", false, 1000f, _sellButtonStyle);
+            TradeButton(local, "SELL $5k", false, 5000f, _sellButtonStyle);
+            GUILayout.EndHorizontal();
+        }
+
+        private void DrawStockPicker(MarketManager market)
+        {
+            _stock = Mathf.Clamp(_stock, 0, market.Stocks.Count - 1);
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < market.Stocks.Count; i++)
+            {
+                StockState option = market.Stocks[i];
+                float change = ChangeOf(market, i);
+                Rect tab = GUILayoutUtility.GetRect(60f, 52f, GUILayout.ExpandWidth(true));
+                if (GUI.Button(tab, GUIContent.none, GUIStyle.none))
+                {
+                    _stock = i;
+                }
+
+                Solid(tab, i == _stock ? HexColor(0x00, 0x00, 0x80) : HexColor(0xD4, 0xD0, 0xC8));
+                DrawBevel(tab, _bevelWhiteTex, _bevelDarkTex, 1.5f);
+                Tint(new Rect(tab.x + 8f, tab.y + 3f, tab.width, 24f), option.ticker, _tickerStyle, i == _stock ? Color.white : HexColor(0x11, 0x11, 0x11));
+                Tint(new Rect(tab.x + 8f, tab.y + 26f, tab.width, 22f), $"${option.currentPrice:0.00}", _sharesStyle, i == _stock ? Color.white : HexColor(0x33, 0x33, 0x33));
+                Tint(new Rect(tab.x, tab.y + 26f, tab.width - 8f, 22f), change >= 0f ? "▲" : "▼", _deltaStyle, change >= 0f ? (i == _stock ? HexColor(0x6C, 0xF0, 0x90) : Good) : (i == _stock ? HexColor(0xFF, 0x9A, 0x8A) : Bad), TextAnchor.UpperRight);
+                GUILayout.Space(i < market.Stocks.Count - 1 ? 4f : 0f);
+            }
+
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6f);
+        }
+
+        private static Color Good => HexColor(0x0A, 0x7A, 0x33);
+
+        private static Color Bad => HexColor(0xB8, 0x1C, 0x1C);
+
+        private void TradeButton(NetworkedPlayerController local, string label, bool buy, float amount, GUIStyle style)
+        {
+            if (GUILayout.Button(label, style, GUILayout.Height(38f), GUILayout.ExpandWidth(true)))
+            {
+                RequestTrade(local, _stock, buy, amount);
+            }
+        }
+
+        private static float ChangeOf(MarketManager market, int stock)
+        {
+            IReadOnlyList<Candle> candles = market.ChartOf(stock);
+            return candles.Count < 2 ? 0f : candles[candles.Count - 1].close - candles[Mathf.Max(0, candles.Count - 4)].open;
+        }
+
+        private static void Solid(Rect rect, Color color)
+        {
+            Color before = GUI.color;
+            GUI.color = new Color(color.r, color.g, color.b, color.a * before.a);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = before;
+        }
+
+        private static void Tint(Rect rect, string text, GUIStyle style, Color color, TextAnchor anchor = TextAnchor.UpperLeft)
+        {
+            (Color was, TextAnchor side) = (style.normal.textColor, style.alignment);
+            (style.normal.textColor, style.alignment) = (color, anchor);
+            GUI.Label(rect, text, style);
+            (style.normal.textColor, style.alignment) = (was, side);
+        }
+
+        /// <summary>The last few minutes as candles: green closed higher than it opened, red closed lower.</summary>
+        private void DrawCandles(Rect area, IReadOnlyList<Candle> candles, StockState stock, float bought)
+        {
+            Solid(area, HexColor(0x0B, 0x10, 0x1A));
+            if (candles.Count == 0)
+            {
+                Tint(area, "Waiting for the market to open", _priceStyle, HexColor(0x8A, 0x9A, 0xB5), TextAnchor.MiddleCenter);
+                return;
+            }
+
+            float low = float.MaxValue;
+            float high = float.MinValue;
+            foreach (Candle candle in candles)
+            {
+                low = Mathf.Min(low, candle.low);
+                high = Mathf.Max(high, candle.high);
+            }
+
+            float pad = Mathf.Max((high - low) * 0.12f, stock.currentPrice * 0.02f);
+            low -= pad;
+            high += pad;
+            Rect plot = new Rect(area.x + 8f, area.y + 30f, area.width - 86f, area.height - 38f);
+            float Y(float price) => plot.yMax - Mathf.InverseLerp(low, high, price) * plot.height;
+            for (int i = 0; i <= 4; i++)
+            {
+                float price = Mathf.Lerp(low, high, i / 4f);
+                Solid(new Rect(plot.x, Y(price), plot.width, 1f), HexColor(0x22, 0x2C, 0x3E));
+                Tint(new Rect(plot.xMax + 8f, Y(price) - 10f, 74f, 20f), price.ToString("0.0"), _sharesStyle, HexColor(0x7C, 0x8C, 0xA6));
+            }
+
+            float step = plot.width / MarketManager.MaxCandles;
+            for (int i = 0; i < candles.Count; i++)
+            {
+                Candle candle = candles[i];
+                bool up = candle.close >= candle.open;
+                Color color = up ? HexColor(0x2E, 0xD0, 0x6A) : HexColor(0xF0, 0x4A, 0x46);
+                float x = plot.x + i * step;
+                Solid(new Rect(x + step * 0.5f - 1f, Y(candle.high), 2f, Mathf.Max(1f, Y(candle.low) - Y(candle.high))), color);
+                float top = Y(Mathf.Max(candle.open, candle.close));
+                Solid(new Rect(x + step * 0.14f, top, step * 0.72f, Mathf.Max(2f, Y(Mathf.Min(candle.open, candle.close)) - top)), color);
+            }
+
+            if (bought > low && bought < high)
+            {
+                for (float x = plot.x; x < plot.xMax; x += 14f)
+                {
+                    Solid(new Rect(x, Y(bought), 8f, 2f), HexColor(0xFF, 0xD4, 0x4A));
+                }
+
+                Tint(new Rect(plot.x + 4f, Y(bought) - 21f, 200f, 20f), "YOU BOUGHT", _sharesStyle, HexColor(0xFF, 0xD4, 0x4A));
+            }
+
+            float now = Y(stock.currentPrice);
+            Solid(new Rect(plot.x, now, plot.width, 1f), new Color(1f, 1f, 1f, 0.55f));
+            Solid(new Rect(plot.xMax + 2f, now - 12f, 76f, 24f), Color.white);
+            Tint(new Rect(plot.xMax + 2f, now - 12f, 76f, 24f), stock.currentPrice.ToString("0.00"), _sharesStyle, Color.black, TextAnchor.MiddleCenter);
+            Tint(new Rect(area.x + 12f, area.y + 4f, area.width, 24f), $"{stock.companyName}", _sharesStyle, HexColor(0xC8, 0xD4, 0xE8));
+        }
+
+        private void DrawBetsTab()
+        {
+            MarketManager market = MarketManager.Instance;
+            if (market == null || market.Stocks.Count == 0)
+            {
+                GUILayout.Label("Market feed offline. Start the Fiscal Quarter to begin trading.", _emailMetaStyle);
+                return;
+            }
+
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            MatchLoopManager match = MatchLoopManager.Instance;
+            Color good = new Color(0.04f, 0.48f, 0.20f, 1f);
+            Color bad = new Color(0.72f, 0.11f, 0.11f, 1f);
+            DrawStockPicker(market);
+            StockState picked = market.Stocks[_stock];
+            Rect chart = GUILayoutUtility.GetRect(100f, 120f, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+            if (Event.current.type == EventType.Repaint)
+            {
+                DrawCandles(chart, market.ChartOf(_stock), picked, 0f);
+            }
+
+            GUILayout.Space(6f);
+
+            int mineOpen = 0;
+            for (int i = 0; i < market.OptionBets.Count; i++)
+            {
+                OptionBet bet = market.OptionBets[i];
+                if (bet.firmId != _activeFirm)
+                {
+                    continue;
+                }
+
+                mineOpen++;
+
+                float price = market.Stocks[bet.stockIndex].currentPrice;
+                float profit = bet.ProfitAt(price);
+                float left = match != null ? Mathf.Max(0f, match.phaseTimeRemaining - bet.closesAtClock) : 0f;
+                GUILayout.BeginHorizontal(_cardStyle);
+                GUILayout.BeginVertical(GUILayout.Width(250f));
+                GUILayout.Label($"{(bet.kind == OptionKind.Call ? "CALL" : "PUT")} {bet.ticker}  ${bet.stake:N0}", _emailSubjectStyle);
+                GUILayout.Label($"{bet.ownerName}   |   ${bet.startPrice:0.00} > ${price:0.00}", _emailMetaStyle);
+                GUILayout.EndVertical();
+                Color before = _priceStyle.normal.textColor;
+                _priceStyle.normal.textColor = profit >= 0f ? good : bad;
+                GUILayout.Label($"{(profit >= 0f ? "+" : string.Empty)}{MarketManager.Money(profit)}", _priceStyle, GUILayout.Width(110f));
+                _priceStyle.normal.textColor = before;
+                GUILayout.Label(FormatElapsedTime(left), _priceStyle, GUILayout.Width(64f));
+                GUILayout.FlexibleSpace();
+                bool enabledBefore = GUI.enabled;
+                GUI.enabled = enabledBefore && local != null && bet.ValueAt(price) >= 1f;
+                if (GUILayout.Button("Cash out", _win95ButtonStyle, GUILayout.Width(92f), GUILayout.Height(28f)))
+                {
+                    local.CmdCashOutOption(bet.betId);
+                }
+
+                GUI.enabled = enabledBefore;
+                GUILayout.EndHorizontal();
+                GUILayout.Space(4f);
+            }
+
+            if (mineOpen == 0)
+            {
+                GUILayout.Label(
+                    $"CALL = it goes UP. PUT = it goes DOWN. Free now, closes in {MarketManager.OptionSeconds:0} seconds. Needs a move of more than {100f / MarketManager.OptionLeverage:0}%. 40% doubles the bet, 50% is the most it pays. Wrong, and we lose all of it.",
+                    _emailBodyStyle);
+                GUILayout.Space(4f);
+            }
+
+            bool wasEnabled = GUI.enabled;
+            GUI.enabled = wasEnabled && mineOpen < MarketManager.MaxOpenBets && local != null;
+            GUILayout.BeginHorizontal();
+            foreach (OptionKind kind in new[] { OptionKind.Call, OptionKind.Put })
+            {
+                foreach (float stake in new[] { 5000f, 15000f, MarketManager.BossOptionMaxStake })
+                {
+                    string label = $"{(kind == OptionKind.Call ? "CALL" : "PUT")} ${stake / 1000f:0}k";
+                    if (GUILayout.Button(label, kind == OptionKind.Call ? _buyButtonStyle : _sellButtonStyle, GUILayout.Height(40f), GUILayout.ExpandWidth(true)))
+                    {
+                        local.CmdPlaceOption(_stock, kind, stake);
+                    }
+                }
+
+                GUILayout.Space(kind == OptionKind.Call ? 14f : 0f);
+            }
+
+            GUILayout.EndHorizontal();
+            GUI.enabled = wasEnabled;
         }
 
         private void DrawFirmInboxTab()
@@ -746,9 +920,11 @@ namespace RivalFirms
                 GUILayout.Label(email.subject ?? "(No Subject)", _emailSubjectStyle);
                 GUILayout.FlexibleSpace();
 
-                if (email.isInsiderTip)
+                if (email.kind != EmailKind.Digest)
                 {
-                    DrawBadge("INSIDER TIP", new Color(0.62f, 0.36f, 0.00f, 1f));
+                    DrawBadge(
+                        email.kind == EmailKind.Tip ? "INSIDER TIP" : email.kind == EmailKind.Link ? "LINK" : "PUBLIC NEWS",
+                        email.kind == EmailKind.News ? new Color(0.25f, 0.30f, 0.38f, 1f) : new Color(0.62f, 0.36f, 0.00f, 1f));
                 }
 
                 if (email.isVerifiedByIT)
@@ -776,13 +952,21 @@ namespace RivalFirms
                 GUILayout.Space(6f);
 
                 GUILayout.BeginHorizontal();
-                if (!string.IsNullOrWhiteSpace(email.relatedTicker))
+                if (email.kind == EmailKind.Link && !email.linkOpened)
+                {
+                    // The address is the only clue.
+                    if (GUILayout.Button(email.link, _linkStyle, GUILayout.ExpandWidth(false)))
+                    {
+                        local?.CmdOpenLink(email.emailId);
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(email.relatedTicker))
                 {
                     GUILayout.Label($"Ticker: {email.relatedTicker}", _emailMetaStyle);
                 }
                 GUILayout.FlexibleSpace();
 
-                bool canFlag = !email.isFlaggedForIT && !email.isVerifiedByIT && local != null;
+                bool canFlag = (email.kind == EmailKind.Tip || email.kind == EmailKind.Link) && !email.isFlaggedForIT && !email.isVerifiedByIT && local != null;
                 bool prevEnabled = GUI.enabled;
                 GUI.enabled = canFlag;
                 string flagLabel = email.isVerifiedByIT
@@ -843,7 +1027,7 @@ namespace RivalFirms
             return $"{mins:00}:{secs:00}";
         }
 
-        private void RequestTrade(NetworkedPlayerController local, int stockIndex, bool isBuy, float amount, bool isMegaBet)
+        private void RequestTrade(NetworkedPlayerController local, int stockIndex, bool isBuy, float amount)
         {
             if (local == null)
             {
@@ -851,7 +1035,7 @@ namespace RivalFirms
                 return;
             }
 
-            local.CmdRequestTrade(stockIndex, isBuy, amount, isMegaBet);
+            local.CmdRequestTrade(stockIndex, isBuy, amount);
         }
 
         private void EnsureStyles()
@@ -876,6 +1060,7 @@ namespace RivalFirms
             _bevelMidTex = MakeSolidTexture(HexColor(0x80, 0x80, 0x80));         // #808080
             _titleBarNavyTex = MakeSolidTexture(HexColor(0x00, 0x00, 0x80));     // #000080 Win95 navy
             _titleBarPurpleTex = MakeSolidTexture(HexColor(0x6A, 0x1B, 0x9A));   // #6A1B9A corporate purple
+            _titleBarWineTex = MakeSolidTexture(HexColor(0x8A, 0x1F, 0x2B));
             _taskbarBgTex = MakeSolidTexture(HexColor(0xC0, 0xC0, 0xC0));        // #C0C0C0 Win95 taskbar
             _taskbarBtnTex = MakeSolidTexture(HexColor(0xD4, 0xD0, 0xC8));
             _taskbarActiveTex = MakeSolidTexture(HexColor(0xE4, 0xE2, 0xDC));
@@ -1104,6 +1289,10 @@ namespace RivalFirms
             };
             _emailBodyStyle.normal.textColor = darkInk;
             UiTheme.ApplyBodyFont(_emailBodyStyle);
+
+            _linkStyle = new GUIStyle(_emailBodyStyle) { wordWrap = false };
+            _linkStyle.normal.textColor = HexColor(0x10, 0x30, 0xD0);
+            _linkStyle.hover.textColor = HexColor(0xB0, 0x20, 0x90);
 
             _badgeStyle = new GUIStyle(GUI.skin.label)
             {

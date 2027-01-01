@@ -29,6 +29,7 @@ namespace RivalFirms
         private float _swingTimer;
         private float _pointWeight;
         private string _lookKey;
+        private Vector3 _headRest = Vector3.one;
 
         private void Awake()
         {
@@ -38,6 +39,7 @@ namespace RivalFirms
             _emotes = GetComponent<HandEmoteController>();
             _breathOffset = Random.Range(0f, 6f);
             _lastPosition = transform.position;
+            _headRest = body != null ? body.head.localScale : Vector3.one;
         }
 
         /// <summary>Quick arm swing, used by Boss Slap and Bonk.</summary>
@@ -56,7 +58,20 @@ namespace RivalFirms
                 return;
             }
 
+            bool stuffedAway = _bonk != null && _bonk.IsHidden;
+            if (body.gameObject.activeSelf == stuffedAway)
+            {
+                body.gameObject.SetActive(!stuffedAway);
+            }
+
+            if (stuffedAway)
+            {
+                _lastPosition = transform.position;
+                return;
+            }
+
             UpdateOutfit();
+            UpdateShape();
 
             Vector3 delta = transform.position - _lastPosition;
             _lastPosition = transform.position;
@@ -76,9 +91,11 @@ namespace RivalFirms
                 body.armUpperL.localRotation = Quaternion.Euler(0f, 0f, -62f);
                 body.armUpperR.localRotation = Quaternion.Euler(0f, 0f, 48f);
                 body.SetPointing(false, false);
+                HoldInHand();
                 return;
             }
 
+            bool outside = _player.IsSeenFromOutside;
             body.transform.localPosition = Vector3.zero;
             body.transform.localRotation = Quaternion.identity;
 
@@ -96,8 +113,9 @@ namespace RivalFirms
                 body.PoseStanding(_stride, move, breath);
             }
 
+            UpdateMood(seated, outside);
             bool holding = _inventory != null && _inventory.visibleHandItem != ItemType.None;
-            if (holding && !_player.isLocalPlayer)
+            if (holding && outside)
             {
                 body.ReachArm(false, transform.position + transform.forward * 0.34f + transform.right * 0.21f + Vector3.up * 1.06f);
             }
@@ -105,13 +123,47 @@ namespace RivalFirms
             UpdateEmoteArms(holding);
             UpdateSwing();
 
-            // Other people's items sit in their hand. Your own stay in front of the camera.
+            HoldInHand();
+        }
+
+        /// <summary>Other people's items sit in their hand. Your own stay in front of the camera.</summary>
+        private void HoldInHand()
+        {
             if (handAnchor != null && !_player.isLocalPlayer)
             {
                 handAnchor.SetPositionAndRotation(
                     body.handR.TransformPoint(new Vector3(0f, -0.07f, 0.02f)),
                     transform.rotation);
             }
+        }
+
+        /// <summary>Faces, the winners' bounce, the losers' slump and the signs that use the whole body.</summary>
+        private void UpdateMood(bool seated, bool outside)
+        {
+            Mood mood = _player.matchResult switch
+            {
+                MatchResult.Won => Mood.Happy,
+                MatchResult.Lost => Mood.Sad,
+                _ => Mood.Neutral
+            };
+            HandEmoteType emote = HandEmoteType.None;
+            float elapsed = 0f;
+            float weight = 0f;
+            bool signing = _emotes != null && _emotes.TryGetShown(out emote, out elapsed, out weight);
+            bool wholeBody = signing && HandEmoteMetadata.IsWholeBody(emote);
+            if (!seated && !wholeBody)
+            {
+                body.AddMood(mood, Time.time + _breathOffset);
+            }
+
+            if (wholeBody && outside)
+            {
+                body.AddEmote(emote, elapsed, weight);
+            }
+
+            // Losers clap too, but not with a smile.
+            bool bitter = mood == Mood.Sad && emote == HandEmoteType.Clap;
+            body.SetMood(signing && !bitter ? HandEmoteMetadata.FaceFor(emote) ?? mood : mood);
         }
 
         private void UpdateEmoteArms(bool holding)
@@ -130,7 +182,7 @@ namespace RivalFirms
             body.SetPointing(fingerOut && pointLeft, fingerOut && !pointLeft);
 
             // Every other hand sign has its own detailed hand; the arm reaches up to meet it.
-            if (_emotes != null && !_player.isLocalPlayer && _emotes.TryGetSignWrist(out Vector3 wrist))
+            if (_emotes != null && _player.IsSeenFromOutside && _emotes.TryGetSignWrist(out Vector3 wrist))
             {
                 body.ReachArm(true, wrist);
                 body.SetHandVisible(true, false);
@@ -152,15 +204,26 @@ namespace RivalFirms
             body.torso.localRotation *= Quaternion.Euler(8f, Mathf.Lerp(24f, -24f, t), 0f);
         }
 
+        /// <summary>Big heads and small Bosses.</summary>
+        private void UpdateShape()
+        {
+            float head = DayEventManager.Is(DayEvent.BigHeads) ? 2.2f : 1f;
+            float size = DayEventManager.Is(DayEvent.TinyBosses) && _player.role == FirmRole.Boss ? 0.5f : 1f;
+            float ease = 1f - Mathf.Exp(-5f * Time.deltaTime);
+            body.head.localScale = Vector3.Lerp(body.head.localScale, _headRest * head, ease);
+            body.transform.localScale = Vector3.Lerp(body.transform.localScale, Vector3.one * size, ease);
+        }
+
         private void UpdateOutfit()
         {
             bool disguised = _inventory != null && _inventory.disguisedAsFirm != FirmId.None;
             bool undershirt = _bonk != null && _bonk.hasSuitStolen;
+            bool dave = DayEventManager.Is(DayEvent.EveryoneIsDave);
             CharacterLook look = new CharacterLook
             {
-                name = _player.EffectiveDisplayName,
+                name = dave ? PlayerNameplate.Dave : _player.EffectiveDisplayName,
                 firm = _player.EffectiveFirm,
-                role = disguised ? RoleOfOwner(_player.EffectiveDisplayName) : _player.role,
+                role = dave ? FirmRole.Analyst : disguised ? RoleOfOwner(_player.EffectiveDisplayName) : _player.role,
                 undershirt = undershirt
             };
 

@@ -104,13 +104,33 @@ namespace RivalFirms
                 return false;
             }
 
+            bool wasLoyal = ServerDemote(target, out bool severanceCharged);
+            string targetLabel = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
+            if (wasLoyal)
+            {
+                feedback = severanceCharged
+                    ? $"Demoted {targetLabel} to Intern. They were LOYAL — paid ${LoyalSeveranceCost:N0} severance penalty!"
+                    : $"Demoted {targetLabel} to Intern. They were LOYAL (insufficient liquid cash for ${LoyalSeveranceCost:N0} severance penalty).";
+            }
+            else
+            {
+                feedback = $"Demoted {targetLabel} to Intern. Good instincts — no loyal severance penalty charged!";
+            }
+
+            return true;
+        }
+
+        /// <summary>Makes somebody an Intern. Firing a loyal employee costs severance. Returns whether they were loyal.</summary>
+        [Server]
+        public bool ServerDemote(NetworkedPlayerController target, out bool severanceCharged)
+        {
             bool wasLoyal = SecretRoleManager.Instance == null
                 || SecretRoleManager.Instance.ServerIsPlayerLoyalToCurrentFirm(target);
 
-            bool severanceCharged = false;
+            severanceCharged = false;
             if (wasLoyal && MarketManager.Instance != null)
             {
-                severanceCharged = MarketManager.Instance.ServerDeductLiquidCash(boss.firmId, LoyalSeveranceCost);
+                severanceCharged = MarketManager.Instance.ServerDeductLiquidCash(target.firmId, LoyalSeveranceCost);
             }
 
             _roleBeforeDemotion[target.netId] = target.role;
@@ -140,19 +160,7 @@ namespace RivalFirms
                     "You were demoted to Intern! Put out fires, fix breakers, free bonked colleagues or catch intruders for redemption, or wait for a rival Poach offer.");
             }
 
-            string targetLabel = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
-            if (wasLoyal)
-            {
-                feedback = severanceCharged
-                    ? $"Demoted {targetLabel} to Intern. They were LOYAL — paid ${LoyalSeveranceCost:N0} severance penalty!"
-                    : $"Demoted {targetLabel} to Intern. They were LOYAL (insufficient liquid cash for ${LoyalSeveranceCost:N0} severance penalty).";
-            }
-            else
-            {
-                feedback = $"Demoted {targetLabel} to Intern. Good instincts — no loyal severance penalty charged!";
-            }
-
-            return true;
+            return wasLoyal;
         }
 
         [Server]

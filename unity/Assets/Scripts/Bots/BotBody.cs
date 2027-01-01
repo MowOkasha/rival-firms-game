@@ -237,8 +237,15 @@ namespace RivalFirms
             }
 
             yield return Face(thing.transform.position);
-            yield return pause;
-            if (thing != null)
+            if (thing == null)
+            {
+                Arrived = false;
+                yield break;
+            }
+
+            IHoldInteractable slow = thing.GetComponentInParent<IHoldInteractable>();
+            yield return pause + (slow != null ? slow.HoldSeconds(Player) : 0f);
+            if (thing != null && BotNav.Flat(BotNav.StandPoint(thing) - Position).magnitude < 2f)
             {
                 Player.ServerTryInteract(thing.GetComponentInParent<NetworkIdentity>());
             }
@@ -317,12 +324,12 @@ namespace RivalFirms
 
             if (!_controller.enabled)
             {
-                _controller.enabled = !Player.isAway;
+                _controller.enabled = !Player.isAway && !_bonk.IsHidden;
                 return;
             }
 
             Vector3 wish = _walking && !IsDown ? Steer() : Vector3.zero;
-            _velocity = Vector3.MoveTowards(_velocity, wish, 26f * dt);
+            _velocity = Vector3.MoveTowards(_velocity, wish, (DayEventManager.Is(DayEvent.WetFloor) ? 7f : 26f) * dt);
             _push = Vector3.Lerp(_push, Vector3.zero, dt * 6.5f);
             _fall = _controller.isGrounded && _fall < 0f ? -2f : _fall + Gravity * dt;
             _controller.Move((_velocity + _push + Vector3.up * _fall) * dt);
@@ -370,7 +377,7 @@ namespace RivalFirms
                 }
             }
 
-            float speed = (_hurry ? HurrySpeed : WalkSpeed) * Mathf.Max(0.1f, Player.speedMultiplier) * (IsBlind ? 0.45f : 1f);
+            float speed = (_hurry ? HurrySpeed : WalkSpeed) * Mathf.Max(0.1f, Player.speedMultiplier) * (IsBlind ? 0.45f : 1f) * (_bonk.DraggingNetId != 0u ? BonkIdentityController.DragSpeed : 1f) * DayEventManager.SpeedFactor;
             return dir * speed;
         }
 

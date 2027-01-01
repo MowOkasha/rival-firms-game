@@ -168,6 +168,13 @@ namespace RivalFirms
                 return;
             }
 
+            if (IntroVideo.IsPlaying)
+            {
+                // Nothing underneath should react to the keys that skip it.
+                _stateTimer = 0f;
+                return;
+            }
+
             if (_state == ScreenState.Dismissed)
             {
                 // Back from a game.
@@ -191,6 +198,10 @@ namespace RivalFirms
                 if (_stateTimer >= SplashDuration || (_stateTimer > 0.25f && SkipPressed()))
                 {
                     ShowTitleScreen();
+                    if (IntroVideo.IsNew)
+                    {
+                        IntroVideo.Play();
+                    }
                 }
 
                 return;
@@ -248,7 +259,7 @@ namespace RivalFirms
 
         private void OnGUI()
         {
-            if (_state == ScreenState.Dismissed)
+            if (_state == ScreenState.Dismissed || IntroVideo.IsPlaying)
             {
                 return;
             }
@@ -441,7 +452,7 @@ namespace RivalFirms
                 OpenPage(ready ? Page.Join : Page.NoSteam);
             }
 
-            if (Line(ref y, ref index, "How to play", "The short version"))
+            if (Line(ref y, ref index, "How to play", "Watch the video or read the short version"))
             {
                 OpenPage(Page.HowToPlay);
             }
@@ -579,8 +590,13 @@ namespace RivalFirms
 
         private void DrawHowToPlay()
         {
-            Rect r = DrawSheet("HOW TO PLAY", 760f, 640f, MenuGui.Navy);
-            float y = r.y;
+            Rect r = DrawSheet("HOW TO PLAY", 760f, 730f, MenuGui.Navy);
+            if (MenuGui.Button(new Rect(r.x, r.y, r.width, 66f), "Watch the video"))
+            {
+                IntroVideo.Play();
+            }
+
+            float y = r.y + 88f;
             for (int i = 0; i < HowToPlay.Length; i++)
             {
                 MenuGui.Fill(new Rect(r.x, y + 4f, 52f, 52f), i % 2 == 0 ? MenuGui.Navy : MenuGui.Wine, 26f);

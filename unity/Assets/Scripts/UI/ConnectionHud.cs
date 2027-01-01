@@ -397,7 +397,7 @@ namespace RivalFirms
             MenuGui.Text(new Rect(r.x, r.yMax - 50f, r.width, 54f), note, 18, problem ? MenuGui.Wine : MenuGui.InkSoft, wrap: true);
         }
 
-        private void Leave()
+        public void Leave()
         {
             if (steamLobby != null)
             {

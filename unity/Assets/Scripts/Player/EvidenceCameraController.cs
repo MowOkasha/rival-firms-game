@@ -17,9 +17,7 @@ namespace RivalFirms
         private const float SnapCooldown = 1.5f;
         private const float FlashPulseDuration = 0.24f;
         private const float SubmitBossRange = 3.5f;
-        private const int ThumbnailWidth = 160;
-        private const int ThumbnailHeight = 100;
-
+        
         private static AudioClip _shutterClip;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -263,6 +261,12 @@ namespace RivalFirms
             }
         }
 
+        [Command]
+        private void CmdKeepPicture(int photoId, byte[] jpg)
+        {
+            EvidencePhotoManager.Instance?.ServerKeepPicture(_playerController, photoId, jpg);
+        }
+
         [TargetRpc]
         private void TargetCaptureLocalThumbnail(NetworkConnectionToClient target, int photoId)
         {
@@ -283,7 +287,7 @@ namespace RivalFirms
 
             RenderTexture prevActive = RenderTexture.active;
             RenderTexture prevTarget = _playerCamera.targetTexture;
-            RenderTexture rt = RenderTexture.GetTemporary(ThumbnailWidth, ThumbnailHeight, 16, RenderTextureFormat.ARGB32);
+            RenderTexture rt = RenderTexture.GetTemporary(EvidencePhotoManager.PictureWidth, EvidencePhotoManager.PictureHeight, 16, RenderTextureFormat.ARGB32);
 
             try
             {
@@ -291,11 +295,20 @@ namespace RivalFirms
                 _playerCamera.Render();
                 RenderTexture.active = rt;
 
-                Texture2D thumb = new Texture2D(ThumbnailWidth, ThumbnailHeight, TextureFormat.RGB24, false);
-                thumb.ReadPixels(new Rect(0f, 0f, ThumbnailWidth, ThumbnailHeight), 0, 0);
+                Texture2D thumb = new Texture2D(EvidencePhotoManager.PictureWidth, EvidencePhotoManager.PictureHeight, TextureFormat.RGB24, false);
+                thumb.ReadPixels(new Rect(0f, 0f, EvidencePhotoManager.PictureWidth, EvidencePhotoManager.PictureHeight), 0, 0);
                 thumb.Apply();
 
                 EvidencePhotoManager.Instance.StoreLocalThumbnail(photoId, thumb);
+                for (int quality = 80; quality >= 30; quality -= 25)
+                {
+                    byte[] jpg = thumb.EncodeToJPG(quality);
+                    if (jpg.Length <= EvidencePhotoManager.MaxPictureBytes)
+                    {
+                        CmdKeepPicture(photoId, jpg);
+                        break;
+                    }
+                }
             }
             finally
             {

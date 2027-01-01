@@ -47,6 +47,11 @@ namespace RivalFirms
 
         private void OnGUI()
         {
+            if (VictoryStage.IsShowing)
+            {
+                return;
+            }
+
             bool isConnected = NetworkClient.isConnected || NetworkServer.active;
             if (!isConnected)
             {
@@ -205,7 +210,7 @@ namespace RivalFirms
 
             string actions = item == ItemType.None
                 ? "Look at an item + [E] to pick up"
-                : (item == ItemType.TempDisguiseBadge ? "[RMB] Throw  [G] Drop  [R] Use" : "[RMB] Throw   [G] Drop");
+                : (item == ItemType.TempDisguiseBadge || item == ItemType.Cigarettes || item == ItemType.Lighter ? (item == ItemType.TempDisguiseBadge ? "[RMB] Throw  [G] Drop  [R] Use" : "[RMB] Throw  [G] Drop  [R] Smoke") : "[RMB] Throw   [G] Drop");
             GUILayout.Label(actions, _actionHintStyle);
             GUILayout.EndVertical();
 

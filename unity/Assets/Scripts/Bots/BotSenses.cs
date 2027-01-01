@@ -268,6 +268,7 @@ namespace RivalFirms
                 case Deed.PlantedEmail:
                     Suspect(face, 70f, deed);
                     break;
+                case Deed.DraggedBody:
                 case Deed.Bonked:
                     Suspect(face, 80f, deed);
                     break;
@@ -347,13 +348,13 @@ namespace RivalFirms
 
         public bool IsIntruder(Sighting seen)
         {
-            return (seen.Impostor || (seen.Firm != Mine && seen.Firm != FirmId.None)) && OfficeZones.IsInsideOffice(Mine, seen.Position);
+            return !DayEventManager.Is(DayEvent.OpenDay) && (seen.Impostor || (seen.Firm != Mine && seen.Firm != FirmId.None)) && OfficeZones.IsInsideOffice(Mine, seen.Position);
         }
 
-        public static bool IsContraband(ItemType item)
-        {
-            return item == ItemType.WireCutters || item == ItemType.FakeEmailUsb || item == ItemType.Lighter || item == ItemType.BonkMallet || item == ItemType.CoffeeSpiker;
-        }
+        public static bool IsContraband(ItemType item) => ItemMetadata.IsSabotageTool(item);
+
+        /// <summary>Useful for a crime, even if owning one isn't.</summary>
+        public static bool IsGear(ItemType item) => IsContraband(item) || item == ItemType.Lighter;
 
         public static FirmId RoomOf(Vector3 position)
         {

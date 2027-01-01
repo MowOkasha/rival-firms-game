@@ -113,7 +113,7 @@ namespace RivalFirms
             }
             else
             {
-                _builder.Append(FormatFirmLabel(ownerFirm)).Append(" $").Append(market.GetFirmFinance(ownerFirm).netWorth.ToString("N0")).Append("   ");
+                _builder.Append(FormatFirmLabel(ownerFirm)).Append(market.TryGetWorth(ownerFirm, out float worth) ? " " + MarketManager.Money(worth) : string.Empty).Append("   ");
                 for (int i = 0; i < market.Stocks.Count; i++)
                 {
                     StockState stock = market.Stocks[i];

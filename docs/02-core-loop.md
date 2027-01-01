@@ -1,14 +1,16 @@
 # 02 — Core Gameplay Loop
 
+> **Current rules:** [12 — The Whole Game on a Few Pages](12-game-summary.md) is checked against the code and wins if this page says something different.
+
 ## High-Level Premise
 Two rival firms — **JK Morgan** (Firm A) vs. **Coldman Snacks** (Firm B) — operate out of opposing offices across a shared neutral space (lobby/hallway/café). Both firms trade on the **same live market** while trying to sabotage each other from the outside (Hackers, Saboteurs) and the inside (Double Agents).
 
 ---
 
 ## Match Structure ("Fiscal Quarter")
-A match consists of **3–4 short Workdays** (~3–4 minutes each), separated by a short **Daily Meeting** (~60 seconds).
+A match is **4 Workdays** of 5 minutes each, separated by a **Daily Meeting** of up to 2 minutes.
 
-### Phase 1: The Workday (Real-Time, 3–4 mins)
+### Phase 1: The Workday (Real-Time, 5 mins)
 - **Making Money:** Loyal employees gather real market intel, process trades, and keep office infrastructure running to raise their firm's stock price and cash reserves.
 - **Management & Comedy:** Each firm's **Boss** patrols the floor, checks on employees, makes high-stakes buy/sell calls, and can comedically reprimand or slap slacking employees to boost productivity.
 - **Information Warfare:**
@@ -16,7 +18,7 @@ A match consists of **3–4 short Workdays** (~3–4 minutes each), separated by
   - **Saboteurs** physically infiltrate or hire chaos—planting **fake emails**, cutting electricity at the breaker, or starting office fires.
   - **Double Agents** appear as normal employees on Firm A's payroll while secretly working for Firm B, feeding bad info and stalling trades to make Firm A lose money.
 
-### Phase 2: The Daily Meeting (60 sec)
+### Phase 2: The Daily Meeting (up to 2 min)
 Everyone is seated in their firm's meeting room. Staff sit at the table, and the **Boss stands at the podium**. A slide deck plays on the big wall TV:
 
 | Slide | What it shows |
@@ -26,13 +28,15 @@ Everyone is seated in their firm's meeting room. Staff sit at the table, and the
 | 3. Trades of the day | The best trade ("Big Brain") and the worst ("No Brain"), by name |
 | 4. Employee of the Day | A photo of the top reported trader |
 | 5. Things we failed to stop | Power cuts, fires, hacks, unchecked fake emails, stolen suits, flying wrenches |
-| 6. Vote | Who gets tomorrow's **Saboteur Kit**? |
-| 7. Result | The winner's photo, or "We choose honesty" |
+| 6. Mole vote | Who is the **Double Agent**? The winner becomes an Intern. Needs two votes and no tie. |
+| 7. Saboteur vote | Who goes across the hall tomorrow? |
+| 8. Results | Who was fired, **whether they were guilty**, and who the Saboteur is |
 
-- The Boss can hurry the slides with the **right arrow** key at the podium, but can't skip the vote.
-- **Voting:** press a number key, or 0 for nobody. The Boss's vote counts twice and settles ties. If somebody wins, the firm pays \$5,000 for the kit. If it can't afford it, nobody goes.
+- **The Boss runs the slides** at the podium: **Space** for the next one, **X** to go back. They wait for the Boss, but the vote starts by itself after 75 seconds and can't be skipped. Without a player at the podium the slides turn by themselves.
+- The next day starts as soon as both firms have seen their result.
+- **Voting:** press a number key, or 0 for nobody. The Boss's vote counts twice and settles ties. Being Saboteur is free. The Boss buys their tools from the closet.
 - Each firm only ever receives its own slides, votes and result. A visitor from the other firm sees "Nothing to see here".
-- The **shop, staff controls and evidence photos** are on the panel below the TV (press E).
+- The **shop, staff controls and evidence photos** are on the panel below the TV (press E). Anybody can also press **P** to show their own photo on the TV.
 - **Payday:** Staff are paid when the meeting starts (see [06](06-economy-and-rules.md)).
 
 ---
@@ -45,7 +49,14 @@ A match ends in one of two ways:
 ---
 
 ### After the Match
-The results screen opens with a **"Who Was the Mole?"** reveal of every secret role, followed by the top earner.
+Everyone is moved to the **results stage** and can see themselves there.
+- **Winners** stand on gold steps with confetti, smiling. **Losers** stand in the rain next to their packed boxes, looking sad.
+- A **Double Agent stands with the firm they really worked for**, so they can win while their office loses.
+- The view starts close on your own side with "YOU WIN!" or "YOU LOSE", then pulls back to show both.
+- Keys **1 to 5** cheer, clap, dance, cry and facepalm. Every other hand sign and pointing still work, and bots join in.
+- The panel shows both firms' final worth, the **"Who was the mole?"** reveal and the top earner.
+- **New game** (host only) starts again straight away. **Exit** leaves. The host's Exit closes the office for everyone, so it asks twice when friends are in the game.
+- After a tie, both sides stand there with no confetti and no rain.
 
 ---
 

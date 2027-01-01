@@ -1,5 +1,7 @@
 # 03 — Roles & Abilities
 
+> **Current rules:** [12 — The Whole Game on a Few Pages](12-game-summary.md) is checked against the code and wins if this page says something different.
+
 Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than locking Saboteur to a fixed starting slot, it is a **Boss-assigned role/kit**, creating hilarious risk when a Boss accidentally hands sabotage tools to a Double Agent.
 
 ---
@@ -12,7 +14,7 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
   - **Execute Trades:** Makes the firm's major Buy/Sell calls from the Boss's terminal based on Analyst tips.
   - **Comedic Reprimand / Slap:** Walking up to an employee and slapping/reprimanding them gives a short **productivity boost**—or knocks a contraband item (like wire cutters or a fake-email USB) out of their hands. Over-slapping loyal employees drains morale or makes them spill coffee.
   - **Assign Saboteur:** Spends company cash to hand a **Saboteur Kit** to one of their Analysts (who can then sneak across the hall to wreck the rival firm).
-  - **Spy Camera:** Hands a camera to a trusted employee, who takes flash photos of saboteurs, infiltrators or people holding contraband. Photos go back to the Boss, who can raise them in the Boardroom stand-up. A proven photo costs the guilty firm a **\$7,500 fine**.
+  - **Spy Camera:** Hands a camera to a trusted employee, who takes flash photos of saboteurs, infiltrators or people holding contraband. The photographer presses **P** in the meeting to show it on the TV, or hands it to the Boss to show. A rival's crime costs their firm a **\$7,500 fine**. A colleague's crime becomes evidence in the mole vote.
   - **Hire / Fire (Boardroom):** Can fire suspected Double Agents between days—at the cost of **severance pay + morale** if they fire a loyal employee.
 
 ### 2. Analyst / Trader *(Core staff, 1–3 per firm)*
@@ -58,7 +60,7 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
 ## Things Everyone Can Do
 
 ### Hand Signs & Pointing
-Hold **T** for the hand sign wheel. There are **9 signs**, and everyone nearby sees them:
+Hold **T** for the hand sign wheel. There are **14 signs**, and everyone nearby sees them:
 
 | Sign | Use |
 | :--- | :--- |
@@ -68,6 +70,7 @@ Hold **T** for the hand sign wheel. There are **9 signs**, and everyone nearby s
 | **Thumbs Up / Thumbs Down** | Quick yes or no |
 | **Shhh!** | Keep it quiet |
 | **The Bird** | Censored, of course |
+| **Cheer, Clap, Dance, Cry, Facepalm** | Whole-body signs with a matching face. Made for the results stage, but they work anywhere. |
 
 ### Intern ID Checks
 Inside their own office, an Intern can press **E** on anyone to check their ID (8 second cooldown). A rival in disguise, or one openly holding sabotage gear, drops it, loses the disguise and is sent home, and the Intern gets their job back. The prompt looks the same for everyone, so it never gives a disguise away.

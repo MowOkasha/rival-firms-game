@@ -1,5 +1,7 @@
 # 05 — Market, Emails & Hacking
 
+> **Current rules:** [12 — The Whole Game on a Few Pages](12-game-summary.md) is checked against the code and wins if this page says something different.
+
 ## 1. The Stock Market
 
 ### The 5 Absurd Stocks
@@ -11,9 +13,19 @@ Each match uses **5 memorable, comedic tickers** so players can easily yell them
 - **NapalmToys (`BOOM`)** — Slightly hazardous children's entertainment
 
 ### Tip-Driven Price Movement
-- Every **45–60 seconds** during a workday, a scheduled market event hits (e.g., `BEAN` surges `+40%` or `ASBS` crashes `-50%`).
-- **Real Insider Tips** arrive in the firm's email system **30–45 seconds beforehand**, warning which stock is about to spike or tank.
+- Every **60–80 seconds** during a workday, a scheduled market event is set up. Prices jump or crash by **12% to 50%**, so even a true tip can be too small to win a bet.
+- **Real Insider Tips** arrive in the firm's email system **50–65 seconds beforehand**, warning which stock is about to spike or tank.
 - **Fake Emails** planted by a Saboteur or Double Agent lie—steering the rival firm to buy a stock right before it crashes (or sell right before a surge).
+
+### Calls & Puts (`Bets.exe`)
+Bets made with **borrowed money**. Nothing is paid until they close, so a firm can lose money it doesn't have.
+- **Call:** the price will go up. **Put:** it will go down.
+- Result = stake × 5 × the price move, minus the stake. It has to move more than **20%** the right way to make money. The most you can lose is the stake.
+- Closes after **90 seconds**, at the end of the day, or earlier with **Cash out** if it's worth anything.
+- **Only the Boss** can place them: up to **\$25k** each, two at a time, **\$40k** in total. It's the only trading the Boss's computer does. The most a bet can win is 1.5 times the stake.
+- The bank stops lending when losing everything would leave the firm more than **\$30k** in debt. In debt, a firm can't buy shares or shop items.
+- Results of \$10k or more are announced to both firms. Bets show on the Performance Board and count towards Trades of the Day.
+- Code: `MarketManager.Options.cs`.
 
 ### Who Trades What
 - **Analysts (Active Day-Trading):** Execute regular Buy/Sell orders at their desks (up to `\$5k` per trade) so they stay busy on their terminals.

@@ -233,6 +233,47 @@ namespace RivalFirms
             ServerForceDropVisibleHand(forward);
         }
 
+        public const float SmokeSeconds = 8f;
+
+        [SyncVar] private double _smokingUntil;
+        private float _nextPuff;
+
+        public bool IsSmoking => NetworkTime.time < _smokingUntil;
+
+        /// <summary>A cigarette and a lighter, one in the hand and one in the pocket.</summary>
+        [Server]
+        private void ServerSmoke()
+        {
+            ItemType other = visibleHandItem == ItemType.Lighter ? ItemType.Cigarettes : ItemType.Lighter;
+            if (_serverHiddenPocketItem != other)
+            {
+                _playerController.TargetTradeFeedback(connectionToClient, false, other == ItemType.Lighter ? "You need a lighter in your pocket." : "You need cigarettes in your pocket.");
+                return;
+            }
+
+            if (IsSmoking)
+            {
+                return;
+            }
+
+            _smokingUntil = NetworkTime.time + SmokeSeconds;
+            PlayerTasks.Done(_playerController, TaskId.Smoke);
+            ServerApplyCoffeeSpeedEffect(1.12f, 20f);
+            _playerController.TargetTradeFeedback(connectionToClient, true, "Smoke break. You feel cool, and 12% faster.");
+        }
+
+        /// <summary>Little grey clouds that everybody can see.</summary>
+        private void LateUpdate()
+        {
+            if (!isClient || !IsSmoking || Time.time < _nextPuff || _playerController == null)
+            {
+                return;
+            }
+
+            _nextPuff = Time.time + 0.45f;
+            SmokePuff.Spawn(_playerController.HeadTransform.position + _playerController.HeadTransform.forward * 0.28f - Vector3.up * 0.1f);
+        }
+
         [Command]
         private void CmdUseHeldItem()
         {
@@ -258,6 +299,12 @@ namespace RivalFirms
                 disguisedDisplayName = string.Empty;
                 disguisedVictimNetId = 0;
                 disguisedAsFirm = rivalFirm;
+                return;
+            }
+
+            if (visibleHandItem == ItemType.Cigarettes || visibleHandItem == ItemType.Lighter)
+            {
+                ServerSmoke();
                 return;
             }
 

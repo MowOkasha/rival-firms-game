@@ -10,7 +10,7 @@ namespace RivalFirms
     /// Also supports slapstick sabotage: jamming with Wire Cutters, igniting with a Lighter,
     /// extinguishing with a Fire Extinguisher (reinstating Interns!), and repairing paper jams.
     /// </summary>
-    public class PrinterInteractable : NetworkBehaviour, IInteractable
+    public class PrinterInteractable : NetworkBehaviour, IHoldInteractable
     {
         private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorPropertyId = Shader.PropertyToID("_EmissionColor");
@@ -78,6 +78,11 @@ namespace RivalFirms
             {
                 _fireLight.intensity = 2.4f + pulse * 4.0f;
             }
+        }
+
+        public float HoldSeconds(NetworkedPlayerController interactor)
+        {
+            return isOnFire && FireVisual.Holds(interactor, ItemType.FireExtinguisher) ? FireVisual.PutOutSeconds : 0f;
         }
 
         public bool CanInteract(NetworkedPlayerController player)

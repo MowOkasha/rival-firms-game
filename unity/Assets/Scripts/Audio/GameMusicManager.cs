@@ -114,6 +114,11 @@ namespace RivalFirms
             }
 
             UpdateCrossfade();
+            if (_sourceA != null && _sourceB != null)
+            {
+                // The video brings its own music.
+                _sourceA.mute = _sourceB.mute = IntroVideo.IsPlaying;
+            }
         }
 
         private void OnDestroy()

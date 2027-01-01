@@ -9,7 +9,7 @@ namespace RivalFirms
     /// </summary>
     public class PerformanceBoardDisplay : MonoBehaviour
     {
-        private const int MaxDisplayedTrades = 6;
+        private const int MaxDisplayedTrades = 5;
 
         [Header("Board Setup")]
         [SerializeField] public FirmId ownerFirm = FirmId.FirmA;
@@ -90,7 +90,7 @@ namespace RivalFirms
         }
 
         /// <summary>
-        /// Rebuilds the performance board text with the latest 6 trades for ownerFirm.
+        /// Rebuilds the performance board text with the latest 5 trades for ownerFirm.
         /// </summary>
         public void RefreshDisplay()
         {
@@ -102,12 +102,12 @@ namespace RivalFirms
             _builder.Clear();
             string firmLabel = FormatFirmLabel(ownerFirm);
 
-            _builder.Append("TODAY'S TRADES  ").Append(firmLabel).Append('\n');
+            _builder.Append("TODAY'S TRADES  ").Append(firmLabel);
 
             MarketManager market = MarketManager.Instance;
             if (market == null || market.TradeLog == null)
             {
-                _builder.Append("\nAwaiting trade ledger...");
+                _builder.Append("\n\nAwaiting trade ledger...");
                 ApplyText(_builder.ToString());
                 return;
             }
@@ -127,7 +127,7 @@ namespace RivalFirms
                     player = player.Substring(0, 10);
                 }
 
-                string action = record.isBuy ? "BUY" : "SELL";
+                string action = record.Verb;
                 string ticker = string.IsNullOrWhiteSpace(record.ticker) ? "----" : record.ticker;
 
                 _builder.Append('\n')
@@ -152,7 +152,7 @@ namespace RivalFirms
 
             if (shown == 0)
             {
-                _builder.Append("\nNo trades executed yet.");
+                _builder.Append("\n\nNo trades executed yet.");
             }
 
             ApplyText(_builder.ToString());

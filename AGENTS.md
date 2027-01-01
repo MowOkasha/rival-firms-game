@@ -35,6 +35,8 @@ Always read the relevant doc before implementing a system:
 - `docs/08-built-and-missing.md` — What is built beyond the plan and what is still missing (keep it current)
 - `docs/09-steam-and-testing.md` — Menus, Steam invites, dev mode, builds and the steps for public release
 - `docs/10-bots.md` — How bots decide, their points, skill levels and code map
+- `docs/11-intro-video.md` — The "How to play" video: script, how it is filmed and how to film it again
+- `docs/12-game-summary.md` — Every rule, role, tool and cost as the game works today, and where the concept is weak
 
 ---
 

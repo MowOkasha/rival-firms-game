@@ -1,19 +1,105 @@
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
 namespace RivalFirms
 {
+    public enum DeskTrouble : byte
+    {
+        None = 0,
+
+        /// <summary>Somebody opened a fake link. Only IT can restart it.</summary>
+        Virus = 1,
+
+        /// <summary>A fire reached it. Anyone can swap it for a new one, which costs money.</summary>
+        Burnt = 2
+    }
+
     /// <summary>
     /// Interactive Desk PC or Boss Main Terminal.
     /// Validates firm membership and Boss-only access on the server, then opens
     /// the local DeskTerminalUI on the interacting client via TargetRpc.
     /// </summary>
-    public class DeskTerminalInteractable : NetworkBehaviour, IInteractable
+    public class DeskTerminalInteractable : NetworkBehaviour, IHoldInteractable
     {
         [Header("Terminal Configuration")]
         [SerializeField] public FirmId ownerFirm = FirmId.FirmA;
         [SerializeField] public bool isBossTerminal;
         [SerializeField] public string terminalLabel = "Analyst Desk PC";
+
+        public const float RestartSeconds = 8f;
+        public const float ReplaceSeconds = 6f;
+        public const float ReplacementCost = 1000f;
+
+        private static readonly List<DeskTerminalInteractable> Desks = new List<DeskTerminalInteractable>();
+
+        [SyncVar] public DeskTrouble trouble;
+
+        public static IReadOnlyList<DeskTerminalInteractable> All => Desks;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Desks.Clear();
+        }
+
+        private void OnEnable()
+        {
+            Desks.Add(this);
+            if (monitorScreen != null)
+            {
+                monitorScreen.desk = this;
+            }
+        }
+
+        private void OnDisable()
+        {
+            Desks.Remove(this);
+        }
+
+        /// <summary>The desk this player is sitting at, or null.</summary>
+        public static DeskTerminalInteractable DeskOf(NetworkedPlayerController player)
+        {
+            DeskTerminalInteractable best = null;
+            float nearest = 1.7f * 1.7f;
+            foreach (DeskTerminalInteractable desk in Desks)
+            {
+                Vector3 gap = desk.transform.position - player.transform.position;
+                gap.y = 0f;
+                if (player.isSeatedAtDesk && gap.sqrMagnitude < nearest)
+                {
+                    nearest = gap.sqrMagnitude;
+                    best = desk;
+                }
+            }
+
+            return best;
+        }
+
+        [Server]
+        public void ServerBreak(DeskTrouble what)
+        {
+            trouble = what;
+        }
+
+        public float HoldSeconds(NetworkedPlayerController interactor)
+        {
+            return trouble == DeskTrouble.Virus ? RestartSeconds : trouble == DeskTrouble.Burnt ? ReplaceSeconds : 0f;
+        }
+
+        [Server]
+        private void ServerRepair(NetworkedPlayerController fixer)
+        {
+            bool virus = trouble == DeskTrouble.Virus;
+            if (!virus)
+            {
+                MarketManager.Instance?.ServerChargeRepair(ownerFirm, ReplacementCost);
+            }
+
+            trouble = DeskTrouble.None;
+            PlayerTasks.Done(fixer, TaskId.FixSomething);
+            fixer.TargetTradeFeedback(fixer.connectionToClient, true, virus ? "Turned it off and on again. Genius." : $"New computer installed (-${ReplacementCost:N0}).");
+        }
 
         [Header("Seated Mode Targets (Optional)")]
         [SerializeField] public Transform seatPoint;
@@ -68,6 +154,16 @@ namespace RivalFirms
                 return false;
             }
 
+            if (trouble == DeskTrouble.Virus)
+            {
+                return interactor.firmId == ownerFirm && HackSessionController.ActsAsIT(interactor);
+            }
+
+            if (trouble == DeskTrouble.Burnt)
+            {
+                return interactor.firmId == ownerFirm;
+            }
+
             if (IsRivalWithFakeUsb(interactor))
             {
                 return true;
@@ -97,6 +193,11 @@ namespace RivalFirms
             if (powerCut)
             {
                 return "PC Offline (Power Cut!)";
+            }
+
+            if (trouble != DeskTrouble.None)
+            {
+                return trouble == DeskTrouble.Virus ? "Hold: restart the computer" : $"Hold: replace the burnt computer (${ReplacementCost:N0})";
             }
 
             if (IsRivalWithFakeUsb(interactor))
@@ -138,6 +239,12 @@ namespace RivalFirms
 
             if (!CanInteract(interactor))
             {
+                return;
+            }
+
+            if (trouble != DeskTrouble.None)
+            {
+                ServerRepair(interactor);
                 return;
             }
 

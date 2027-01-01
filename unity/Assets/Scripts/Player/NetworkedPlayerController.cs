@@ -40,6 +40,7 @@ namespace RivalFirms
         {
             LocalPlayer = null;
             IsAnyUiModalOpen = false;
+            FilmCamera = null;
         }
 
         [Header("Networked Identity")]
@@ -54,7 +55,17 @@ namespace RivalFirms
 
         /// <summary>Personal pay earned this match: daily salary plus Employee of the Day bonuses.</summary>
         [SyncVar]
-        public int careerEarnings;
+        public int careerEarnings = MarketManager.StartingPay;
+
+        /// <summary>How the match ended for this player. Set only once it is over, when nothing is secret any more.</summary>
+        [SyncVar]
+        public MatchResult matchResult;
+
+        /// <summary>True for everyone else's body, and for your own while you watch it on the results stage.</summary>
+        public bool IsSeenFromOutside => !isLocalPlayer || VictoryStage.IsShowing || FilmCamera != null;
+
+        /// <summary>Set while the intro is being filmed, so everything faces that camera instead of the player's.</summary>
+        public static Camera FilmCamera { get; set; }
 
         /// <summary>Lost connection during a match. The character is hidden and waits for its player.</summary>
         [SyncVar(hook = nameof(OnAwayChanged))]
@@ -204,7 +215,7 @@ namespace RivalFirms
 
         public bool IsCursorLocked => _cursorLocked;
 
-        public Camera ViewCamera => playerCamera;
+        public Camera ViewCamera => FilmCamera != null ? FilmCamera : isLocalPlayer && VictoryStage.IsShowing ? VictoryStage.Instance.lens : playerCamera;
 
         /// <summary>
         /// Effective firm identity shown to doors/scanners/UI: disguised firm when active, otherwise real firmId.
@@ -909,7 +920,7 @@ namespace RivalFirms
 
         private void HandleCursorToggle()
         {
-            if (_escapeAction == null || !_escapeAction.WasPressedThisFrame())
+            if (_escapeAction == null || !_escapeAction.WasPressedThisFrame() || TalkBox.IsTyping)
             {
                 return;
             }
@@ -1082,6 +1093,8 @@ namespace RivalFirms
             }
         }
 
+        private Vector3 _glide;
+
         private void HandleMovement()
         {
             Vector2 moveInput = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
@@ -1104,7 +1117,7 @@ namespace RivalFirms
                 headTransform.localPosition = headLocalPos;
             }
 
-            float speed = (isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed)) * Mathf.Max(0.1f, speedMultiplier);
+            float speed = (isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed)) * Mathf.Max(0.1f, speedMultiplier) * DayEventManager.SpeedFactor * (_bonkController != null && _bonkController.DraggingNetId != 0u ? BonkIdentityController.DragSpeed : 1f);
             Vector3 moveDir = transform.right * moveInput.x + transform.forward * moveInput.y;
             if (moveDir.sqrMagnitude > 1f)
             {
@@ -1123,7 +1136,9 @@ namespace RivalFirms
 
             _verticalVelocity += gravity * Time.deltaTime;
 
-            Vector3 velocity = moveDir * speed + _externalVelocity;
+            // On a wet floor you go where you were going, not where you want to.
+            _glide = DayEventManager.Is(DayEvent.WetFloor) ? Vector3.Lerp(_glide, moveDir * speed * 1.25f, 1f - Mathf.Exp(-1.5f * Time.deltaTime)) : moveDir * speed;
+            Vector3 velocity = _glide + _externalVelocity;
             velocity.y = _verticalVelocity;
             _characterController.Move(velocity * Time.deltaTime);
 
@@ -1251,26 +1266,77 @@ namespace RivalFirms
             HoveredPrompt = interactable.GetInteractionPrompt(this);
         }
 
+        /// <summary>0 to 1 while the local player is holding E on something slow.</summary>
+        public float HoldProgress { get; private set; }
+
+        private NetworkIdentity _holding;
+        private float _heldFor;
+        private NetworkIdentity _serverHolding;
+        private double _serverHoldStarted;
+
         private void HandleInteractInput()
         {
-            if (_interactAction == null || !_interactAction.WasPressedThisFrame())
+            NetworkIdentity target = HoveredInteractable is Component component ? component.GetComponentInParent<NetworkIdentity>() : null;
+            if (_interactAction == null || target == null)
             {
+                StopHolding();
                 return;
             }
 
-            if (HoveredInteractable is Component component)
+            float seconds = HoveredInteractable is IHoldInteractable slow ? slow.HoldSeconds(this) : 0f;
+            if (_interactAction.WasPressedThisFrame())
             {
-                NetworkIdentity targetNetId = component.GetComponentInParent<NetworkIdentity>();
-                if (targetNetId != null)
+                if (seconds <= 0f)
                 {
-                    CmdTryInteract(targetNetId);
+                    CmdTryInteract(target);
+                    return;
                 }
+
+                _holding = target;
+                _heldFor = 0f;
+                CmdBeginHold(target);
             }
+
+            if (_holding != target || seconds <= 0f || !_interactAction.IsPressed())
+            {
+                StopHolding();
+                return;
+            }
+
+            _heldFor += Time.deltaTime;
+            HoldProgress = Mathf.Clamp01(_heldFor / seconds);
+            if (HoldProgress >= 1f)
+            {
+                CmdTryInteract(target);
+                StopHolding();
+            }
+        }
+
+        private void StopHolding()
+        {
+            _holding = null;
+            _heldFor = 0f;
+            HoldProgress = 0f;
+        }
+
+        [Command]
+        private void CmdBeginHold(NetworkIdentity target)
+        {
+            _serverHolding = target;
+            _serverHoldStarted = NetworkTime.time;
         }
 
         [Command]
         private void CmdTryInteract(NetworkIdentity targetNetId)
         {
+            IHoldInteractable slow = targetNetId != null ? targetNetId.GetComponentInChildren<IHoldInteractable>() : null;
+            float seconds = slow != null ? slow.HoldSeconds(this) : 0f;
+            if (seconds > 0f && (_serverHolding != targetNetId || NetworkTime.time - _serverHoldStarted < seconds * 0.85f))
+            {
+                return;
+            }
+
+            _serverHolding = null;
             ServerTryInteract(targetNetId);
         }
 
@@ -1309,7 +1375,7 @@ namespace RivalFirms
         }
 
         [Command]
-        public void CmdRequestTrade(int stockIndex, bool isBuy, float dollarAmount, bool isMegaBet)
+        public void CmdRequestTrade(int stockIndex, bool isBuy, float dollarAmount)
         {
             if (MarketManager.Instance == null)
             {
@@ -1322,10 +1388,29 @@ namespace RivalFirms
                 stockIndex,
                 isBuy,
                 dollarAmount,
-                isMegaBet,
                 out string feedback);
 
             TargetTradeFeedback(connectionToClient, success, feedback);
+        }
+
+        [Command]
+        public void CmdPlaceOption(int stockIndex, OptionKind kind, float stake)
+        {
+            if (MarketManager.Instance != null)
+            {
+                bool placed = MarketManager.Instance.ServerPlaceOption(this, stockIndex, kind, stake, out string feedback);
+                TargetTradeFeedback(connectionToClient, placed, feedback);
+            }
+        }
+
+        [Command]
+        public void CmdCashOutOption(int betId)
+        {
+            if (MarketManager.Instance != null)
+            {
+                bool done = MarketManager.Instance.ServerCashOutOption(this, betId, out string feedback);
+                TargetTradeFeedback(connectionToClient, done, feedback);
+            }
         }
 
         [Command]
@@ -1403,19 +1488,7 @@ namespace RivalFirms
             TargetTradeFeedback(connectionToClient, success, feedback);
         }
 
-        [Command]
-        public void CmdGiveSpyCamera(uint targetNetId)
-        {
-            if (EvidencePhotoManager.Instance == null)
-            {
-                TargetTradeFeedback(connectionToClient, false, "Evidence photo system is not available.");
-                return;
-            }
-
-            bool success = EvidencePhotoManager.Instance.ServerGiveSpyCamera(this, targetNetId, out string feedback);
-            TargetTradeFeedback(connectionToClient, success, feedback);
-        }
-
+        /// <summary>0 shows the next one they have.</summary>
         [Command]
         public void CmdPresentEvidencePhoto(int photoId)
         {
@@ -1425,27 +1498,27 @@ namespace RivalFirms
                 return;
             }
 
-            bool success = EvidencePhotoManager.Instance.ServerPresentPhotoInBoardroom(this, photoId, out string feedback);
+            bool success = photoId > 0 ? EvidencePhotoManager.Instance.ServerPresentPhoto(this, photoId, out string feedback) : EvidencePhotoManager.Instance.ServerShowNext(this, out feedback);
             TargetTradeFeedback(connectionToClient, success, feedback);
         }
 
         [Command]
-        public void CmdTraceAndKickHacker()
+        public void CmdSay(string line)
         {
-            if (FirmSystemsManager.Instance == null)
+            if (TryGetComponent(out PlayerSpeech speech))
             {
-                TargetTradeFeedback(connectionToClient, false, "Firm systems manager is not available.");
-                return;
+                speech.ServerSayNearby(line);
             }
+        }
 
-            if (role != FirmRole.ITHacker && role != FirmRole.Boss)
+        [Command]
+        public void CmdOpenLink(int emailId)
+        {
+            if (MarketManager.Instance != null)
             {
-                TargetTradeFeedback(connectionToClient, false, "Only IT/Hacker (or Boss) can trace and kick intruders.");
-                return;
+                bool opened = MarketManager.Instance.ServerOpenLink(this, emailId, DeskTerminalInteractable.DeskOf(this), out string feedback);
+                TargetTradeFeedback(connectionToClient, opened, feedback);
             }
-
-            FirmSystemsManager.Instance.ServerTraceAndKickHacker(firmId);
-            TargetTradeFeedback(connectionToClient, true, "Intruder traced and kicked from firm network!");
         }
 
         [Command]
@@ -1621,6 +1694,58 @@ namespace RivalFirms
             StartCoroutine(TeleportNextFrameRoutine(pos, rot));
         }
 
+        /// <summary>Gets up from whatever this player was doing and stands them on the results stage.</summary>
+        [Server]
+        public void ServerGoOnStage(Vector3 pos, Quaternion rot, MatchResult result)
+        {
+            matchResult = result;
+            isSeatedAtDesk = false;
+            if (Bot != null)
+            {
+                Bot.Teleport(pos, rot);
+            }
+            else if (connectionToClient != null)
+            {
+                TargetGoOnStage(connectionToClient, pos, rot);
+            }
+        }
+
+        [TargetRpc]
+        private void TargetGoOnStage(NetworkConnectionToClient target, Vector3 pos, Quaternion rot)
+        {
+            LeaveSeatAtOnce();
+            StartCoroutine(TeleportNextFrameRoutine(pos, rot));
+        }
+
+        /// <summary>Stands up without walking the camera back first.</summary>
+        public void LeaveSeatAtOnce()
+        {
+            _sittingInMeeting = false;
+            if (IsSeatedLocally)
+            {
+                ExitSeatedComputerMode();
+            }
+
+            if (_isReturningFromSeat)
+            {
+                _isReturningFromSeat = false;
+                _leanIn = 0f;
+                if (_characterController != null)
+                {
+                    _characterController.enabled = true;
+                }
+            }
+        }
+
+        /// <summary>Your own body is normally only a shadow, because the camera is inside its head.</summary>
+        public void WatchFromStage(bool show)
+        {
+            _pitch = 0f;
+            playerCamera.enabled = !show;
+            SetCharacterRootLocalVisibility(firmAVisualRoot, !show);
+            SetCharacterRootLocalVisibility(firmBVisualRoot, !show);
+        }
+
         private bool _sittingInMeeting;
 
         /// <summary>Sit at the meeting table. Moving stands you up again.</summary>
@@ -1658,17 +1783,6 @@ namespace RivalFirms
             {
                 _characterController.enabled = true;
             }
-        }
-
-        [TargetRpc]
-        public void TargetKickedFromHack(NetworkConnectionToClient target)
-        {
-            if (ITHackerUI.Instance != null)
-            {
-                ITHackerUI.Instance.ForceKickFromHack();
-            }
-
-            OnTradeFeedback?.Invoke(false, "You were traced and kicked out of the rival network!");
         }
 
         [TargetRpc]
@@ -1752,11 +1866,15 @@ namespace RivalFirms
             }
         }
 
+        /// <summary>A firm of five or more gets a second pair of hands in IT.</summary>
+        public static int ITNeeded(int staff) => staff >= 5 ? 2 : 1;
+
         [Server]
         private static FirmRole ServerPickRoleForFirm(FirmId targetFirm, uint excludeNetId)
         {
             bool hasBoss = false;
-            bool hasIT = false;
+            int itStaff = 0;
+            int staff = 1;
 
             foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
             {
@@ -1770,14 +1888,9 @@ namespace RivalFirms
                     continue;
                 }
 
-                if (other.role == FirmRole.Boss)
-                {
-                    hasBoss = true;
-                }
-                else if (other.role == FirmRole.ITHacker)
-                {
-                    hasIT = true;
-                }
+                staff++;
+                hasBoss |= other.role == FirmRole.Boss;
+                itStaff += other.role == FirmRole.ITHacker ? 1 : 0;
             }
 
             if (!hasBoss)
@@ -1785,7 +1898,7 @@ namespace RivalFirms
                 return FirmRole.Boss;
             }
 
-            if (!hasIT)
+            if (itStaff < ITNeeded(staff))
             {
                 return FirmRole.ITHacker;
             }

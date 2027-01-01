@@ -2,6 +2,13 @@ using UnityEngine;
 
 namespace RivalFirms
 {
+    public enum Mood
+    {
+        Neutral = 0,
+        Happy = 1,
+        Sad = 2
+    }
+
     /// <summary>What a character wears. Derived only from public information, so a stolen identity looks identical.</summary>
     public struct CharacterLook
     {
@@ -39,13 +46,14 @@ namespace RivalFirms
             return seed % Skins.Length >= 3 ? Hairs[seed / 7 % 2 == 0 ? 1 : 3] : Hairs[seed / 7 % Hairs.Length];
         }
 
-        private static readonly Color[] JkTies = { Hex(0x0F6B66), Hex(0x1C8A3A), Hex(0x2B4FA8), Hex(0x3E7FA6) };
-        private static readonly Color[] ColdmanTies = { Hex(0xB02A30), Hex(0xC4622A), Hex(0x8C2A62), Hex(0xB8912C) };
+        private static readonly Color[] Ties = { Hex(0x0F6B66), Hex(0x1C8A3A), Hex(0x2B4FA8), Hex(0xB02A30), Hex(0xC4622A), Hex(0x8C2A62), Hex(0xB8912C), Hex(0x4A4E58) };
+        private static readonly Color[] Trousers = { Hex(0x34363C), Hex(0x25305E), Hex(0x4A4038) };
 
         public Transform torso, head, armUpperL, armUpperR, armLowerL, armLowerR;
         public Transform handL, handR, pointHandL, pointHandR;
         public Transform legUpperL, legUpperR, legLowerL, legLowerR;
         public GameObject tie, jacket, vest, hairBowl, hairSwept, hairBob;
+        public GameObject faceNeutral, faceHappy, faceSad;
 
         private MaterialPropertyBlock _block;
         private Vector3 _torsoRest;
@@ -84,6 +92,19 @@ namespace RivalFirms
             _hipRestL = legUpperL.localPosition;
             _hipRestR = legUpperR.localPosition;
             SetPointing(false, false);
+            SetMood(Mood.Neutral);
+        }
+
+        public void SetMood(Mood mood)
+        {
+            if (faceNeutral == null)
+            {
+                return;
+            }
+
+            faceNeutral.SetActive(mood == Mood.Neutral);
+            faceHappy.SetActive(mood == Mood.Happy);
+            faceSad.SetActive(mood == Mood.Sad);
         }
 
         // ------------------------------------------------------------------
@@ -93,16 +114,16 @@ namespace RivalFirms
         public void ApplyLook(CharacterLook look)
         {
             int seed = StableHash(look.name);
-            bool coldman = look.firm == FirmId.FirmB;
+            // Nothing here depends on the firm. Working out who belongs is the players' job.
             bool boss = look.role == FirmRole.Boss && !look.undershirt;
-            bool wearsVest = coldman && look.role == FirmRole.Analyst && !look.undershirt;
+            bool wearsVest = look.role == FirmRole.Analyst && seed / 29 % 2 == 0 && !look.undershirt;
             bool wearsTie = !look.undershirt && look.role != FirmRole.Intern && look.role != FirmRole.ITHacker && !wearsVest;
 
             Color shirt = look.undershirt ? Hex(0xD8D4C8)
-                : look.role == FirmRole.ITHacker ? (coldman ? Hex(0x5B6472) : Hex(0x8FA9C4))
+                : look.role == FirmRole.ITHacker ? Hex(0x7288A0)
                 : look.role == FirmRole.Intern ? Hex(0xD9C98F)
-                : coldman ? Hex(0xD3DCE8) : Hex(0xE9E7E0);
-            Color coat = boss ? (coldman ? Hex(0x3A2B33) : Hex(0x23252C)) : Hex(0x2F3B52);
+                : seed / 17 % 2 == 0 ? Hex(0xD3DCE8) : Hex(0xE9E7E0);
+            Color coat = boss ? Hex(0x23252C) : Hex(0x2F3B52);
             Color skin = Skins[seed % Skins.Length];
 
             Dress(
@@ -111,8 +132,8 @@ namespace RivalFirms
                 seed / 53 % 3,
                 shirt,
                 look.undershirt ? skin : boss ? coat : shirt,
-                boss ? coat : coldman ? Hex(0x34363C) : Hex(0x25305E),
-                (coldman ? ColdmanTies : JkTies)[seed / 11 % 4],
+                boss ? coat : Trousers[seed / 37 % Trousers.Length],
+                Ties[seed / 11 % Ties.Length],
                 coat,
                 wearsTie,
                 boss,
@@ -276,6 +297,105 @@ namespace RivalFirms
             float yaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -65f, 65f);
             float pitch = Mathf.Clamp(-Mathf.Asin(local.y) * Mathf.Rad2Deg, -35f, 35f);
             head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.Euler(pitch, yaw, 0f), weight);
+        }
+
+        /// <summary>Added on top of a standing pose: a proud bounce, or a slump.</summary>
+        public void AddMood(Mood mood, float t)
+        {
+            switch (mood)
+            {
+                case Mood.Happy:
+                    Lift(Mathf.Abs(Mathf.Sin(t * 3.1f)) * 0.022f);
+                    torso.localRotation *= Quaternion.Euler(-3f, Mathf.Sin(t * 1.55f) * 5f, Mathf.Sin(t * 3.1f) * 1.6f);
+                    head.localRotation *= Quaternion.Euler(-5f, Mathf.Sin(t * 0.9f) * 9f, Mathf.Sin(t * 3.1f) * 3f);
+                    break;
+                case Mood.Sad:
+                    torso.localRotation *= Quaternion.Euler(10f + Mathf.Sin(t * 1.1f) * 1.2f, 0f, 0f);
+                    armUpperL.localRotation = Quaternion.Euler(-13f, 0f, -3f);
+                    armUpperR.localRotation = Quaternion.Euler(-13f, 0f, 3f);
+                    armLowerL.localRotation = armLowerR.localRotation = Quaternion.Euler(-4f, 0f, 0f);
+                    head.localRotation *= Quaternion.Euler(9f, Mathf.Sin(t * 0.8f) * 11f, 0f);
+                    break;
+            }
+        }
+
+        /// <summary>Signs that use the whole body. <paramref name="weight"/> eases them in and out.</summary>
+        public void AddEmote(HandEmoteType emote, float t, float weight)
+        {
+            float w = Mathf.SmoothStep(0f, 1f, weight);
+            switch (emote)
+            {
+                case HandEmoteType.Cheer:
+                {
+                    float hop = Mathf.Abs(Mathf.Sin(t * 6.2f)) * w;
+                    Lift(hop * 0.15f);
+                    Tuck(hop * 0.5f, hop * 0.5f);
+                    PointArm(true, At(-0.38f, 2.35f, 0.08f + Mathf.Sin(t * 12.4f) * 0.16f), w);
+                    PointArm(false, At(0.38f, 2.35f, 0.08f - Mathf.Sin(t * 12.4f) * 0.16f), w);
+                    head.localRotation *= Quaternion.Euler(-14f * w, 0f, 0f);
+                    break;
+                }
+
+                case HandEmoteType.Clap:
+                {
+                    float gap = 0.035f + 0.13f * Mathf.Abs(Mathf.Sin(t * 8.5f));
+                    ReachArm(true, At(-gap, 1.24f, 0.34f), w);
+                    ReachArm(false, At(gap, 1.24f, 0.34f), w);
+                    torso.localRotation *= Quaternion.Euler(3f * w, Mathf.Sin(t * 2.1f) * 6f * w, 0f);
+                    break;
+                }
+
+                case HandEmoteType.Dance:
+                {
+                    float beat = Mathf.Sin(t * 6.4f);
+                    bool leftUp = Mathf.Repeat(t * 6.4f, Mathf.PI * 8f) < Mathf.PI * 4f;
+                    float side = leftUp ? -1f : 1f;
+                    Lift(Mathf.Abs(beat) * 0.045f * w);
+                    Tuck(Mathf.Max(0f, beat) * 0.75f * w, Mathf.Max(0f, -beat) * 0.75f * w);
+                    torso.localRotation *= Quaternion.Euler(0f, beat * 15f * w, beat * 7f * w);
+                    PointArm(leftUp, At(side * (0.62f + beat * 0.10f), 2.05f + beat * 0.16f, 0.30f), w);
+                    ReachArm(!leftUp, At(-side * 0.27f, 0.98f, 0.10f), w);
+                    head.localRotation *= Quaternion.Euler(0f, side * 14f * w, -beat * 9f * w);
+                    break;
+                }
+
+                case HandEmoteType.Cry:
+                {
+                    float sob = Mathf.Sin(t * 15f) * 1.5f;
+                    torso.localRotation *= Quaternion.Euler((15f + sob) * w, 0f, 0f);
+                    head.localRotation *= Quaternion.Euler((15f + sob) * w, Mathf.Sin(t * 2.2f) * 6f * w, 0f);
+                    float rub = Mathf.Sin(t * 7f) * 0.012f;
+                    ReachArm(true, head.TransformPoint(new Vector3(-0.115f + rub, 0.09f, 0.255f)), w);
+                    ReachArm(false, head.TransformPoint(new Vector3(0.115f - rub, 0.09f, 0.255f)), w);
+                    break;
+                }
+
+                case HandEmoteType.Facepalm:
+                {
+                    torso.localRotation *= Quaternion.Euler(7f * w, 0f, 0f);
+                    head.localRotation *= Quaternion.Euler(13f * w, Mathf.Sin(t * 3.4f) * 11f * w, 0f);
+                    ReachArm(false, head.TransformPoint(new Vector3(0.075f, 0.09f, 0.255f)), w);
+                    break;
+                }
+            }
+        }
+
+        private Vector3 At(float x, float y, float z)
+        {
+            return transform.TransformPoint(new Vector3(x, y, z));
+        }
+
+        private void Lift(float metres)
+        {
+            transform.localPosition += Vector3.up * metres;
+        }
+
+        private void Tuck(float left, float right)
+        {
+            legUpperL.localRotation *= Quaternion.Euler(-34f * left, 0f, 0f);
+            legLowerL.localRotation *= Quaternion.Euler(58f * left, 0f, 0f);
+            legUpperR.localRotation *= Quaternion.Euler(-34f * right, 0f, 0f);
+            legLowerR.localRotation *= Quaternion.Euler(58f * right, 0f, 0f);
         }
 
         public void SetPointing(bool left, bool right)

@@ -26,6 +26,8 @@ namespace RivalFirms
         public static readonly string[] Hired = { "My first crime! I won't let you down.", "I've trained my whole life for this.", "What's the dental plan for criminals?" };
         public static readonly string[] Fired = { "{0}, clean out your desk.", "{0}, you're an Intern now.", "{0}, here's your broom." };
         public static readonly string[] Star = { "I want to thank my spreadsheet.", "It should have been me.", "Clap, everyone. Clap." };
+        public static readonly string[] Won = { "Drinks on the company!", "I'm buying a boat.", "Is this going on my CV?", "I did nothing and I'd do it again." };
+        public static readonly string[] Lost = { "I blame marketing.", "We have marketing?", "At least I kept the stapler.", "My mum was right.", "Are you hiring?" };
         public static readonly string[] Poor = { "We're doomed.", "Can we sell the chairs?", "I blame the weather." };
         public static readonly string[] Rich = { "Bonus time!", "I'm a genius.", "Told you so." };
         public static readonly string[] BuyTip = { "{0} is going up. Buy it!", "Get {0} now!", "My gut says {0}." };
@@ -43,6 +45,7 @@ namespace RivalFirms
                 Deed.SpikedCoffee => Pick("{0} put something in the coffee!", "Don't drink it. {0} touched it."),
                 Deed.PlantedEmail => Pick("{0} plugged something into a PC!", "{0} planted that email!"),
                 Deed.Bonked => Pick("{0} bonked somebody!", "{0} has a mallet and I've seen it swing."),
+                Deed.DraggedBody => Pick("{0} was dragging somebody!", "Ask {0} what's in the cupboard."),
                 Deed.UsedPhone => Pick("{0} was whispering to a second phone.", "Who does {0} keep texting?"),
                 Deed.HeldContraband => Pick("Why was {0} holding that?", "{0} is carrying something they shouldn't."),
                 Deed.CookedBooks => Pick("{0} spends a lot of time at the printer.", "{0}'s numbers smell funny."),

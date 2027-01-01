@@ -22,7 +22,8 @@ namespace RivalFirms
         VisitorPass = 11,
         CoffeeSpiker = 12,
         SpyCamera = 13,
-        Wrench = 14
+        Wrench = 14,
+        Cigarettes = 15
     }
 
     /// <summary>
@@ -30,6 +31,17 @@ namespace RivalFirms
     /// </summary>
     public static class ItemMetadata
     {
+        /// <summary>
+        /// Tools with no honest use. A lighter isn't one of them: half the office smokes.
+        /// </summary>
+        public static bool IsSabotageTool(ItemType item)
+        {
+            return item == ItemType.WireCutters
+                || item == ItemType.FakeEmailUsb
+                || (item == ItemType.BonkMallet && !DayEventManager.Is(DayEvent.BonkDay))
+                || item == ItemType.CoffeeSpiker;
+        }
+
         public static string GetDisplayName(ItemType item)
         {
             return item switch
@@ -46,8 +58,9 @@ namespace RivalFirms
                 ItemType.BonkMallet => "Bonk Mallet",
                 ItemType.VisitorPass => "Visitor Keycard",
                 ItemType.CoffeeSpiker => "Coffee Spiker",
-                ItemType.SpyCamera => "Boss Spy Camera",
+                ItemType.SpyCamera => "Spy Camera",
                 ItemType.Wrench => "Wrench",
+                ItemType.Cigarettes => "Cigarettes",
                 _ => "Empty"
             };
         }
@@ -66,6 +79,7 @@ namespace RivalFirms
                 ItemType.VisitorPass => true,
                 ItemType.CoffeeSpiker => true,
                 ItemType.SpyCamera => true,
+                ItemType.Cigarettes => true,
                 _ => false
             };
         }

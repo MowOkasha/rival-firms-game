@@ -251,9 +251,9 @@ namespace RivalFirms
                 (people.Count > 0 ? people[0] : staff[0]).role = FirmRole.Boss;
             }
 
-            if (staff.Count > 1 && staff.All(p => p.role != FirmRole.ITHacker))
+            if (staff.Count > 1 && staff.Count(p => p.role == FirmRole.ITHacker) < NetworkedPlayerController.ITNeeded(staff.Count))
             {
-                NetworkedPlayerController spare = staff.Where(p => p.role != FirmRole.Boss).OrderByDescending(p => p.isBot).FirstOrDefault();
+                NetworkedPlayerController spare = staff.Where(p => p.role == FirmRole.Analyst).OrderByDescending(p => p.isBot).FirstOrDefault();
                 if (spare != null)
                 {
                     spare.role = FirmRole.ITHacker;

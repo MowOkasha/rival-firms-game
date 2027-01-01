@@ -16,7 +16,12 @@ namespace RivalFirms
         ThumbsDown = 6,
         Shhh = 7,
         MiddleFinger = 8,
-        Point = 9
+        Point = 9,
+        Cheer = 10,
+        Clap = 11,
+        Dance = 12,
+        Cry = 13,
+        Facepalm = 14
     }
 
     /// <summary>
@@ -34,8 +39,40 @@ namespace RivalFirms
             HandEmoteType.ThumbsUp,
             HandEmoteType.ThumbsDown,
             HandEmoteType.Shhh,
-            HandEmoteType.MiddleFinger
+            HandEmoteType.MiddleFinger,
+            HandEmoteType.Cheer,
+            HandEmoteType.Clap,
+            HandEmoteType.Dance,
+            HandEmoteType.Cry,
+            HandEmoteType.Facepalm
         };
+
+        /// <summary>Signs acted out with both arms and the whole body instead of one detailed hand.</summary>
+        public static readonly HandEmoteType[] WholeBody =
+        {
+            HandEmoteType.Cheer, HandEmoteType.Clap, HandEmoteType.Dance, HandEmoteType.Cry, HandEmoteType.Facepalm
+        };
+
+        public static bool IsWholeBody(HandEmoteType emote) => emote >= HandEmoteType.Cheer && emote <= HandEmoteType.Facepalm;
+
+        /// <summary>The face that goes with a sign, or null to leave it alone.</summary>
+        public static Mood? FaceFor(HandEmoteType emote)
+        {
+            switch (emote)
+            {
+                case HandEmoteType.Cheer:
+                case HandEmoteType.Clap:
+                case HandEmoteType.Dance:
+                case HandEmoteType.ThumbsUp:
+                case HandEmoteType.NyseMoon:
+                    return Mood.Happy;
+                case HandEmoteType.Cry:
+                case HandEmoteType.Facepalm:
+                    return Mood.Sad;
+                default:
+                    return null;
+            }
+        }
 
         public static string GetDisplayName(HandEmoteType emote)
         {
@@ -50,6 +87,11 @@ namespace RivalFirms
                 case HandEmoteType.Shhh:         return "Shhh!";
                 case HandEmoteType.MiddleFinger: return "The Bird";
                 case HandEmoteType.Point:        return "Point";
+                case HandEmoteType.Cheer:        return "Cheer";
+                case HandEmoteType.Clap:         return "Clap";
+                case HandEmoteType.Dance:        return "Dance";
+                case HandEmoteType.Cry:          return "Cry";
+                case HandEmoteType.Facepalm:     return "Facepalm";
                 default:                         return "None";
             }
         }
@@ -69,6 +111,13 @@ namespace RivalFirms
                 case HandEmoteType.Shhh:
                 case HandEmoteType.MiddleFinger:
                     return "COMEDY";
+
+                case HandEmoteType.Cheer:
+                case HandEmoteType.Clap:
+                case HandEmoteType.Dance:
+                case HandEmoteType.Cry:
+                case HandEmoteType.Facepalm:
+                    return "MOOD";
 
                 case HandEmoteType.Point:
                     return "BASIC";
@@ -90,6 +139,7 @@ namespace RivalFirms
                 case HandEmoteType.ThumbsDown:   return "BOO!";
                 case HandEmoteType.Shhh:         return "SHHH...";
                 case HandEmoteType.MiddleFinger: return "[CENSORED]";
+                case HandEmoteType.Cheer:        return "WOOOO!";
                 default:                         return string.Empty;
             }
         }
@@ -107,13 +157,18 @@ namespace RivalFirms
                 case HandEmoteType.Shhh:         return new Color(0.68f, 0.54f, 0.96f, 1f);
                 case HandEmoteType.MiddleFinger: return new Color(0.96f, 0.22f, 0.46f, 1f);
                 case HandEmoteType.Point:        return new Color(0.95f, 0.93f, 0.86f, 1f);
+                case HandEmoteType.Cheer:        return new Color(0.98f, 0.78f, 0.22f, 1f);
+                case HandEmoteType.Clap:         return new Color(0.98f, 0.66f, 0.32f, 1f);
+                case HandEmoteType.Dance:        return new Color(0.93f, 0.46f, 0.82f, 1f);
+                case HandEmoteType.Cry:          return new Color(0.48f, 0.72f, 0.95f, 1f);
+                case HandEmoteType.Facepalm:     return new Color(0.70f, 0.70f, 0.74f, 1f);
                 default:                         return Color.white;
             }
         }
 
         public static float GetDuration(HandEmoteType emote)
         {
-            return emote == HandEmoteType.None ? 0f : 2.6f;
+            return emote == HandEmoteType.None ? 0f : emote == HandEmoteType.Dance ? 4.2f : IsWholeBody(emote) ? 3.2f : 2.6f;
         }
     }
 }

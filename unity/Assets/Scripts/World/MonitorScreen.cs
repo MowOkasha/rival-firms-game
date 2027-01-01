@@ -29,6 +29,8 @@ namespace RivalFirms
         [Tooltip("Extra monitors on the same desk. They show market charts.")]
         [SerializeField] public Renderer[] sideScreens = new Renderer[0];
 
+        [System.NonSerialized] public DeskTerminalInteractable desk;
+
         private MaterialPropertyBlock _block;
         private Texture _shownMain;
         private Texture _shownSide;
@@ -110,7 +112,9 @@ namespace RivalFirms
         private void LateUpdate()
         {
             bool powerCut = FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(ownerFirm);
+            bool broken = desk != null && desk.trouble != DeskTrouble.None;
             Texture main = powerCut ? Texture2D.blackTexture
+                : broken ? MonitorFeeds.TroubleTexture(desk.trouble)
                 : (_liveTexture != null ? _liveTexture : MonitorFeeds.GetIdleTexture(kind, ownerFirm));
             Show(mainScreen, main, ref _shownMain);
 

@@ -77,7 +77,7 @@ namespace RivalFirms
                 return false;
             }
 
-            return interactor.role == FirmRole.ITHacker || interactor.role == FirmRole.Boss;
+            return HackSessionController.CanHelpIT(interactor);
         }
 
         public string GetInteractionPrompt(NetworkedPlayerController interactor)

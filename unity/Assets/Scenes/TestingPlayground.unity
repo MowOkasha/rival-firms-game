@@ -12826,7 +12826,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  workdayDuration: 180
+  workdayDuration: 300
   boardroomDuration: 45
   firmABoardroomSeats:
   - {fileID: 429874552}
@@ -12867,11 +12867,11 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   ambientTickInterval: 4
-  minEventInterval: 45
-  maxEventInterval: 60
-  minTipLeadTime: 30
-  maxTipLeadTime: 45
-  minEventSwingPercent: 0.35
+  minEventInterval: 30
+  maxEventInterval: 42
+  minTipLeadTime: 50
+  maxTipLeadTime: 65
+  minEventSwingPercent: 0.12
   maxEventSwingPercent: 0.5
 --- !u!114 &1124662970
 MonoBehaviour:

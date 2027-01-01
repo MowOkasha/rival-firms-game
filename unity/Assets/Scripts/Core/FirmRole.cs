@@ -24,6 +24,15 @@ namespace RivalFirms
         MatchOver = 3
     }
 
+    /// <summary>How the match ended for one player.</summary>
+    public enum MatchResult : byte
+    {
+        None = 0,
+        Won = 1,
+        Lost = 2,
+        Tied = 3
+    }
+
     /// <summary>
     /// How a match concluded.
     /// </summary>

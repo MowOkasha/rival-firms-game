@@ -14,7 +14,7 @@ namespace RivalFirms
     {
         private const int WheelTexSize = 256;
         private const int HubTexSize = 128;
-        private const int SliceCount = 9;
+        private const int SliceCount = 14;
         private const float SliceAngleDeg = 360f / SliceCount;
         private const float HalfSliceAngleDeg = SliceAngleDeg * 0.5f;
         private const float CenterDeadzonePx = 36f;
@@ -115,7 +115,7 @@ namespace RivalFirms
             }
 
             Keyboard keyboard = Keyboard.current;
-            if (keyboard == null)
+            if (keyboard == null || TalkBox.IsTyping)
             {
                 return;
             }
@@ -321,7 +321,7 @@ namespace RivalFirms
             int count = Mathf.Min(SliceCount, wheelOrder.Count);
             float centerX = Screen.width * 0.5f;
             float centerY = Screen.height * 0.5f;
-            float wheelSize = Mathf.Clamp(Mathf.Min(Screen.width, Screen.height) * 0.62f, 410f, 540f);
+            float wheelSize = Mathf.Clamp(Mathf.Min(Screen.width, Screen.height) * 0.80f, 560f, 780f);
             float wheelRadius = wheelSize * 0.5f;
             Rect wheelRect = new Rect(centerX - wheelRadius, centerY - wheelRadius, wheelSize, wheelSize);
 

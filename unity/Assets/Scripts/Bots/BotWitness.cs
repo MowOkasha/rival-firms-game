@@ -17,7 +17,8 @@ namespace RivalFirms
         HeldContraband,
         Trespassed,
         NearTrouble,
-        WasAccused
+        WasAccused,
+        DraggedBody
     }
 
     /// <summary>
@@ -33,6 +34,7 @@ namespace RivalFirms
                 return;
             }
 
+            CaseFile.Saw(actor, deed);
             BotManager.Log($"* {actor.displayName} ({actor.firmId}) {deed}{(victim != null ? " " + victim.displayName : string.Empty)}");
             if (deed == Deed.Bonked && victim != null)
             {

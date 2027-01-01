@@ -51,10 +51,21 @@ namespace RivalFirms
         /// <summary>Where the detailed sign hand needs the arm to end, while a sign other than pointing is showing.</summary>
         public bool TryGetSignWrist(out Vector3 wrist)
         {
-            bool showing = _rigBuilt && _popProgress > 0.25f && _displayedEmote != HandEmoteType.None && _displayedEmote != HandEmoteType.Point;
+            bool showing = _rigBuilt && _popProgress > 0.25f && _displayedEmote != HandEmoteType.None && _displayedEmote != HandEmoteType.Point && !HandEmoteMetadata.IsWholeBody(_displayedEmote);
             wrist = showing ? _forearmCuff.position : default;
             return showing;
         }
+
+        /// <summary>The sign on show, how long it has run and how far it has eased in (0 to 1).</summary>
+        public bool TryGetShown(out HandEmoteType emote, out float elapsed, out float weight)
+        {
+            emote = _displayedEmote;
+            elapsed = _emoteElapsed;
+            weight = _popProgress;
+            return _rigBuilt && _popProgress > 0f && _displayedEmote != HandEmoteType.None;
+        }
+
+        private static readonly Vector3 RigOutsideLocalPosition = new Vector3(-0.30f, -0.26f, 0.36f);
 
         /// <summary>
         /// Raised locally on all clients when a non-None emote begins or retriggers on this player.
@@ -177,6 +188,16 @@ namespace RivalFirms
                 return;
             }
 
+            if (emote == HandEmoteType.Dance && DayEventManager.Instance != null)
+            {
+                DayEventManager.Instance.ServerNoteDance(GetComponent<NetworkedPlayerController>());
+            }
+
+            if (emote == HandEmoteType.Dance || emote == HandEmoteType.ThumbsUp)
+            {
+                PlayerTasks.Done(GetComponent<NetworkedPlayerController>(), emote == HandEmoteType.Dance ? TaskId.Dance : TaskId.ThumbsUp);
+            }
+
             if (emote == HandEmoteType.Point)
             {
                 _pointTarget = transform.position + transform.forward * 5f + Vector3.up * 1.4f;
@@ -228,7 +249,9 @@ namespace RivalFirms
 
         private void UpdateLocalPointing()
         {
-            bool canPoint = _player != null && _player.CanControlCharacter;
+            // At the end of a match the cursor is free, so pointing follows it.
+            bool onStage = _player != null && _player.IsSeenFromOutside && !NetworkedPlayerController.IsAnyUiModalOpen;
+            bool canPoint = _player != null && (_player.CanControlCharacter || onStage);
             bool held = canPoint && Mouse.current != null && Mouse.current.middleButton.isPressed;
             if (held && !_pointKeyHeld)
             {
@@ -242,11 +265,14 @@ namespace RivalFirms
             }
 
             Transform eye = _player.HeadTransform;
-            Vector3 target = eye.position + eye.forward * MaxPointDistance;
-            foreach (RaycastHit hit in Physics.RaycastAll(eye.position, eye.forward, MaxPointDistance, ~0, QueryTriggerInteraction.Ignore))
+            Ray ray = onStage && Mouse.current != null
+                ? _player.ViewCamera.ScreenPointToRay(Mouse.current.position.ReadValue())
+                : new Ray(eye.position, eye.forward);
+            Vector3 target = ray.GetPoint(MaxPointDistance);
+            foreach (RaycastHit hit in Physics.RaycastAll(ray, MaxPointDistance, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (!hit.transform.IsChildOf(transform)
-                    && (hit.point - eye.position).sqrMagnitude < (target - eye.position).sqrMagnitude)
+                    && (hit.point - ray.origin).sqrMagnitude < (target - ray.origin).sqrMagnitude)
                 {
                     target = hit.point;
                 }
@@ -266,7 +292,7 @@ namespace RivalFirms
 
         private void Update()
         {
-            if (isLocalPlayer)
+            if (isLocalPlayer && NetworkedPlayerController.FilmCamera == null)
             {
                 UpdateLocalPointing();
             }
@@ -347,7 +373,9 @@ namespace RivalFirms
             if (_handRoot != null)
             {
                 // Other players see the whole arm point, so the floating hand is only for your own view.
-                bool armShowsIt = _displayedEmote == HandEmoteType.Point && !isLocalPlayer;
+                bool outside = _player.IsSeenFromOutside;
+                bool armShowsIt = outside && (_displayedEmote == HandEmoteType.Point || HandEmoteMetadata.IsWholeBody(_displayedEmote));
+                _rigRoot.transform.localPosition = outside ? RigOutsideLocalPosition : RigRestLocalPosition;
                 _handRoot.localScale = Vector3.one * (armShowsIt ? 0.0001f : easedScale);
                 ApplyAnimatedPose(_displayedEmote, _emoteElapsed, dt);
             }
@@ -616,6 +644,45 @@ namespace RivalFirms
                     break;
                 }
 
+                // What you see of your own hand for the whole-body signs.
+                case HandEmoteType.Cheer:
+                case HandEmoteType.Dance:
+                {
+                    float pump = Mathf.Abs(Mathf.Sin(t * 6.3f));
+                    float sway = emote == HandEmoteType.Dance ? Mathf.Sin(t * 3.2f) : 0f;
+                    pose.HandOffset = new Vector3(0.03f + sway * 0.12f, 0.05f + pump * 0.12f, 0.05f);
+                    pose.HandEuler = new Vector3(-8f, 12f, -4f - sway * 24f);
+                    pose.ThumbEuler = new Vector3(52f, -48f, 22f);
+                    pose.IndexEuler = new Vector3(emote == HandEmoteType.Dance ? -4f : 112f, 0f, 0f);
+                    pose.MiddleEuler = new Vector3(112f, 0f, 0f);
+                    pose.RingEuler = new Vector3(115f, 0f, 0f);
+                    pose.PinkyEuler = new Vector3(118f, 0f, 0f);
+                    break;
+                }
+
+                case HandEmoteType.Clap:
+                {
+                    float beat = Mathf.Abs(Mathf.Sin(t * 8.5f));
+                    pose.HandOffset = new Vector3(0.28f - beat * 0.16f, 0.03f, 0.04f);
+                    pose.HandEuler = new Vector3(-20f, 84f, 0f);
+                    pose.ThumbEuler = new Vector3(4f, -15f, -30f);
+                    break;
+                }
+
+                case HandEmoteType.Cry:
+                case HandEmoteType.Facepalm:
+                {
+                    float shake = Mathf.Sin(t * (emote == HandEmoteType.Cry ? 14f : 3.4f)) * 0.018f;
+                    pose.HandOffset = new Vector3(0.22f + shake, 0.10f, -0.12f);
+                    pose.HandEuler = new Vector3(8f, 176f, -24f);
+                    pose.ThumbEuler = new Vector3(4f, -15f, -30f);
+                    pose.IndexEuler = new Vector3(8f, 0f, -5f);
+                    pose.MiddleEuler = new Vector3(8f, 0f, 0f);
+                    pose.RingEuler = new Vector3(8f, 0f, 5f);
+                    pose.PinkyEuler = new Vector3(8f, 0f, 10f);
+                    break;
+                }
+
                 default:
                     break;
             }
@@ -631,7 +698,7 @@ namespace RivalFirms
             }
 
             // Keep first-person view crisp for the local player; show the world-space callout to everyone across the hall.
-            if (isLocalPlayer)
+            if (!_player.IsSeenFromOutside || VictoryStage.IsShowing)
             {
                 _calloutRenderer.enabled = false;
                 return;
@@ -720,7 +787,7 @@ namespace RivalFirms
             _rigRoot = new GameObject(RigObjectName);
             _rigRoot.transform.SetParent(head, false);
             // Within arm's reach of the body on everyone else's screen.
-            _rigRoot.transform.localPosition = isLocalPlayer ? RigRestLocalPosition : new Vector3(-0.30f, -0.26f, 0.36f);
+            _rigRoot.transform.localPosition = isLocalPlayer ? RigRestLocalPosition : RigOutsideLocalPosition;
             _rigRoot.transform.localRotation = Quaternion.identity;
             _rigRoot.transform.localScale = Vector3.one;
 

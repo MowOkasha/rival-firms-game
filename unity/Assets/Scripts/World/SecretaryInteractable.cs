@@ -68,6 +68,7 @@ namespace RivalFirms
 
             if (guardedFirm != FirmId.None && player.firmId == guardedFirm)
             {
+                PlayerTasks.Done(player, TaskId.GreetReception);
                 if (player.connectionToClient != null)
                 {
                     player.TargetTradeFeedback(

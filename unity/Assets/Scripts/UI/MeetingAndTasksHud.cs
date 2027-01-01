@@ -8,8 +8,6 @@ namespace RivalFirms
     /// </summary>
     public class MeetingAndTasksHud : MonoBehaviour
     {
-        private const float PodiumReach = 1.9f;
-
         private float _tick;
         private int _lastDone;
 
@@ -21,7 +19,7 @@ namespace RivalFirms
             host.AddComponent<MeetingAndTasksHud>();
         }
 
-        private static bool CanUseKeys(NetworkedPlayerController local) => local != null && local.IsCursorLocked && Keyboard.current != null;
+        private static bool CanUseKeys(NetworkedPlayerController local) => local != null && local.IsCursorLocked && Keyboard.current != null && !TalkBox.IsTyping;
 
         private void Update()
         {
@@ -34,7 +32,17 @@ namespace RivalFirms
 
             MeetingSlide slide = meeting.SlideOf(local.firmId);
             Keyboard keys = Keyboard.current;
-            if (slide == MeetingSlide.Vote)
+            if (keys.pKey.wasPressedThisFrame && !meeting.LocalPhotoUp && slide < MeetingSlide.Vote)
+            {
+                local.CmdPresentEvidencePhoto(0);
+            }
+
+            if (keys.oKey.wasPressedThisFrame && local.role != FirmRole.Boss)
+            {
+                meeting.CmdCallForNewBoss();
+            }
+
+            if (MeetingManager.IsVote(slide))
             {
                 if (keys.digit0Key.wasPressedThisFrame)
                 {
@@ -50,21 +58,18 @@ namespace RivalFirms
                     }
                 }
             }
-            else if (AtPodium(local) && slide != MeetingSlide.None && slide < MeetingSlide.Vote && keys.rightArrowKey.wasPressedThisFrame)
+            else if (MeetingManager.IsAtPodium(local) && slide != MeetingSlide.None && slide < MeetingSlide.MoleVote)
             {
-                meeting.CmdNextSlide();
+                // Not the arrow keys: those also walk.
+                if (keys.spaceKey.wasPressedThisFrame)
+                {
+                    meeting.CmdTurnSlide(true);
+                }
+                else if (keys.xKey.wasPressedThisFrame)
+                {
+                    meeting.CmdTurnSlide(false);
+                }
             }
-        }
-
-        private static bool AtPodium(NetworkedPlayerController local)
-        {
-            if (local.role != FirmRole.Boss || MatchLoopManager.Instance == null)
-            {
-                return false;
-            }
-
-            Transform podium = MatchLoopManager.Instance.PodiumSpotOf(local.firmId);
-            return podium != null && (podium.position - local.transform.position).sqrMagnitude < PodiumReach * PodiumReach;
         }
 
         private void OnGUI()
@@ -77,6 +82,12 @@ namespace RivalFirms
             }
 
             MenuGui.Begin();
+            DrawHoldBar(local.HoldProgress);
+            if (match.currentPhase == MatchPhase.Workday)
+            {
+                DrawDragHint(local);
+            }
+
             if (match.currentPhase == MatchPhase.Workday && local.TryGetComponent(out PlayerTasks tasks) && tasks.Count > 0)
             {
                 DrawTasks(tasks);
@@ -85,6 +96,18 @@ namespace RivalFirms
             {
                 DrawMeeting(local);
             }
+        }
+
+        private static void DrawHoldBar(float progress)
+        {
+            if (progress <= 0f)
+            {
+                return;
+            }
+
+            Rect bar = new Rect(MenuGui.Width * 0.5f - 130f, MenuGui.Height * 0.5f + 96f, 260f, 16f);
+            MenuGui.Fill(new Rect(bar.x - 4f, bar.y - 4f, bar.width + 8f, bar.height + 8f), MenuGui.Hex(0x101216, 0.85f), 6f);
+            MenuGui.Fill(new Rect(bar.x, bar.y, bar.width * progress, bar.height), MenuGui.Hex(0xF3D37A), 4f);
         }
 
         // ------------------------------------------------------------------
@@ -107,7 +130,7 @@ namespace RivalFirms
             {
                 TaskId task = tasks.TaskAt(i);
                 bool complete = tasks.IsDone(i);
-                bool secret = task == TaskId.TextRivalBoss;
+                bool secret = PlayerTasks.IsMission(task);
                 done += complete ? 1 : 0;
                 Rect r = new Rect(x, y, width, row);
                 // Raised grey button look, like everything else on these computers.
@@ -173,13 +196,15 @@ namespace RivalFirms
             }
 
             MeetingSlide slide = meeting.SlideOf(local.firmId);
-            if (slide == MeetingSlide.Vote)
+            DrawCoup(meeting, local);
+            DrawPhotoHint(meeting, local, slide);
+            if (MeetingManager.IsVote(slide))
             {
-                DrawVoteCard(meeting);
+                DrawVoteCard(meeting, slide == MeetingSlide.MoleVote);
             }
-            else if (AtPodium(local) && slide != MeetingSlide.None && slide < MeetingSlide.Vote)
+            else if (MeetingManager.IsAtPodium(local) && slide != MeetingSlide.None && slide < MeetingSlide.MoleVote)
             {
-                Hint("Right arrow: next slide");
+                Hint(slide == MeetingSlide.Title ? "Space: next slide" : slide == MeetingSlide.Fails ? "Space: start the votes     X: go back" : "Space: next slide     X: go back", high: true);
             }
             else if (local.role == FirmRole.Boss && slide == MeetingSlide.Title)
             {
@@ -187,26 +212,77 @@ namespace RivalFirms
             }
         }
 
-        private static void Hint(string text)
+        private static void DrawPhotoHint(MeetingManager meeting, NetworkedPlayerController local, MeetingSlide slide)
+        {
+            int photos = EvidencePhotoManager.Instance != null ? EvidencePhotoManager.Instance.CountShowable(local) : 0;
+            if (photos == 0 || slide >= MeetingSlide.Vote || slide == MeetingSlide.None || meeting.LocalPhotoUp)
+            {
+                return;
+            }
+
+            string text = photos == 1 ? "P: show your photo on the TV" : $"P: show a photo on the TV ({photos})";
+            float w = MenuGui.TextWidth(text, 19) + 30f;
+            Rect r = new Rect(MenuGui.Width - w - 24f, MenuGui.Height * 0.5f - 46f, w, 36f);
+            MenuGui.Fill(r, MenuGui.Hex(0xF3C53A), 6f);
+            MenuGui.Text(r, text, 19, MenuGui.Ink, anchor: TextAnchor.MiddleCenter);
+        }
+
+        private static string _dragHint = string.Empty;
+        private static float _nextDragLook;
+
+        /// <summary>What you can do with somebody on the floor.</summary>
+        private static void DrawDragHint(NetworkedPlayerController local)
+        {
+            if (Time.time >= _nextDragLook)
+            {
+                _nextDragLook = Time.time + 0.2f;
+                BonkIdentityController hands = local.GetComponent<BonkIdentityController>();
+                NetworkedPlayerController body = hands.DraggingNetId == 0u ? hands.BodyInReach() : null;
+                _dragHint = hands.DraggingNetId != 0u ? "V: let go     E on a supply cupboard: hide them" : body != null ? $"V: drag {body.EffectiveDisplayName}" : string.Empty;
+            }
+
+            if (_dragHint.Length > 0)
+            {
+                Hint(_dragHint);
+            }
+        }
+
+        private static void DrawCoup(MeetingManager meeting, NetworkedPlayerController local)
+        {
+            int votes = meeting.CoupVotes(local.firmId);
+            int needed = meeting.CoupNeeded(local.firmId);
+            if (needed <= 0 || (local.role == FirmRole.Boss && votes == 0))
+            {
+                return;
+            }
+
+            string text = local.role == FirmRole.Boss ? $"Staff want a new Boss: {votes} of {needed}" : $"O: call for a new Boss ({votes} of {needed})";
+            float w = MenuGui.TextWidth(text, 19) + 30f;
+            Rect r = new Rect(MenuGui.Width - w - 24f, MenuGui.Height * 0.5f, w, 36f);
+            MenuGui.Fill(r, votes > 0 ? MenuGui.Wine : MenuGui.Hex(0x101216, 0.75f), 6f);
+            MenuGui.Text(r, text, 19, Color.white, anchor: TextAnchor.MiddleCenter);
+        }
+
+        private static void Hint(string text, bool high = false)
         {
             float w = MenuGui.TextWidth(text, 22) + 44f;
-            Rect r = new Rect((MenuGui.Width - w) * 0.5f, MenuGui.Height - 250f, w, 44f);
+            Rect r = new Rect((MenuGui.Width - w) * 0.5f, high ? MenuGui.Height * 0.22f : MenuGui.Height - 250f, w, 44f);
             MenuGui.Fill(r, MenuGui.Hex(0x101216, 0.82f), 6f);
             MenuGui.Text(r, text, 22, Color.white, anchor: TextAnchor.MiddleCenter);
         }
 
-        private static void DrawVoteCard(MeetingManager meeting)
+        private static void DrawVoteCard(MeetingManager meeting, bool mole)
         {
             MeetingReport report = meeting.LocalReport;
-            const float width = 430f;
-            const float row = 46f;
+            float width = mole ? 640f : 430f;
+            float row = mole ? 66f : 46f;
             float height = 74f + (report.candidateIds.Length + 1) * (row + 4f) + 12f;
             float x = 26f;
             float y = (MenuGui.Height - height) * 0.5f;
             MenuGui.Fill(new Rect(x + 5f, y + 7f, width, height), new Color(0f, 0f, 0f, 0.4f), 6f);
             MenuGui.Fill(new Rect(x, y, width, height), MenuGui.Paper, 6f);
             MenuGui.Fill(new Rect(x, y, width, 56f), report.firm == FirmId.FirmB ? MenuGui.Wine : MenuGui.Navy, 6f);
-            MenuGui.Text(new Rect(x + 18f, y, width, 56f), "VOTE: WHO'S THE SABOTEUR?", 31, MenuGui.Cream, MenuGui.Face.Display, TextAnchor.MiddleLeft);
+            MenuGui.Text(new Rect(x + 18f, y, width, 56f), mole ? "WHO IS THE DOUBLE AGENT?" : "TOMORROW'S SABOTEUR?", 31, MenuGui.Cream, MenuGui.Face.Display, TextAnchor.MiddleLeft);
             y += 66f;
             for (int i = 0; i <= report.candidateIds.Length; i++)
             {
@@ -216,10 +292,16 @@ namespace RivalFirms
                 MenuGui.Fill(r, mine ? MenuGui.Hex(0xF3D37A) : MenuGui.PaperShade, 4f);
                 MenuGui.Fill(new Rect(r.x + 6f, r.y + 6f, 34f, 34f), MenuGui.Ink, 4f);
                 MenuGui.Text(new Rect(r.x + 6f, r.y + 6f, 34f, 34f), nobody ? "0" : (i + 1).ToString(), 21, Color.white, anchor: TextAnchor.MiddleCenter);
-                MenuGui.Text(new Rect(r.x + 54f, r.y, r.width - 120f, row), nobody ? "Nobody" : report.candidateNames[i], 22, MenuGui.Ink, anchor: TextAnchor.MiddleLeft);
+                string clue = mole && !nobody ? report.candidateClues[i] : string.Empty;
+                bool clean = mole && !nobody && clue.Length == 0;
+                MenuGui.Text(new Rect(r.x + 54f, r.y, r.width - 120f, mole && !nobody ? 34f : row), nobody ? "Nobody" : report.candidateNames[i], 22, clean ? MenuGui.InkSoft : MenuGui.Ink, anchor: TextAnchor.MiddleLeft);
+                if (mole && !nobody)
+                {
+                    MenuGui.Text(new Rect(r.x + 54f, r.y + 30f, r.width - 64f, 34f), clean ? "No evidence. Can't be fired today." : clue, 16, clean ? MenuGui.InkSoft : MenuGui.Wine, anchor: TextAnchor.UpperLeft, wrap: true);
+                }
                 if (mine)
                 {
-                    MenuGui.Text(new Rect(r.x, r.y, r.width - 12f, row), "Your vote", 16, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
+                    MenuGui.Text(new Rect(r.x, r.y, r.width - 12f, mole ? 34f : row), "Your vote", 16, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
                 }
 
                 y += row + 4f;

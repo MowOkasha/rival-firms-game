@@ -66,7 +66,7 @@ namespace RivalFirms
                 AnswerOffer();
             }
 
-            if (Job == FirmRole.Boss && Market != null && Market.CanAttemptHostileTakeover(Mine))
+            if (Job == FirmRole.Boss && Market != null && Market.ServerFirmSeesRival(Mine) && Market.CanAttemptHostileTakeover(Mine))
             {
                 Say("I'm buying your whole company!");
                 Match.ServerTryHostileTakeover(Mine, out _);
@@ -92,9 +92,27 @@ namespace RivalFirms
                 EmptyHand();
             }
 
+            JoinTheDance();
             NoticeTrouble();
             NoticeIntruders();
             NoticePointing();
+        }
+
+        private bool _heardAlarm;
+
+        private void JoinTheDance()
+        {
+            bool ringing = DayEventManager.AlarmLeft > 0f;
+            if (ringing && !_heardAlarm && Random.value < 0.85f)
+            {
+                StartCoroutine(Later(Random.Range(0.8f, 4.5f), () =>
+                {
+                    Body.StandUp();
+                    _hands.ServerPerformEmote(HandEmoteType.Dance);
+                }));
+            }
+
+            _heardAlarm = ringing;
         }
 
         private void NoticeTrouble()
@@ -349,6 +367,38 @@ namespace RivalFirms
         // The daily meeting
         // ------------------------------------------------------------------
 
+        private static float _nextStageLine;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _nextStageLine = 0f;
+        }
+
+        /// <summary>On the results stage: show off or sulk until the next match.</summary>
+        private IEnumerator AfterTheMatch()
+        {
+            yield return Random.Range(0.5f, 2.2f);
+            while (_phase == MatchPhase.MatchOver)
+            {
+                HandEmoteType[] moves = Me.matchResult switch
+                {
+                    MatchResult.Won => new[] { HandEmoteType.Cheer, HandEmoteType.Cheer, HandEmoteType.Dance, HandEmoteType.Dance, HandEmoteType.Clap, HandEmoteType.NyseMoon, HandEmoteType.ThumbsUp },
+                    MatchResult.Lost => new[] { HandEmoteType.Cry, HandEmoteType.Cry, HandEmoteType.Facepalm, HandEmoteType.Facepalm, HandEmoteType.ThumbsDown, HandEmoteType.Clap, HandEmoteType.MiddleFinger },
+                    _ => new[] { HandEmoteType.Clap, HandEmoteType.Facepalm, HandEmoteType.ThumbsUp }
+                };
+                _hands.ServerPerformEmote(moves[Random.Range(0, moves.Length)]);
+                if (Random.value < 0.4f && Now > _nextStageLine)
+                {
+                    // One at a time, so the speech bubbles never pile up.
+                    _nextStageLine = Now + 4.5f;
+                    Say(BotLines.Pick(Me.matchResult == MatchResult.Won ? BotLines.Won : BotLines.Lost));
+                }
+
+                yield return Random.Range(3.4f, 7f);
+            }
+        }
+
         private IEnumerator Meeting()
         {
             MeetingManager meeting = MeetingManager.Instance;
@@ -368,18 +418,19 @@ namespace RivalFirms
                 {
                     last = slide;
                     yield return Random.Range(0.6f, 2.6f);
-                    if (slide == MeetingSlide.Vote)
+                    if (MeetingManager.IsVote(slide))
                     {
+                        voted = false;
                         voteAt = Now + Random.Range(1.5f, 7.5f);
                     }
 
                     OnSlide(slide, meeting);
                 }
 
-                if (slide == MeetingSlide.Vote && !voted && Now > voteAt)
+                if (MeetingManager.IsVote(slide) && !voted && Now > voteAt)
                 {
                     voted = true;
-                    Vote(meeting);
+                    Vote(meeting, slide == MeetingSlide.MoleVote);
                 }
 
                 yield return 0.25f;
@@ -394,6 +445,10 @@ namespace RivalFirms
                 case MeetingSlide.Title when Job == FirmRole.Boss:
                     Say(BotLines.Pick("Sit down. This won't take long.", "Good evening, team. And the spy.", "Welcome to the synergy hour."));
                     BuyThings();
+                    break;
+                case MeetingSlide.Money when Job != FirmRole.Boss && report.endWorth < report.startWorth * 0.85f && BossOf(Mine) is NetworkedPlayerController boss && boss.isBot && Random.value < 0.5f:
+                    meeting.ServerCallForNewBoss(Me);
+                    Say(BotLines.Pick("New Boss! New Boss!", "I could do that job asleep.", "Who voted for this clown?"));
                     break;
                 case MeetingSlide.Money when Random.value < 0.5f:
                     Say(BotLines.Pick(report.endWorth >= report.startWorth ? BotLines.Rich : BotLines.Poor));
@@ -411,8 +466,8 @@ namespace RivalFirms
 
                     break;
                 case MeetingSlide.Fails:
-                case MeetingSlide.Vote:
-                    if (Job == FirmRole.Boss && slide == MeetingSlide.Fails)
+                case MeetingSlide.MoleVote:
+                    if (slide == MeetingSlide.Fails && !IsMole)
                     {
                         ShowPhotos();
                     }
@@ -438,7 +493,7 @@ namespace RivalFirms
             }
         }
 
-        private void Vote(MeetingManager meeting)
+        private void Vote(MeetingManager meeting, bool mole)
         {
             if (!meeting.ServerTryGetReport(Mine, out MeetingReport report) || report.candidateIds == null)
             {
@@ -446,12 +501,16 @@ namespace RivalFirms
             }
 
             uint choice = 0u;
-            if (IsMole)
+            if (mole)
             {
-                // A mole wants the kit more than anybody.
+                choice = TryPickCulprit(34f, out NetworkedPlayerController culprit, out _) && report.candidateIds.Contains(culprit.netId) && CaseFile.Against(culprit.netId).Length > 0 ? culprit.netId : 0u;
+            }
+            else if (IsMole)
+            {
+                // A mole wants the tools more than anybody.
                 choice = report.candidateIds.Contains(Me.netId) ? Me.netId : report.candidateIds.OrderByDescending(id => Senses.SuspicionOf(id)).FirstOrDefault();
             }
-            else if (Cash >= FirmSystemsManager.SaboteurKitCost + 500f && report.candidateIds.Length > 0)
+            else if (report.candidateIds.Length > 0)
             {
                 // Somebody it trusts, with a soft spot for itself.
                 choice = report.candidateIds
@@ -496,11 +555,13 @@ namespace RivalFirms
                 return;
             }
 
-            foreach (EvidencePhoto photo in photos.Photos.Where(p => p.ownerFirm == Mine && p.isGuiltyEvidence && p.isSubmittedToBoss && !p.isPresentedInBoardroom).ToList())
+            // Nobody photographs themselves into trouble.
+            foreach (EvidencePhoto photo in photos.Photos.Where(p => p.isGuiltyEvidence && p.suspectNetId != Me.netId && EvidencePhotoManager.MayShow(p, Me)).ToList())
             {
-                if (photo.suspectActualFirm != Mine && photos.ServerPresentPhotoInBoardroom(Me, photo.photoId, out _))
+                if (photos.ServerPresentPhoto(Me, photo.photoId, out _))
                 {
-                    Say($"Look who we caught! {photo.suspectName}!");
+                    Say(photo.suspectActualFirm == Mine ? $"Care to explain this, {photo.suspectName}?" : $"Look who we caught! {photo.suspectName}!");
+                    BotManager.Log($"* {Me.displayName} ({Mine}) showed a photo of {photo.suspectName}");
                     return;
                 }
             }

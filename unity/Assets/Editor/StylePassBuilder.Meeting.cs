@@ -161,6 +161,12 @@ namespace RivalFirms.Editor
                 match.gameObject.AddComponent<MeetingManager>();
                 EditorUtility.SetDirty(match.gameObject);
             }
+
+            if (match != null && match.GetComponent<DayEventManager>() == null)
+            {
+                match.gameObject.AddComponent<DayEventManager>();
+                EditorUtility.SetDirty(match.gameObject);
+            }
         }
 
         /// <summary>For scenes that don't get the full style pass.</summary>

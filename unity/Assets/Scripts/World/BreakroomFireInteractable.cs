@@ -10,7 +10,7 @@ namespace RivalFirms
     /// Supports igniting fires with a Lighter, extinguishing with a Fire Extinguisher,
     /// and drinking Breakroom Coffee (with Premium Espresso speed buff or spiked slowdown).
     /// </summary>
-    public class BreakroomFireInteractable : NetworkBehaviour, IInteractable
+    public class BreakroomFireInteractable : NetworkBehaviour, IHoldInteractable
     {
         private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorPropertyId = Shader.PropertyToID("_EmissionColor");
@@ -79,6 +79,11 @@ namespace RivalFirms
             {
                 _fireLight.intensity = 2.6f + pulse * 4.5f;
             }
+        }
+
+        public float HoldSeconds(NetworkedPlayerController interactor)
+        {
+            return isOnFire && FireVisual.Holds(interactor, ItemType.FireExtinguisher) ? FireVisual.PutOutSeconds : 0f;
         }
 
         public bool CanInteract(NetworkedPlayerController interactor)

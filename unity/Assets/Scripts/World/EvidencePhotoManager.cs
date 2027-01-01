@@ -21,6 +21,8 @@ namespace RivalFirms
         public bool isSubmittedToBoss;
         public bool isPresentedInBoardroom;
         public int dayTaken;
+        public uint photographerNetId;
+        public uint suspectNetId;
     }
 
     /// <summary>
@@ -135,6 +137,7 @@ namespace RivalFirms
         public void ServerResetForNewMatch()
         {
             Photos.Clear();
+            _pictures.Clear();
             _nextPhotoId = 1;
             RpcClearLocalThumbnails();
         }
@@ -143,77 +146,6 @@ namespace RivalFirms
         private void RpcClearLocalThumbnails()
         {
             ClearLocalThumbnails();
-        }
-
-        [Server]
-        public bool ServerGiveSpyCamera(NetworkedPlayerController boss, uint targetNetId, out string feedback)
-        {
-            feedback = string.Empty;
-
-            if (boss == null || boss.role != FirmRole.Boss)
-            {
-                feedback = "Only the Firm Boss can hand out the Boss Spy Camera.";
-                return false;
-            }
-
-            if (boss.firmId != FirmId.FirmA && boss.firmId != FirmId.FirmB)
-            {
-                feedback = "You must belong to a firm to issue a Spy Camera.";
-                return false;
-            }
-
-            if (!NetworkServer.spawned.TryGetValue(targetNetId, out NetworkIdentity targetIdentity) || targetIdentity == null)
-            {
-                feedback = "Target employee not found.";
-                return false;
-            }
-
-            NetworkedPlayerController target = targetIdentity.GetComponent<NetworkedPlayerController>();
-            if (target == null)
-            {
-                feedback = "Target is not a valid player.";
-                return false;
-            }
-
-            if (target.firmId != boss.firmId)
-            {
-                feedback = "You can only hand a Boss Spy Camera to someone in your own firm.";
-                return false;
-            }
-
-            if (!target.TryGetComponent(out PlayerInventory targetInventory))
-            {
-                feedback = "Target has no inventory.";
-                return false;
-            }
-
-            if (targetInventory.visibleHandItem == ItemType.SpyCamera
-                || targetInventory.ServerGetHiddenPocketItem() == ItemType.SpyCamera)
-            {
-                string label = target == boss ? "You already have" : $"{target.displayName} already has";
-                feedback = $"{label} a Boss Spy Camera.";
-                return false;
-            }
-
-            if (!targetInventory.ServerGiveItem(ItemType.SpyCamera))
-            {
-                string label = target == boss ? "Your" : $"{target.displayName}'s";
-                feedback = $"{label} hands and hidden pocket are full — drop an item first.";
-                return false;
-            }
-
-            if (target != boss && target.connectionToClient != null)
-            {
-                target.TargetTradeFeedback(
-                    target.connectionToClient,
-                    true,
-                    "Your Boss handed you a Boss Spy Camera! Press [F / LMB / R] to snap saboteurs red-handed.");
-            }
-
-            feedback = target == boss
-                ? "Equipped Boss Spy Camera! Press [F / LMB / R] to snap evidence."
-                : $"Handed Boss Spy Camera to {target.displayName}!";
-            return true;
         }
 
         // ------------------------------------------------------------------
@@ -324,7 +256,9 @@ namespace RivalFirms
                 isGuiltyEvidence = bestIsGuilty,
                 isSubmittedToBoss = photographer.role == FirmRole.Boss,
                 isPresentedInBoardroom = false,
-                dayTaken = dayNumber
+                dayTaken = dayNumber,
+                photographerNetId = photographer.netId,
+                suspectNetId = bestTarget.netId
             };
 
             Photos.Add(createdPhoto);
@@ -332,8 +266,8 @@ namespace RivalFirms
             if (bestIsGuilty)
             {
                 string submitHint = createdPhoto.isSubmittedToBoss
-                    ? "Raise it in the Boardroom stand-up to fine the rival firm $7,500!"
-                    : "Hand it to your Boss ([E] near Boss or in Boardroom) to fine the rival firm!";
+                    ? "Press P in the meeting to show everybody!"
+                    : "Press P in the meeting to show everybody!";
                 feedback = $"EVIDENCE CAPTURED! {suspectLabel}: {bestOffense} {submitHint}";
             }
             else
@@ -418,75 +352,106 @@ namespace RivalFirms
             return true;
         }
 
+        // ------------------------------------------------------------------
+        // Showing a photo to the whole meeting
+        // ------------------------------------------------------------------
+
+        public const int MaxPictureBytes = 48 * 1024;
+        public const int PictureWidth = 400;
+        public const int PictureHeight = 250;
+
+        // Host only. What the photographer's camera really saw, kept until somebody shows it.
+        private readonly Dictionary<int, byte[]> _pictures = new Dictionary<int, byte[]>();
+
         [Server]
-        public bool ServerPresentPhotoInBoardroom(NetworkedPlayerController boss, int photoId, out string feedback)
+        public void ServerKeepPicture(NetworkedPlayerController photographer, int photoId, byte[] jpg)
         {
-            feedback = string.Empty;
-
-            if (boss == null || boss.role != FirmRole.Boss)
+            int index = Photos.FindIndex(p => p.photoId == photoId);
+            if (photographer != null && jpg != null && jpg.Length > 0 && jpg.Length <= MaxPictureBytes && index >= 0 && Photos[index].photographerNetId == photographer.netId)
             {
-                feedback = "Only the Firm Boss can raise Evidence Photos in the Boardroom stand-up.";
-                return false;
+                _pictures[photoId] = jpg;
+            }
+        }
+
+        /// <summary>A photo this person could show now: their own, or any of the firm's if they're the Boss.</summary>
+        public static bool MayShow(EvidencePhoto photo, NetworkedPlayerController player)
+        {
+            return player != null && photo.ownerFirm == player.firmId && !photo.isPresentedInBoardroom
+                && (photo.photographerNetId == player.netId || (player.role == FirmRole.Boss && photo.isSubmittedToBoss));
+        }
+
+        public int CountShowable(NetworkedPlayerController player)
+        {
+            int count = 0;
+            foreach (EvidencePhoto photo in Photos)
+            {
+                count += MayShow(photo, player) ? 1 : 0;
             }
 
-            if (boss.firmId != FirmId.FirmA && boss.firmId != FirmId.FirmB)
-            {
-                feedback = "Invalid firm.";
-                return false;
-            }
+            return count;
+        }
 
-            int foundIndex = -1;
+        /// <summary>Shows the newest photo this person has, guilty ones first.</summary>
+        [Server]
+        public bool ServerShowNext(NetworkedPlayerController player, out string feedback)
+        {
+            int best = -1;
             for (int i = 0; i < Photos.Count; i++)
             {
-                if (Photos[i].photoId == photoId && Photos[i].ownerFirm == boss.firmId)
+                if (MayShow(Photos[i], player) && (best < 0 || Photos[i].isGuiltyEvidence || !Photos[best].isGuiltyEvidence))
                 {
-                    foundIndex = i;
-                    break;
+                    best = i;
                 }
             }
 
-            if (foundIndex < 0)
+            if (best < 0)
             {
-                feedback = "Evidence photo not found for your firm.";
+                feedback = "You have no photos to show.";
                 return false;
             }
 
-            EvidencePhoto photo = Photos[foundIndex];
-            if (!photo.isSubmittedToBoss)
+            return ServerPresentPhoto(player, Photos[best].photoId, out feedback);
+        }
+
+        /// <summary>
+        /// Puts a photo on the meeting TV. A rival's crime costs their firm a fine. A colleague's becomes evidence, so
+        /// they can be voted out.
+        /// </summary>
+        [Server]
+        public bool ServerPresentPhoto(NetworkedPlayerController player, int photoId, out string feedback)
+        {
+            int index = Photos.FindIndex(p => p.photoId == photoId);
+            if (index < 0 || !MayShow(Photos[index], player))
             {
-                feedback = "That photo has not been submitted to the Boss yet.";
+                feedback = "You can't show that photo.";
                 return false;
             }
 
-            if (photo.isPresentedInBoardroom)
+            EvidencePhoto photo = Photos[index];
+            _pictures.TryGetValue(photoId, out byte[] jpg);
+            if (MeetingManager.Instance == null || !MeetingManager.Instance.ServerShowPhoto(player, photo, jpg))
             {
-                feedback = "That evidence photo has already been presented in the Boardroom.";
+                feedback = "Photos can be shown in the meeting, before the vote for tomorrow's Saboteur.";
                 return false;
             }
 
             photo.isPresentedInBoardroom = true;
-            Photos[foundIndex] = photo;
-
+            Photos[index] = photo;
+            _pictures.Remove(photoId);
             if (!photo.isGuiltyEvidence)
             {
-                feedback = $"Raised photo of {photo.suspectName} in stand-up, but HR dismissed it (no crime visible).";
+                feedback = $"Everybody looked at a photo of {photo.suspectName} doing nothing.";
                 return true;
             }
 
-            FirmId offendingFirm = (photo.suspectActualFirm != FirmId.None && photo.suspectActualFirm != boss.firmId)
-                ? photo.suspectActualFirm
-                : (boss.firmId == FirmId.FirmA ? FirmId.FirmB : FirmId.FirmA);
-
-            if (MarketManager.Instance != null)
+            if (photo.suspectActualFirm == player.firmId)
             {
-                MarketManager.Instance.ServerChargeEvidenceFine(
-                    offendingFirm,
-                    EvidenceFineAmount,
-                    photo.suspectName,
-                    photo.offenseSummary);
+                feedback = $"{photo.suspectName} has some explaining to do.";
+                return true;
             }
 
-            feedback = $"CAUGHT ON CAMERA! {FirmNames.Get(offendingFirm)} fined ${EvidenceFineAmount:N0} for {photo.suspectName}!";
+            MarketManager.Instance?.ServerChargeEvidenceFine(photo.suspectActualFirm, EvidenceFineAmount, photo.suspectName, photo.offenseSummary);
+            feedback = $"CAUGHT ON CAMERA! {FirmNames.Get(photo.suspectActualFirm)} fined ${EvidenceFineAmount:N0}!";
             return true;
         }
 
@@ -527,6 +492,12 @@ namespace RivalFirms
             bool isDisguised = targetInv != null && targetInv.disguisedAsFirm != FirmId.None;
 
             bool isOpposingFirm = target.firmId != photographer.firmId;
+            if (target.TryGetComponent(out BonkIdentityController hands) && hands.DraggingNetId != 0u)
+            {
+                offenseSummary = "Caught dragging a body!";
+                return true;
+            }
+
             if (isOpposingFirm)
             {
                 if (isDisguised)
@@ -561,33 +532,9 @@ namespace RivalFirms
             return false;
         }
 
-        private static bool IsOpposingContraband(ItemType item)
-        {
-            return item switch
-            {
-                ItemType.WireCutters => true,
-                ItemType.FakeEmailUsb => true,
-                ItemType.Lighter => true,
-                ItemType.BonkMallet => true,
-                ItemType.CoffeeSpiker => true,
-                ItemType.VisitorPass => true,
-                _ => false
-            };
-        }
+        private static bool IsOpposingContraband(ItemType item) => ItemMetadata.IsSabotageTool(item) || item == ItemType.VisitorPass;
 
-        private static bool IsSameFirmContraband(ItemType item)
-        {
-            return item switch
-            {
-                ItemType.WireCutters => true,
-                ItemType.FakeEmailUsb => true,
-                ItemType.Lighter => true,
-                ItemType.BonkMallet => true,
-                ItemType.CoffeeSpiker => true,
-                ItemType.BurnerPhone => true,
-                _ => false
-            };
-        }
+        private static bool IsSameFirmContraband(ItemType item) => ItemMetadata.IsSabotageTool(item) || item == ItemType.BurnerPhone;
 
         private static bool IsInsideFirmOffice(Vector3 worldPos, FirmId officeFirm)
         {

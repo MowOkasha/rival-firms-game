@@ -46,7 +46,7 @@ namespace RivalFirms.Editor
             new Swatch("MAT_CHR_Sleeve", 0xE9E7E0, 0.06f), new Swatch("MAT_CHR_Pants", 0x25305E, 0.06f),
             new Swatch("MAT_CHR_Tie", 0x0F6B66, 0.20f), new Swatch("MAT_CHR_Jacket", 0x23252C, 0.08f),
             new Swatch("MAT_CHR_Belt", 0x2B2521, 0.25f), new Swatch("MAT_CHR_Buckle", 0x9A9C9E, 0.55f, 0.6f),
-            new Swatch("MAT_CHR_Shoe", 0x4A3022, 0.30f),
+            new Swatch("MAT_CHR_Shoe", 0x4A3022, 0.30f), new Swatch("MAT_CHR_Tear", 0x8CC4EE, 0.70f),
 
             // New props
             new Swatch("MAT_STA_DoorWood", 0xA67343, 0.20f), new Swatch("MAT_STA_DoorKick", 0x2C2926, 0.25f),

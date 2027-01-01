@@ -54,6 +54,11 @@ namespace RivalFirms
             transform.localPosition = new Vector3(0f, height, 0f);
         }
 
+        public void SetSize(float size)
+        {
+            _size = size;
+        }
+
         public void SetHidden(bool hidden)
         {
             _hidden = hidden;

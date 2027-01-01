@@ -38,13 +38,13 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Owner Decision:**
 
 ### [Q-003] Real Insider Tip Delivery: Shared vs. Firm-Exclusive Intel
-- **Status:** Open
+- **Status:** Answered
 - **Milestone / System:** Milestone 2 — Stock Market & Insider Email System (`MarketManager`)
 - **Blocking:** No (`MarketManager` currently delivers each scheduled real insider tip to both Firm A and Firm B so both teams have active trading opportunities and solo-host testing always sees live tips)
 - **Question:** Should real scheduled Insider Market Tips be delivered to **both firms** simultaneously (making speed + execution + fake-email disruption the differentiator), or should some/all real tips go to **only one firm** (creating stronger incentive for IT/Hackers to breach the rival inbox to steal tips)?
 - **Context / Doc Reference:** `unity/Assets/Scripts/Market/MarketManager.cs`, `docs/05-market-and-intel.md`.
 - **Proposed Default:** Deliver tips to both firms during Milestone 2 (trading MVP), then consider making a percentage of tips firm-exclusive once IT Hacking / Rival Inbox Breach is implemented in Milestone 3.
-- **Owner Decision:**
+- **Owner Decision:** Firm-exclusive. Each tip or report goes to one firm. Only news goes to both (1 January 2027).
 
 ### [Q-004] Personal Pay: Salary & Employee of the Day
 - **Status:** Open
@@ -65,13 +65,13 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Owner Decision:**
 
 ### [Q-006] Saboteur Kit Lasts One Day
-- **Status:** Open
+- **Status:** Answered
 - **Milestone / System:** Milestone 3 — Boardroom Shop (`FirmSystemsManager`)
 - **Blocking:** No
 - **Question:** Should the $5k Saboteur Kit be bought again every day?
 - **Context / Doc Reference:** `docs/06-economy-and-rules.md` ("the Saboteur for the day").
 - **Proposed Default:** Yes. It expires when the workday ends, and one bought in the Boardroom is for the next day. It is always collected from the Boss Office locker.
-- **Owner Decision:**
+- **Owner Decision:** Replaced by the tool closet: the role lasts one day, and tools are bought one by one (1 January 2027).
 
 ### [Q-007] Voting for the Saboteur
 - **Status:** Open
@@ -80,7 +80,7 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Question:** Should the vote decide the Saboteur, or only advise the Boss?
 - **Context / Doc Reference:** `docs/02-core-loop.md`, `docs/03-roles-and-abilities.md` (the Boss assigns the Saboteur).
 - **Proposed Default:** The vote decides and the firm pays the $5,000 by itself. The Boss's vote counts twice and settles ties, and the Boss can still change the pick in the staff panel afterwards.
-- **Owner Decision:**
+- **Owner Decision:** Still decides, but it's free now. The Boss can change the pick.
 
 ### [Q-008] Daily Task Pay
 - **Status:** Open
@@ -107,4 +107,31 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Question:** Should a bot be allowed to be the Double Agent when people are playing?
 - **Context / Doc Reference:** `docs/10-bots.md`, `docs/03-roles-and-abilities.md`.
 - **Proposed Default:** Yes, with the same odds as anyone. A bot can also be voted Saboteur.
+- **Owner Decision:**
+
+### [Q-011] Which Side a Double Agent Wins With
+- **Status:** Open
+- **Milestone / System:** Results stage (`VictoryStage`)
+- **Blocking:** No
+- **Question:** Does a Double Agent win with the firm they secretly worked for?
+- **Context / Doc Reference:** `docs/03-roles-and-abilities.md` (their objective is helping the other firm win).
+- **Proposed Default:** Yes. They stand on that firm's side, still in their cover firm's clothes.
+- **Owner Decision:**
+
+### [Q-012] How Risky Calls & Puts Should Be
+- **Status:** Open
+- **Milestone / System:** Market (`MarketManager.Options`)
+- **Blocking:** No
+- **Question:** Are the stakes and the 5x payout right with real players?
+- **Context / Doc Reference:** `docs/12-game-summary.md`.
+- **Proposed Default:** Boss only, up to \$25,000 each and \$40,000 in total, 90 seconds, winning at most 1.5 times the stake.
+- **Owner Decision:** Boss only (1 January 2027). Amounts still open.
+
+### [Q-013] Who May Hold Tools From the Closet
+- **Status:** Open
+- **Milestone / System:** Tool closet (`ToolShelfItem`, `BonkIdentityController`)
+- **Blocking:** No
+- **Question:** Should the spy camera also go only to the Saboteur?
+- **Context / Doc Reference:** `docs/12-game-summary.md`.
+- **Proposed Default:** Sabotage tools go to the Saboteur only. The camera can go to anyone, because it is for guarding your own office.
 - **Owner Decision:**

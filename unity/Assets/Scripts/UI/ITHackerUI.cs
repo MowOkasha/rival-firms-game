@@ -219,16 +219,6 @@ namespace RivalFirms
             }
         }
 
-        /// <summary>
-        /// Called via TargetRpc when rival IT clicks "Trace &amp; Kick Hacker".
-        /// Immediately terminates any active breach and closes the terminal.
-        /// </summary>
-        public void ForceKickFromHack()
-        {
-            ShowFeedback(false, "CONNECTION TERMINATED — Rival IT traced and kicked you!");
-            Close(relockCursor: true);
-        }
-
         private static HackSessionController Hack
         {
             get
@@ -645,18 +635,21 @@ namespace RivalFirms
 
             GUILayout.Space(6f);
 
-            // Active Intrusion Alert Banner
+            HackSessionController hack = Hack;
+            if (!_drawingIdle && hack != null && hack.Phase == HackPhase.Defending)
+            {
+                DrawDuel(hack);
+                return;
+            }
+
             if (intrusionAlert)
             {
                 GUILayout.BeginHorizontal(_alertBannerStyle);
-                GUILayout.Label("INTRUSION ALERT: RIVAL HACKER DETECTED IN YOUR NETWORK!", _alertSectionStyle);
+                GUILayout.Label("SOMEBODY IS HACKING US RIGHT NOW!", _alertSectionStyle);
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("TRACE & KICK HACKER", _dangerBtnStyle, GUILayout.Width(190f), GUILayout.Height(30f)))
+                if (GUILayout.Button("DEFEND", _dangerBtnStyle, GUILayout.Width(190f), GUILayout.Height(38f)) && hack != null)
                 {
-                    if (local != null)
-                    {
-                        local.CmdTraceAndKickHacker();
-                    }
+                    hack.CmdStartDefence();
                 }
                 GUILayout.EndHorizontal();
                 GUILayout.Space(6f);
@@ -765,70 +758,30 @@ namespace RivalFirms
             if (phase == HackPhase.Idle)
             {
                 GUILayout.BeginVertical(_cardStyle);
-                GUILayout.Label("Tap into the rival firm's mail server to read their live insider tips and Daily Digest.", _bodyStyle);
-                GUILayout.Label("During the breach, click the matching hex packet code for +25% speed. Clicking wrong triggers an immediate Intrusion Alert!", _metaStyle);
+                GUILayout.Label($"Break in and the whole firm sees {FirmNames.Get(rivalFirm)}'s money for {MarketManager.RevealSeconds:0} seconds. You also get their email.", _bodyStyle);
+                GUILayout.Label($"They are warned the moment you start. If their IT beats you, we pay ${HackSessionController.CaughtFine:N0}, lose our connection, and they see OUR money.", _bodyStyle);
+                GUILayout.Label("Click the code that matches. Wrong clicks cost a second.", _metaStyle);
                 GUILayout.Space(12f);
-
-                if (GUILayout.Button("INITIATE RIVAL NETWORK BREACH", _actionBtnStyle, GUILayout.Height(38f)))
+                if (GUILayout.Button("START THE HACK", _actionBtnStyle, GUILayout.Height(44f)) && hack != null)
                 {
-                    if (hack != null)
-                    {
-                        hack.CmdStartBreach();
-                    }
+                    hack.CmdStartBreach();
                 }
+
                 GUILayout.EndVertical();
                 return;
             }
 
-            if (phase == HackPhase.Breaching)
+            if (phase == HackPhase.Breaching || phase == HackPhase.Defending)
             {
-                GUILayout.BeginVertical(_cardStyle);
-                GUILayout.Label($"BREACHING {rivalName} FIREWALL... {Mathf.RoundToInt(hack.Progress * 100f)}%", _sectionStyle);
-                GUILayout.Space(6f);
-
-                Rect barRect = GUILayoutUtility.GetRect(10f, 24f, GUILayout.ExpandWidth(true));
-                GUI.DrawTexture(barRect, _progressBgTex);
-                Rect fillRect = new Rect(barRect.x, barRect.y, barRect.width * Mathf.Clamp01(hack.Progress), barRect.height);
-                GUI.DrawTexture(fillRect, _progressFillTex);
-                DrawBevel(barRect, _bevelMidTex, _bevelWhiteTex, 1.5f);
-
-                GUILayout.Space(14f);
-                GUILayout.Label($"PACKET CALIBRATION — CLICK MATCHING HEX CODE:  [ {hack.TargetCode} ]", _hexPromptStyle);
-                GUILayout.Space(8f);
-
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button(hack.LeftCode, _actionBtnStyle, GUILayout.Height(44f)))
-                {
-                    hack.CmdCalibrate(pickedLeft: true);
-                }
-                GUILayout.Space(14f);
-                if (GUILayout.Button(hack.RightCode, _actionBtnStyle, GUILayout.Height(44f)))
-                {
-                    hack.CmdCalibrate(pickedLeft: false);
-                }
-                GUILayout.EndHorizontal();
-
-                GUILayout.Space(12f);
-                if (GUILayout.Button("ABORT BREACH", _dangerBtnStyle, GUILayout.Width(150f), GUILayout.Height(28f)))
-                {
-                    Disconnect();
-                }
-                GUILayout.EndVertical();
+                DrawDuel(hack);
                 return;
             }
 
             // Connected: Show Rival Firm's Live Inbox + Auto-Alert Countdown + Audit Books for Scandal
             GUILayout.BeginHorizontal(_cardStyle);
-            if (hack.AlertSent)
-            {
-                DrawBadge("INTRUSION ALERT ACTIVE — RIVAL IT CAN TRACE & KICK YOU!", HexColor(0xB8, 0x16, 0x16));
-            }
-            else
-            {
-                DrawBadge($"STEALTH WINDOW: {hack.StealthRemaining:0.0}s BEFORE AUTO-ALERT", HexColor(0x9E, 0x5B, 0x00));
-            }
+            DrawBadge($"CONNECTED: {hack.SecondsLeft:0}s LEFT", HexColor(0x0B, 0x6E, 0x31));
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("AUDIT BOOKS FOR SCANDAL", _dangerBtnStyle, GUILayout.Width(190f), GUILayout.Height(26f)))
+            if (GUILayout.Button("LOOK FOR FAKE TRADES", _dangerBtnStyle, GUILayout.Width(190f), GUILayout.Height(26f)))
             {
                 hack.CmdAuditBooks();
             }
@@ -894,6 +847,70 @@ namespace RivalFirms
             GUILayout.EndScrollView();
         }
 
+        /// <summary>Attacker and defender see the same meter and play the same game with different codes.</summary>
+        private void DrawDuel(HackSessionController hack)
+        {
+            bool attacking = hack.Phase == HackPhase.Breaching;
+            GUILayout.BeginVertical(_cardStyle);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(attacking ? "BREAKING IN" : "KEEP THEM OUT", _sectionStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label($"{hack.SecondsLeft:0}s", _sectionStyle);
+            GUILayout.EndHorizontal();
+            GUILayout.Label(
+                attacking ? (hack.HasOpponent ? "Their IT is fighting back. Be faster than them!" : "Nobody is defending yet. Hurry!") : "Push the bar back to zero to trace them. They pay, and we see their money.",
+                _bodyStyle);
+            GUILayout.Space(10f);
+
+            Rect bar = GUILayoutUtility.GetRect(10f, 34f, GUILayout.ExpandWidth(true));
+            Color before = GUI.color;
+            GUI.color = HexColor(0x1F, 0x3F, 0xB5);
+            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            GUI.color = HexColor(0xC0, 0x22, 0x22);
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * hack.Meter, bar.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(bar.x + bar.width * hack.Meter - 2f, bar.y - 4f, 4f, bar.height + 8f), Texture2D.whiteTexture);
+            GUI.color = before;
+            DrawBevel(bar, _bevelMidTex, _bevelWhiteTex, 1.5f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(attacking ? "YOU (attacker)" : "ATTACKER", _metaStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label(attacking ? "THEIR IT" : "YOU (defender)", _metaStyle);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(16f);
+
+            bool frozen = Time.time < hack.FrozenUntil;
+            GUILayout.Label(frozen ? "WRONG! Rebooting..." : $"FIND THIS CODE:   {hack.TargetCode}", _hexPromptStyle);
+            GUILayout.Space(10f);
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && !frozen;
+            for (int row = 0; row < 2; row++)
+            {
+                GUILayout.BeginHorizontal();
+                for (int column = 0; column < 2; column++)
+                {
+                    int option = row * 2 + column;
+                    if (GUILayout.Button(hack.Options[option] ?? string.Empty, _actionBtnStyle, GUILayout.Height(64f), GUILayout.ExpandWidth(true)))
+                    {
+                        hack.CmdPick(option);
+                    }
+
+                    GUILayout.Space(column == 0 ? 10f : 0f);
+                }
+
+                GUILayout.EndHorizontal();
+                GUILayout.Space(10f);
+            }
+
+            GUI.enabled = enabled;
+            if (GUILayout.Button(attacking ? "GIVE UP" : "RUN AWAY", _dangerBtnStyle, GUILayout.Width(150f), GUILayout.Height(28f)))
+            {
+                hack.CmdDisconnect();
+            }
+
+            GUILayout.EndVertical();
+        }
+
         private void DrawRivalPortfolioPanel(MarketManager market, FirmId rivalFirm)
         {
             GUILayout.BeginVertical(_cardStyle);
@@ -906,25 +923,12 @@ namespace RivalFirms
                 return;
             }
 
-            bool foundFinance = false;
-            FirmFinanceState rivalFinance = default;
-            if (market.FirmFinances != null)
-            {
-                for (int i = 0; i < market.FirmFinances.Count; i++)
-                {
-                    if (market.FirmFinances[i].firmId == rivalFirm)
-                    {
-                        rivalFinance = market.FirmFinances[i];
-                        foundFinance = true;
-                        break;
-                    }
-                }
-            }
-
+            bool foundFinance = market.RivalLive;
+            FirmFinanceState rivalFinance = market.RivalBooks;
             if (foundFinance)
             {
                 GUILayout.Label(
-                    $"Liquid Cash: ${rivalFinance.liquidCash:N0}   |   Net Worth: ${rivalFinance.netWorth:N0}",
+                    $"Liquid Cash: {MarketManager.Money(rivalFinance.liquidCash)}   |   Net Worth: ${rivalFinance.netWorth:N0}",
                     _bodyStyle);
                 GUILayout.Label(
                     $"Holdings:  BEAN: {rivalFinance.sharesBean}  |  ASBS: {rivalFinance.sharesAsbs}  |  " +
@@ -951,11 +955,11 @@ namespace RivalFirms
                     }
 
                     tradesShown++;
-                    string verb = rec.isBuy ? "BUY" : "SELL";
+                    string verb = rec.Verb;
                     string tag = rec.isScandalLeaked ? " [COOKED]" : (rec.isMegaBet ? " [MEGA]" : string.Empty);
                     string trader = string.IsNullOrWhiteSpace(rec.playerName) ? "Employee" : rec.playerName;
                     GUILayout.Label(
-                        $"• D{rec.dayNumber} {verb} {rec.shares} {rec.ticker} (${rec.dollarAmount:N0}) — {trader}{tag}",
+                        $"• D{rec.dayNumber} {verb} {(rec.option == OptionKind.None ? rec.shares + " " : string.Empty)}{rec.ticker} (${rec.dollarAmount:N0}) — {trader}{tag}",
                         _bodyStyle);
                 }
             }

@@ -88,6 +88,11 @@ namespace RivalFirms
                 return;
             }
 
+            if (isServer && isOpen && ClosesItself && !DayEventManager.Is(DayEvent.OpenDay))
+            {
+                ServerCloseBehindPeople();
+            }
+
             float t = 1f - Mathf.Exp(-motionSpeed * Time.deltaTime);
 
             if (motionMode == DoorMotionMode.Rotate)
@@ -108,6 +113,34 @@ namespace RivalFirms
             UpdateBlockingCollider();
         }
 
+        private const float CloseAfterSeconds = 2.5f;
+        private const float ClearOfDoorway = 1.5f;
+        private float _clearFor;
+
+        /// <summary>Front and back doors. A badge or a bribe lets in one visit, not everybody behind you.</summary>
+        private bool ClosesItself => requiredKeycardFirm != FirmId.None || backdoorAlarmFirm != FirmId.None;
+
+        [Server]
+        private void ServerCloseBehindPeople()
+        {
+            Vector3 middle = blockingCollider != null ? transform.position : doorPanel.position;
+            foreach (NetworkedPlayerController player in BotManager.Everyone)
+            {
+                if (player != null && !player.isAway && BotNav.Flat(player.transform.position - middle).sqrMagnitude < ClearOfDoorway * ClearOfDoorway)
+                {
+                    _clearFor = 0f;
+                    return;
+                }
+            }
+
+            _clearFor += Time.deltaTime;
+            if (_clearFor >= CloseAfterSeconds)
+            {
+                _clearFor = 0f;
+                isOpen = false;
+            }
+        }
+
         public bool HasAccess(NetworkedPlayerController player)
         {
             if (requiredKeycardFirm == FirmId.None)
@@ -115,7 +148,7 @@ namespace RivalFirms
                 return true;
             }
 
-            if (isOpen)
+            if (isOpen || DayEventManager.Is(DayEvent.OpenDay))
             {
                 return true;
             }
@@ -123,6 +156,12 @@ namespace RivalFirms
             if (player == null)
             {
                 return false;
+            }
+
+            // Anybody can leave.
+            if (OfficeZones.IsInsideOffice(requiredKeycardFirm, player.transform.position))
+            {
+                return true;
             }
 
             if (player.EffectiveFirm == requiredKeycardFirm)
@@ -184,6 +223,11 @@ namespace RivalFirms
                     isLocked = false;
                     OpenAwayFrom(interactor);
                     NotifyBackdoorAlarmIfNeeded();
+                    if (interactor.firmId == backdoorAlarmFirm)
+                    {
+                        CaseFile.NoteNearby(backdoorAlarmFirm, transform.position, "Was near the back door when it was unlocked from inside", 3);
+                        PlayerTasks.Done(interactor, TaskId.MoleOpenDoor);
+                    }
                 }
                 else if (CanLockpickFromOutside(interactor))
                 {

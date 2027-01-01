@@ -670,14 +670,16 @@ namespace RivalFirms
         private FirmRole PickRoleForFirm(FirmId firm)
         {
             bool hasBoss = false;
-            bool hasIt = false;
+            int it = 0;
+            int staff = 1;
             foreach (NetworkedPlayerController player in SeatedPlayers())
             {
                 hasBoss |= player.firmId == firm && player.role == FirmRole.Boss;
-                hasIt |= player.firmId == firm && player.role == FirmRole.ITHacker;
+                it += player.firmId == firm && player.role == FirmRole.ITHacker ? 1 : 0;
+                staff += player.firmId == firm ? 1 : 0;
             }
 
-            return !hasBoss ? FirmRole.Boss : !hasIt ? FirmRole.ITHacker : FirmRole.Analyst;
+            return !hasBoss ? FirmRole.Boss : it < NetworkedPlayerController.ITNeeded(staff) ? FirmRole.ITHacker : FirmRole.Analyst;
         }
 
         private Transform GetNextSpawnPoint(FirmId firm)

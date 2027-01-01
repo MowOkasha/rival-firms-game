@@ -185,8 +185,9 @@ namespace RivalFirms
                 return;
             }
 
+            // VictoryHud takes over once the match is done.
             MatchLoopManager match = MatchLoopManager.Instance;
-            if (match == null)
+            if (match == null || match.currentPhase == MatchPhase.MatchOver)
             {
                 return;
             }
@@ -202,6 +203,7 @@ namespace RivalFirms
             }
 
             DrawScandalHeadlineBanner();
+            DrawHackAlarm();
             DrawBurnerPhoneBadge();
             DrawControlsHint();
             DrawWaitingHint(match);
@@ -218,23 +220,22 @@ namespace RivalFirms
                     DrawBoardroomOverlay(match);
                 }
             }
-            else if (match.currentPhase == MatchPhase.MatchOver)
-            {
-                DrawMatchOverOverlay(match);
-            }
         }
 
         private void DrawTopHudBar(MatchLoopManager match)
         {
             MarketManager market = MarketManager.Instance;
-            FirmFinanceState firmA = market != null ? market.GetFirmFinance(FirmId.FirmA) : default;
-            FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            float worthA = 0f;
+            float worthB = 0f;
+            bool knowA = market != null && market.TryGetWorth(FirmId.FirmA, out worthA);
+            bool knowB = market != null && market.TryGetWorth(FirmId.FirmB, out worthB);
+            bool live = market != null && market.RivalLive;
 
             // Leaves room for the phone badge in the corner of small windows.
             float barWidth = Mathf.Min(860f, Screen.width - 640f);
             float barHeight = 74f;
-            bool canTakeover = CanExecuteHostileTakeover(match, market, local, firmA, firmB);
+            bool canTakeover = knowA && knowB && CanExecuteHostileTakeover(match, market, local, worthA, worthB);
             if (canTakeover)
             {
                 barHeight += 38f;
@@ -242,23 +243,30 @@ namespace RivalFirms
 
             Rect barRect = new Rect((Screen.width - barWidth) * 0.5f, 10f, barWidth, barHeight);
 
-            // Net worth tug-of-war: the marker slides towards the firm that is losing.
-            float total = Mathf.Max(1f, Mathf.Max(0f, firmA.netWorth) + Mathf.Max(0f, firmB.netWorth));
-            float share = Mathf.Clamp(Mathf.Max(0f, firmA.netWorth) / total, 0.03f, 0.97f);
+            // Net worth tug-of-war. Without a spy, the rivals' half is just a question mark.
+            float total = Mathf.Max(1f, Mathf.Max(0f, worthA) + Mathf.Max(0f, worthB));
+            float share = knowA && knowB ? Mathf.Clamp(Mathf.Max(0f, worthA) / total, 0.03f, 0.97f) : 0.5f;
             Rect line = new Rect(barRect.x, barRect.y + 27f, barRect.width, 8f);
             // Dark strip, so the text stays readable under bright ceiling lights.
             DrawSolid(new Rect(line.x - 14f, barRect.y - 4f, line.width + 28f, 68f), new Color(0.06f, 0.06f, 0.07f, 0.84f));
             DrawSolid(new Rect(line.x - 1f, line.y - 1f, line.width + 2f, line.height + 2f), new Color(0f, 0f, 0f, 0.55f));
-            DrawSolid(new Rect(line.x, line.y, line.width * share, line.height), new Color(0.13f, 0.25f, 0.78f, 1f));
-            DrawSolid(new Rect(line.x + line.width * share, line.y, line.width * (1f - share), line.height), new Color(0.78f, 0.12f, 0.12f, 1f));
+            DrawSolid(new Rect(line.x, line.y, line.width * share, line.height), knowA ? new Color(0.13f, 0.25f, 0.78f, 1f) : new Color(0.30f, 0.30f, 0.32f, 1f));
+            DrawSolid(new Rect(line.x + line.width * share, line.y, line.width * (1f - share), line.height), knowB ? new Color(0.78f, 0.12f, 0.12f, 1f) : new Color(0.30f, 0.30f, 0.32f, 1f));
             DrawSolid(new Rect(line.x + line.width * share - 2f, line.y - 5f, 4f, line.height + 14f), Color.white);
 
-            ShadowLabel(new Rect(line.x, barRect.y, 330f, 26f), $"{FirmNames.Get(FirmId.FirmA)}  ${firmA.netWorth:N0}", _firmAStyle, TextAnchor.LowerLeft);
-            ShadowLabel(new Rect(line.xMax - 330f, barRect.y, 330f, 26f), $"${firmB.netWorth:N0}  {FirmNames.Get(FirmId.FirmB)}", _firmBStyle, TextAnchor.LowerRight);
+            ShadowLabel(new Rect(line.x, barRect.y, 330f, 26f), $"{FirmNames.Get(FirmId.FirmA)}  {(knowA ? MarketManager.Money(worthA) : "???")}", _firmAStyle, TextAnchor.LowerLeft);
+            ShadowLabel(new Rect(line.xMax - 330f, barRect.y, 330f, 26f), $"{(knowB ? MarketManager.Money(worthB) : "???")}  {FirmNames.Get(FirmId.FirmB)}", _firmBStyle, TextAnchor.LowerRight);
             string clock = match.currentPhase == MatchPhase.Workday || match.currentPhase == MatchPhase.Boardroom ? $"   {FormatTimer(match.phaseTimeRemaining)}" : string.Empty;
             ShadowLabel(new Rect(line.center.x - 150f, barRect.y, 300f, 26f), $"Day {Mathf.Max(1, match.currentDay)} of {Mathf.Max(1, match.totalDays)}{clock}", _phaseStyle, TextAnchor.LowerCenter);
 
-            string payLabel = local != null && local.careerEarnings > 0 ? $"   Pay ${local.careerEarnings:N0}" : string.Empty;
+            if (local != null && knowA && knowB && !live && (local.firmId == FirmId.FirmA || local.firmId == FirmId.FirmB))
+            {
+                bool rivalsRight = local.firmId == FirmId.FirmA;
+                string age = $"seen {FormatTimer(market.SecondsSinceRivalSeen)} ago";
+                ShadowLabel(new Rect(rivalsRight ? line.xMax - 330f : line.x, line.yMax + 6f, 330f, 22f), age, _roleStyle, rivalsRight ? TextAnchor.UpperRight : TextAnchor.UpperLeft);
+            }
+
+            string payLabel = local != null && local.careerEarnings > 0 ? $"   Your pay ${local.careerEarnings:N0}" : string.Empty;
             string roleLabel = local != null ? FormatRoleLabel(local.role) : "Spectator";
             ShadowLabel(new Rect(line.x, line.yMax + 6f, line.width, 22f), $"{FormatPhaseLabel(match.currentPhase)}   {roleLabel}{payLabel}", _roleStyle, TextAnchor.UpperCenter);
 
@@ -325,6 +333,22 @@ namespace RivalFirms
             GUI.Box(bannerRect, market.LastScandalHeadline, _scandalBannerStyle);
         }
 
+        /// <summary>The whole firm hears about a hack the moment it starts.</summary>
+        private void DrawHackAlarm()
+        {
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (local == null || FirmSystemsManager.Instance == null || !FirmSystemsManager.Instance.HasIntrusionAlert(local.firmId))
+            {
+                return;
+            }
+
+            bool mine = HackSessionController.CanHelpIT(local);
+            string text = mine ? "WE'RE BEING HACKED! Get to the server room and DEFEND!" : "WE'RE BEING HACKED! Find IT!";
+            Rect rect = new Rect(Screen.width * 0.5f - 320f, 146f, 640f, 40f);
+            DrawSolid(rect, Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f ? new Color(0.72f, 0.08f, 0.10f, 0.95f) : new Color(0.42f, 0.04f, 0.06f, 0.95f));
+            ShadowLabel(rect, text, _phaseStyle, TextAnchor.MiddleCenter);
+        }
+
         private void DrawBurnerPhoneBadge()
         {
             if (SecretRoleManager.Instance == null || !SecretRoleManager.Instance.LocalHasBurnerAccess)
@@ -376,9 +400,6 @@ namespace RivalFirms
         private void DrawBoardroomOverlay(MatchLoopManager match)
         {
             MarketManager market = MarketManager.Instance;
-            FirmFinanceState firmA = market != null ? market.GetFirmFinance(FirmId.FirmA) : default;
-            FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
-
             float width = Mathf.Clamp(Screen.width * 0.70f, 620f, 840f);
             float height = Mathf.Clamp(Screen.height - 160f, 440f, 640f);
             Rect panelRect = new Rect((Screen.width - width) * 0.5f, 146f, width, height);
@@ -400,12 +421,11 @@ namespace RivalFirms
 
             _boardroomScrollPos = GUILayout.BeginScrollView(_boardroomScrollPos);
 
-            // Rival Firms P/L cards side-by-side
-            GUILayout.BeginHorizontal();
-            DrawFirmDaySummaryCard(FirmNames.GetUpper(FirmId.FirmA), firmA, FirmNames.GetUiTextColor(FirmId.FirmA));
-            GUILayout.Space(12f);
-            DrawFirmDaySummaryCard(FirmNames.GetUpper(FirmId.FirmB), firmB, FirmNames.GetUiTextColor(FirmId.FirmB));
-            GUILayout.EndHorizontal();
+            NetworkedPlayerController reader = NetworkedPlayerController.LocalPlayer;
+            if (reader != null && market != null && reader.firmId != FirmId.None)
+            {
+                DrawFirmDaySummaryCard(FirmNames.GetUpper(reader.firmId), market.GetFirmFinance(reader.firmId), reader.firmId == FirmId.FirmA ? new Color(0.55f, 0.70f, 1f) : new Color(1f, 0.55f, 0.55f));
+            }
 
             GUILayout.Space(10f);
 
@@ -424,7 +444,7 @@ namespace RivalFirms
                 {
                     TradeRecord t = _dayTradesBuffer[i];
                     string firmTag = t.firmId == FirmId.None ? "Firm" : FirmNames.Get(t.firmId);
-                    string action = t.isBuy ? "BUY" : "SELL";
+                    string action = t.Verb;
                     string mega = t.isMegaBet ? " [MEGA]" : string.Empty;
                     GUILayout.Label(
                         $"{i + 1}. [{firmTag}] {t.playerName} — {action} {t.ticker} ${t.dollarAmount:N0}{mega}",
@@ -464,11 +484,6 @@ namespace RivalFirms
 
             GUILayout.BeginHorizontal();
             GUILayout.Label($"{local.displayName}  (Boss — You)", _bodyStyle);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Give Spy Cam", _hostBtnStyle, GUILayout.Width(112f), GUILayout.Height(24f)))
-            {
-                local.CmdGiveSpyCamera(local.netId);
-            }
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
 
@@ -490,13 +505,6 @@ namespace RivalFirms
                     GUILayout.Label($"{staff.displayName}  ({FormatRoleLabel(staff.role)})", _bodyStyle);
                     GUILayout.FlexibleSpace();
 
-                    if (GUILayout.Button("Give Spy Cam", _hostBtnStyle, GUILayout.Width(112f), GUILayout.Height(24f)))
-                    {
-                        local.CmdGiveSpyCamera(staff.netId);
-                    }
-
-                    GUILayout.Space(6f);
-
                     if (staff.role == FirmRole.Intern)
                     {
                         if (GUILayout.Button("Reinstate", _hostBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
@@ -508,10 +516,7 @@ namespace RivalFirms
                     {
                         FirmSystemsManager systems = FirmSystemsManager.Instance;
                         bool isAssignedSaboteur = systems != null && systems.GetAssignedSaboteurNetId(local.firmId) == staff.netId;
-                        bool kitUnlocked = systems != null && systems.IsSaboteurAssigned(local.firmId);
-                        string saboteurLabel = isAssignedSaboteur
-                            ? "Saboteur [ACTIVE]"
-                            : (kitUnlocked ? "Assign Saboteur" : "Assign Saboteur ($5k)");
+                        string saboteurLabel = isAssignedSaboteur ? "Saboteur" : "Make Saboteur";
 
                         bool prevEnabled = GUI.enabled;
                         GUI.enabled = !isAssignedSaboteur;
@@ -646,7 +651,7 @@ namespace RivalFirms
 
             if (firmPhotoCount == 0)
             {
-                GUILayout.Label("No Spy Camera photos captured by your firm yet. The Boss can issue a Spy Cam below!", _noteStyle);
+                GUILayout.Label("No Spy Camera photos captured by your firm yet. The Boss can buy a camera from the tool closet.", _noteStyle);
             }
             else
             {
@@ -678,11 +683,9 @@ namespace RivalFirms
 
                     GUILayout.FlexibleSpace();
 
-                    if (isBoss && photo.isSubmittedToBoss && !photo.isPresentedInBoardroom)
+                    if (EvidencePhotoManager.MayShow(photo, local))
                     {
-                        string btnLabel = photo.isGuiltyEvidence
-                            ? "RAISE IN STAND-UP (FINE RIVAL $7.5k)"
-                            : "Raise in Stand-Up";
+                        string btnLabel = photo.isGuiltyEvidence ? "SHOW ON THE TV" : "Show on the TV";
                         GUIStyle btnStyle = photo.isGuiltyEvidence ? _dangerBtnStyle : _hostBtnStyle;
                         if (GUILayout.Button(btnLabel, btnStyle, GUILayout.Width(240f), GUILayout.Height(30f)))
                         {
@@ -708,14 +711,11 @@ namespace RivalFirms
             GUILayout.Label("BOARDROOM SHOP UPGRADES", _sectionHeaderStyle);
             GUILayout.BeginVertical(_cardStyle);
 
-            bool hasSaboteur = systems != null && systems.IsSaboteurAssigned(myFirm);
             bool hasFirewall = systems != null && systems.HasFirewall(myFirm);
             bool hasBackdoor = systems != null && systems.HasBackdoorAlarm(myFirm);
             bool hasEspresso = systems != null && systems.HasEspresso(myFirm);
 
             GUILayout.BeginHorizontal();
-            DrawShopUpgradeButton(local, isBoss, "saboteur_kit", "Saboteur Kit", "$5k", hasSaboteur);
-            GUILayout.Space(6f);
             DrawShopUpgradeButton(local, isBoss, "firewall", "Firewall Upgrade", "$4k", hasFirewall);
             GUILayout.EndHorizontal();
 
@@ -770,100 +770,12 @@ namespace RivalFirms
             _sectionHeaderStyle.normal.textColor = prevHeader;
 
             GUILayout.Label($"Net Worth: ${finance.netWorth:N0}", _bodyStyle);
-            GUILayout.Label($"Liquid Cash: ${finance.liquidCash:N0}", _bodyStyle);
+            GUILayout.Label($"Cash: {MarketManager.Money(finance.liquidCash)}", _bodyStyle);
 
             Color prevBody = _bodyStyle.normal.textColor;
             _bodyStyle.normal.textColor = deltaColor;
             GUILayout.Label($"Day P/L: {deltaSign}${Mathf.Abs(dayDelta):N0}", _bodyStyle);
             _bodyStyle.normal.textColor = prevBody;
-
-            GUILayout.EndVertical();
-        }
-
-        private void DrawMatchOverOverlay(MatchLoopManager match)
-        {
-            MarketManager market = MarketManager.Instance;
-            FirmFinanceState firmA = market != null ? market.GetFirmFinance(FirmId.FirmA) : default;
-            FirmFinanceState firmB = market != null ? market.GetFirmFinance(FirmId.FirmB) : default;
-
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _overlayBackdropTex);
-
-            float width = Mathf.Clamp(Screen.width * 0.66f, 600f, 780f);
-            float height = Mathf.Clamp(Screen.height - 96f, 480f, 560f);
-            Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-
-            GUI.Box(panelRect, GUIContent.none, _panelStyle);
-            GUILayout.BeginArea(new Rect(panelRect.x + 20f, panelRect.y + 18f, panelRect.width - 40f, panelRect.height - 36f));
-
-            string winnerHeadline = match.winningFirm == FirmId.None
-                ? "FISCAL QUARTER ENDED IN A TIE!"
-                : $"{FirmNames.GetUpper(match.winningFirm)} WINS THE FISCAL QUARTER!";
-
-            GUILayout.Label(winnerHeadline, _overlayTitleStyle);
-            GUILayout.Label($"Victory Condition: {FormatWinReason(match.winReason)}", _overlaySubtitleStyle);
-            GUILayout.Space(12f);
-
-            GUILayout.BeginHorizontal();
-            DrawFinalBreakdownCard(FirmNames.GetUpper(FirmId.FirmA), firmA, FirmNames.GetUiTextColor(FirmId.FirmA));
-            GUILayout.Space(12f);
-            DrawFinalBreakdownCard(FirmNames.GetUpper(FirmId.FirmB), firmB, FirmNames.GetUiTextColor(FirmId.FirmB));
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(12f);
-
-            // Highlighted Post-Match Secret Role Reveal box
-            GUILayout.BeginVertical(_revealCardStyle);
-            GUILayout.Label("END-OF-QUARTER REVEAL — WHO WAS THE MOLE?", _revealHeaderStyle);
-            GUILayout.Space(6f);
-
-            _revealScrollPos = GUILayout.BeginScrollView(_revealScrollPos, GUILayout.Height(112f));
-            SecretRoleManager secretRoles = SecretRoleManager.Instance;
-            if (secretRoles != null && secretRoles.PostMatchRevealLines.Count > 0)
-            {
-                for (int i = 0; i < secretRoles.PostMatchRevealLines.Count; i++)
-                {
-                    GUILayout.Label($"• {secretRoles.PostMatchRevealLines[i]}", _bodyStyle);
-                    GUILayout.Space(2f);
-                }
-            }
-            else
-            {
-                GUILayout.Label("No secret role reveal lines recorded for this quarter.", _noteStyle);
-            }
-            GUILayout.EndScrollView();
-            GUILayout.EndVertical();
-
-            GUILayout.FlexibleSpace();
-
-            if (NetworkServer.active)
-            {
-                if (GUILayout.Button("Play Again", _hostBtnStyle, GUILayout.Height(36f)))
-                {
-                    match.ServerStartMatch();
-                }
-            }
-            else
-            {
-                GUILayout.Label("Waiting for the Host to start a new Fiscal Quarter...", _noteStyle);
-            }
-
-            GUILayout.EndArea();
-        }
-
-        private void DrawFinalBreakdownCard(string title, FirmFinanceState finance, Color accentColor)
-        {
-            GUILayout.BeginVertical(_cardStyle);
-
-            Color prevHeader = _sectionHeaderStyle.normal.textColor;
-            _sectionHeaderStyle.normal.textColor = accentColor;
-            GUILayout.Label(title, _sectionHeaderStyle);
-            _sectionHeaderStyle.normal.textColor = prevHeader;
-
-            GUILayout.Label($"Base Equity:      ${finance.baseEquity:N0}", _bodyStyle);
-            GUILayout.Label($"Liquid Cash:      ${finance.liquidCash:N0}", _bodyStyle);
-            GUILayout.Label($"Stock Valuation:  ${finance.stockValuation:N0}", _bodyStyle);
-            GUILayout.Space(4f);
-            GUILayout.Label($"FINAL NET WORTH:  ${finance.netWorth:N0}", _sectionHeaderStyle);
 
             GUILayout.EndVertical();
         }
@@ -879,7 +791,7 @@ namespace RivalFirms
             for (int i = 0; i < market.TradeLog.Count; i++)
             {
                 TradeRecord record = market.TradeLog[i];
-                if (record.dayNumber == dayNumber)
+                if (record.dayNumber == dayNumber && NetworkedPlayerController.LocalPlayer != null && record.firmId == NetworkedPlayerController.LocalPlayer.firmId)
                 {
                     _dayTradesBuffer.Add(record);
                 }
@@ -892,30 +804,17 @@ namespace RivalFirms
             MatchLoopManager match,
             MarketManager market,
             NetworkedPlayerController local,
-            FirmFinanceState firmA,
-            FirmFinanceState firmB)
+            float worthA,
+            float worthB)
         {
-            if (match == null || market == null || local == null)
+            if (match == null || market == null || local == null || local.role != FirmRole.Boss
+                || (match.currentPhase != MatchPhase.Workday && match.currentPhase != MatchPhase.Boardroom))
             {
                 return false;
             }
 
-            if (match.currentPhase != MatchPhase.Workday && match.currentPhase != MatchPhase.Boardroom)
-            {
-                return false;
-            }
-
-            if (local.firmId == FirmId.FirmA)
-            {
-                return firmB.netWorth < HostileTakeoverThreshold && firmA.liquidCash >= firmB.netWorth;
-            }
-
-            if (local.firmId == FirmId.FirmB)
-            {
-                return firmA.netWorth < HostileTakeoverThreshold && firmB.liquidCash >= firmA.netWorth;
-            }
-
-            return false;
+            float rival = local.firmId == FirmId.FirmA ? worthB : worthA;
+            return rival < HostileTakeoverThreshold && market.GetFirmFinance(local.firmId).liquidCash >= rival;
         }
 
         private static string FormatPhaseLabel(MatchPhase phase)

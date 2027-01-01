@@ -8,7 +8,7 @@ namespace RivalFirms
     /// Saboteurs with Wire Cutters can cut power (killing lights and Desk PCs);
     /// IT or loyal staff can repair it to restore power.
     /// </summary>
-    public class BreakerPanelInteractable : NetworkBehaviour, IInteractable
+    public class BreakerPanelInteractable : NetworkBehaviour, IHoldInteractable
     {
         [Header("Breaker Configuration")]
         [SerializeField] public FirmId ownerFirm = FirmId.FirmA;
@@ -37,6 +37,28 @@ namespace RivalFirms
             ApplyLightState(isPowerCut);
         }
 
+        /// <summary>The power goes without anybody cutting it.</summary>
+        [Server]
+        public void ServerTrip()
+        {
+            if (isPowerCut)
+            {
+                return;
+            }
+
+            isPowerCut = true;
+            FirmSystemsManager.Instance?.ServerSetPowerCut(ownerFirm, true);
+            GameplaySfxManager.Instance?.RpcPlayBreakerPowerCut(transform.position);
+        }
+
+        public const float FixSeconds = 10f;
+        public const float FixSecondsForIT = 4f;
+
+        public float HoldSeconds(NetworkedPlayerController interactor)
+        {
+            return !isPowerCut ? 0f : HackSessionController.ActsAsIT(interactor) ? FixSecondsForIT : FixSeconds;
+        }
+
         public bool CanInteract(NetworkedPlayerController interactor)
         {
             if (interactor == null)
@@ -57,12 +79,12 @@ namespace RivalFirms
         {
             if (isPowerCut)
             {
-                if (interactor != null && interactor.role == FirmRole.ITHacker)
+                if (HackSessionController.ActsAsIT(interactor))
                 {
-                    return "Repair Breaker Panel (IT Instant)";
+                    return "Hold: fix the power (IT is faster)";
                 }
 
-                return "Repair Breaker Panel";
+                return "Hold: fix the power";
             }
 
             PlayerInventory inventory = interactor != null ? interactor.GetComponent<PlayerInventory>() : null;
@@ -116,6 +138,7 @@ namespace RivalFirms
             else
             {
                 isPowerCut = false;
+                PlayerTasks.Done(interactor, TaskId.FixSomething);
                 if (FirmSystemsManager.Instance != null)
                 {
                     FirmSystemsManager.Instance.ServerSetPowerCut(ownerFirm, false);

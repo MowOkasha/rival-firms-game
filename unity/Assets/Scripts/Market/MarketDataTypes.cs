@@ -89,10 +89,69 @@ namespace RivalFirms
         public string subject;
         public string body;
         public bool isInsiderTip;
+        public EmailKind kind;
+
+        /// <summary>1 if it says the price will rise, -1 if it says it will fall, 0 if it doesn't say (such as an unopened link).</summary>
+        public sbyte direction;
+
+        /// <summary>The address in a <see cref="EmailKind.Link"/> email.</summary>
+        public string link;
+        public bool linkOpened;
         public bool isFlaggedForIT;
         public bool isVerifiedByIT;
         public bool verifiedResultIsForged;
         public string relatedTicker;
+    }
+
+    public enum EmailKind : byte
+    {
+        Digest = 0,
+
+        /// <summary>Secret, sent to one firm only.</summary>
+        Tip = 1,
+
+        /// <summary>A report behind a link. Real ones hold a tip, fake ones a virus.</summary>
+        Link = 2,
+
+        /// <summary>Public, sent to everyone at once.</summary>
+        News = 3
+    }
+
+    public enum OptionKind : byte
+    {
+        None = 0,
+        Call = 1,
+        Put = 2
+    }
+
+    /// <summary>
+    /// A call (price goes up) or put (price goes down) made on credit. Nothing is paid until it closes.
+    /// </summary>
+    [Serializable]
+    public struct OptionBet
+    {
+        public int betId;
+        public int recordId;
+        public FirmId firmId;
+        public uint ownerNetId;
+        public string ownerName;
+        public int stockIndex;
+        public string ticker;
+        public OptionKind kind;
+        public float stake;
+        public float startPrice;
+
+        /// <summary>The workday clock reading at which it closes.</summary>
+        public float closesAtClock;
+
+        /// <summary>What the bet would pay back right now, before taking off the stake.</summary>
+        public float ValueAt(float price)
+        {
+            float move = startPrice > 0.01f ? (price - startPrice) / startPrice : 0f;
+            return stake * Math.Min(MarketManager.OptionMaxReturn, MarketManager.OptionLeverage * Math.Max(0f, kind == OptionKind.Put ? -move : move));
+        }
+
+        public float ProfitAt(float price) => ValueAt(price) - stake;
     }
 
     /// <summary>
@@ -110,6 +169,13 @@ namespace RivalFirms
         public int shares;
         public int dayNumber;
         public bool isMegaBet;
+
+        /// <summary>Set for call and put bets. <see cref="optionProfit"/> is only filled in once the bet has closed.</summary>
+        public OptionKind option;
+        public bool optionClosed;
+        public float optionProfit;
+
+        public string Verb => option == OptionKind.Call ? "CALL" : option == OptionKind.Put ? "PUT" : isBuy ? "BUY" : "SELL";
 
         /// <summary>True only after a rival audit publicly exposed this trade as forged. Unexposed forgeries stay server-only.</summary>
         public bool isScandalLeaked;

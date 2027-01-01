@@ -150,6 +150,18 @@ namespace RivalFirms
                 return;
             }
 
+            if (_phase == MatchPhase.MatchOver)
+            {
+                if (!_inMeeting)
+                {
+                    _inMeeting = true;
+                    Begin(AfterTheMatch());
+                }
+
+                Step();
+                return;
+            }
+
             React();
             if (_phase == MatchPhase.Boardroom)
             {
@@ -241,7 +253,8 @@ namespace RivalFirms
                 {
                     if (seen.Who.firmId == eyes && !seen.Down)
                     {
-                        score -= eyes == Mine ? 30f : _bag.disguisedAsFirm == eyes ? 20f : 50f;
+                        // Once it has made up its mind, a passer-by only makes it nervous.
+                        score -= action == _doing && !InRivalOffice ? 12f : eyes == Mine ? 30f : _bag.disguisedAsFirm == eyes ? 20f : 50f;
                         break;
                     }
                 }

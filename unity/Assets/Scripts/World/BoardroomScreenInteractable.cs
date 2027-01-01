@@ -175,22 +175,7 @@ namespace RivalFirms
             }
 
             uint saboteurNetId = systems.GetAssignedSaboteurNetId(ownerFirm);
-            bool kitUnlocked = systems.IsSaboteurAssigned(ownerFirm);
-            bool kitClaimed = systems.IsSaboteurKitClaimed(ownerFirm);
-
-            if (saboteurNetId != 0)
-            {
-                string assignedName = ResolvePlayerName(saboteurNetId);
-                string claimState = kitClaimed ? "Kit Claimed" : "Kit Ready in Locker";
-                return $"{assignedName} ({claimState})";
-            }
-
-            if (kitUnlocked)
-            {
-                return kitClaimed ? "Kit Unlocked (Claimed)" : "Kit Unlocked (Ready in Locker)";
-            }
-
-            return $"Unassigned (${FirmSystemsManager.SaboteurKitCost:N0})";
+            return saboteurNetId != 0 ? ResolvePlayerName(saboteurNetId) : "Nobody";
         }
 
         private static string ResolvePlayerName(uint targetNetId)

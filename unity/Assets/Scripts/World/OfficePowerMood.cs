@@ -33,7 +33,7 @@ namespace RivalFirms
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
             if (local != null && FirmSystemsManager.Instance != null)
             {
-                Vector3 position = local.transform.position;
+                Vector3 position = NetworkedPlayerController.FilmCamera != null ? NetworkedPlayerController.FilmCamera.transform.position : local.transform.position;
                 if ((FirmSystemsManager.Instance.IsPowerCut(FirmId.FirmA) && OfficeZones.IsInsideOffice(FirmId.FirmA, position))
                     || (FirmSystemsManager.Instance.IsPowerCut(FirmId.FirmB) && OfficeZones.IsInsideOffice(FirmId.FirmB, position)))
                 {

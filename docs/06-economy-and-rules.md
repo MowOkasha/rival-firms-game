@@ -1,5 +1,7 @@
 # 06 — Demotion, Poaching, Economy & Comms
 
+> **Current rules:** [12 — The Whole Game on a Few Pages](12-game-summary.md) is checked against the code and wins if this page says something different.
+
 ## 1. Demotion, Redemption & The Poaching Pool
 
 Instead of instant elimination (no boring dead spectator screens), "firing" an employee demotes them to **Probation / Intern**.

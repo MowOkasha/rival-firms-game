@@ -20,7 +20,7 @@ namespace RivalFirms
         }
 
         [Header("Phase Durations (Seconds)")]
-        public float workdayDuration = 180f;
+        public float workdayDuration = 300f;
         public float boardroomDuration = 60f;
 
         [Header("Boardroom Conference Room Seats")]
@@ -110,7 +110,7 @@ namespace RivalFirms
             if (MarketManager.Instance != null)
             {
                 MarketManager.Instance.ServerResetMarketForNewMatch();
-                MarketManager.Instance.ServerScheduleInitialTip(5f);
+                MarketManager.Instance.ServerScheduleInitialTip(20f);
             }
 
             if (FirmSystemsManager.Instance != null)
@@ -140,6 +140,9 @@ namespace RivalFirms
                 MeetingManager.Instance.ServerResetForNewMatch();
             }
 
+            CaseFile.ServerNewDay();
+            DayEventManager.Instance?.ServerNewDay();
+            OfficeLoot.ServerNewDay();
             PlayerTasks.ServerAssignAll();
         }
 
@@ -244,7 +247,8 @@ namespace RivalFirms
                     hack.ServerEndSession();
                 }
 
-                player.careerEarnings = 0;
+                player.careerEarnings = MarketManager.StartingPay;
+                player.matchResult = MatchResult.None;
                 player.speedMultiplier = 1f;
                 if (player.connectionToClient != null)
                 {
@@ -280,6 +284,15 @@ namespace RivalFirms
                     break;
 
                 case MatchPhase.Workday:
+                    if (MarketManager.Instance != null)
+                    {
+                        MarketManager.Instance.ServerCloseAllOptions();
+                        if (currentPhase != MatchPhase.Workday)
+                        {
+                            break; // The last bet bankrupted somebody.
+                        }
+                    }
+
                     if (currentDay >= totalDays)
                     {
                         ServerEndByClosingBell();
@@ -296,12 +309,15 @@ namespace RivalFirms
                     {
                         MarketManager.Instance.SendDailyDigest(currentDay);
                         MarketManager.Instance.ServerSnapshotDayStartNetWorth();
-                        MarketManager.Instance.ServerScheduleInitialTip(8f);
+                        MarketManager.Instance.ServerScheduleInitialTip(20f);
                     }
 
                     currentPhase = MatchPhase.Workday;
                     phaseTimeRemaining = workdayDuration;
                     ServerStandEveryoneUp();
+                    CaseFile.ServerNewDay();
+            DayEventManager.Instance?.ServerNewDay();
+            OfficeLoot.ServerNewDay();
                     PlayerTasks.ServerAssignAll();
                     break;
 
@@ -327,6 +343,7 @@ namespace RivalFirms
             winReason = reason;
             phaseTimeRemaining = 0f;
             currentPhase = MatchPhase.MatchOver;
+            VictoryStage.ServerGather();
 
             if (GameplaySfxManager.Instance != null)
             {
@@ -420,13 +437,12 @@ namespace RivalFirms
         private void EnterBoardroom()
         {
             currentPhase = MatchPhase.Boardroom;
-            // A meeting is as long as its slides.
-            phaseTimeRemaining = MeetingManager.Instance != null ? MeetingManager.TotalSeconds : boardroomDuration;
+            // The longest it can take. It ends sooner once both firms have seen their result.
+            phaseTimeRemaining = MeetingManager.Instance != null ? MeetingManager.MaxSeconds : boardroomDuration;
 
-            // Kits last one workday. Anything bought from here on is for tomorrow.
             if (FirmSystemsManager.Instance != null)
             {
-                FirmSystemsManager.Instance.ServerExpireSaboteurKits();
+                FirmSystemsManager.Instance.ServerDismissSaboteurs();
             }
 
             if (MarketManager.Instance != null)
@@ -588,6 +604,7 @@ namespace RivalFirms
             winReason = WinReason.ClosingBell;
             phaseTimeRemaining = 0f;
             currentPhase = MatchPhase.MatchOver;
+            VictoryStage.ServerGather();
 
             if (GameplaySfxManager.Instance != null)
             {

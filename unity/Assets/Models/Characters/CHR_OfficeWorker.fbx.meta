@@ -57,8 +57,18 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MAT_CHR_Tear
+    second: {fileID: 2100000, guid: 6d2cdc4b0b1a1414bbf7deaf3203d220, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MAT_CHR_Tie
     second: {fileID: 2100000, guid: 00c33f3c122bb4e6d8566a3699af99de, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_STA_White
+    second: {fileID: 2100000, guid: 0842a0f24db264a07b756989b3fa7630, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

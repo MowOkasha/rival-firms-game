@@ -9,17 +9,17 @@ namespace RivalFirms
     /// Server-authoritative Stock Market, Firm Ledger, Trade Log, and Insider Email manager.
     /// Replicates live state via Mirror SyncLists and notifies UI/world tickers via C# events.
     /// </summary>
-    public class MarketManager : NetworkBehaviour
+    public partial class MarketManager : NetworkBehaviour
     {
         public const float StartingLiquidCash = 25000f;
         public const float StartingBaseEquity = 75000f;
         public const float AnalystMaxTradeAmount = 5000f;
-        public const float BossMegaBetMaxAmount = 25000f;
         public const float HostileTakeoverNetWorthThreshold = 20000f;
         public const float ScandalEquityPenalty = 20000f;
         public const float CookedBooksFakeAmount = 5000f;
         public const float ScandalBannerDurationSeconds = 10f;
         public const float MinStockPrice = 1f;
+        public const int StartingPay = 1000;
         public const int DailySalary = 1000;
         public const int EmployeeOfTheDayBonus = 1500;
         private const int MaxDramaLines = 12;
@@ -36,18 +36,21 @@ namespace RivalFirms
         [SerializeField] public StockDefinition[] stockDefinitions;
 
         [Header("Market Simulation Timing (Seconds)")]
-        [SerializeField] private float ambientTickInterval = 4f;
-        [SerializeField] private float minEventInterval = 45f;
-        [SerializeField] private float maxEventInterval = 60f;
-        [SerializeField] private float minTipLeadTime = 30f;
-        [SerializeField] private float maxTipLeadTime = 45f;
+        [SerializeField] private float minEventInterval = 30f;
+        [SerializeField] private float maxEventInterval = 42f;
+        [SerializeField] private float minTipLeadTime = 50f;
+        [SerializeField] private float maxTipLeadTime = 65f;
 
         [Header("Major Event Swing Range")]
-        [SerializeField] private float minEventSwingPercent = 0.35f;
+        [SerializeField] private float minEventSwingPercent = 0.12f;
         [SerializeField] private float maxEventSwingPercent = 0.50f;
 
         public readonly SyncList<StockState> Stocks = new SyncList<StockState>();
-        public readonly SyncList<FirmFinanceState> FirmFinances = new SyncList<FirmFinanceState>();
+        /// <summary>
+        /// Both firms' books on the host. A client only ever has its own firm's here; what it knows about the
+        /// rivals comes from <see cref="TryGetWorth"/>.
+        /// </summary>
+        public readonly List<FirmFinanceState> FirmFinances = new List<FirmFinanceState>();
         public readonly SyncList<TradeRecord> TradeLog = new SyncList<TradeRecord>();
 
         /// <summary>
@@ -73,17 +76,8 @@ namespace RivalFirms
         public string LastScandalHeadline { get; private set; } = string.Empty;
         public float ScandalBannerUntil { get; private set; }
 
-        private struct PendingMarketEvent
-        {
-            public int stockIndex;
-            public float deltaPercent;
-            public float timeRemaining;
-        }
-
-        private readonly List<PendingMarketEvent> _pendingEvents = new List<PendingMarketEvent>();
         private readonly List<StockDefinition> _runtimeCreatedDefinitions = new List<StockDefinition>();
 
-        private float _ambientTickTimer;
         private float _nextEventTimer;
         private int _nextEmailId = 1;
         private int _nextTradeRecordId = 1;
@@ -111,15 +105,15 @@ namespace RivalFirms
             EnsureStockDefinitions();
 
             Stocks.Callback += HandleStocksChanged;
-            FirmFinances.Callback += HandleFinancesChanged;
             TradeLog.Callback += HandleTradesChanged;
+            OptionBets.Callback += HandleOptionsChanged;
         }
 
         private void OnDestroy()
         {
             Stocks.Callback -= HandleStocksChanged;
-            FirmFinances.Callback -= HandleFinancesChanged;
             TradeLog.Callback -= HandleTradesChanged;
+            OptionBets.Callback -= HandleOptionsChanged;
 
             if (Instance == this)
             {
@@ -151,6 +145,7 @@ namespace RivalFirms
         public override void OnStartClient()
         {
             base.OnStartClient();
+            ClientResetBooks();
             OnMarketUpdated?.Invoke();
             OnEmailsUpdated?.Invoke();
             OnTradesUpdated?.Invoke();
@@ -167,6 +162,7 @@ namespace RivalFirms
             {
                 _nextInboxAccessPoll = Time.unscaledTime + InboxAccessPollSeconds;
                 ServerRefreshInboxAccess();
+                ServerShareBooks();
             }
 
             if (MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.Workday)
@@ -175,38 +171,22 @@ namespace RivalFirms
             }
 
             float dt = Time.deltaTime;
-
-            // 1. Ambient price wiggle every ~4 seconds so tickers stay lively.
-            _ambientTickTimer -= dt;
-            if (_ambientTickTimer <= 0f)
+            ServerCloseDueOptions(MatchLoopManager.Instance.phaseTimeRemaining);
+            if (MatchLoopManager.Instance.currentPhase != MatchPhase.Workday)
             {
-                _ambientTickTimer = ambientTickInterval;
-                ServerApplyAmbientWiggle();
+                return;
             }
 
-            // 2. Schedule new tip-driven market events every 45-60 seconds.
+            ServerTickPrices(dt);
+
             _nextEventTimer -= dt;
             if (_nextEventTimer <= 0f)
             {
-                _nextEventTimer = UnityEngine.Random.Range(minEventInterval, maxEventInterval);
-                ServerScheduleTipDrivenEvent();
+                _nextEventTimer = UnityEngine.Random.Range(minEventInterval, maxEventInterval) * (DayEventManager.Is(DayEvent.MarketMadness) ? 0.6f : 1f);
+                ServerScheduleEvent();
             }
 
-            // 3. Execute scheduled events after their 30-45 second insider tip lead time.
-            for (int i = _pendingEvents.Count - 1; i >= 0; i--)
-            {
-                PendingMarketEvent evt = _pendingEvents[i];
-                evt.timeRemaining -= dt;
-                if (evt.timeRemaining <= 0f)
-                {
-                    _pendingEvents.RemoveAt(i);
-                    ServerExecuteMarketSwing(evt.stockIndex, evt.deltaPercent);
-                }
-                else
-                {
-                    _pendingEvents[i] = evt;
-                }
-            }
+            ServerRunEvents(dt);
         }
 
         [Server]
@@ -214,8 +194,9 @@ namespace RivalFirms
         {
             EnsureStockDefinitions();
 
-            _pendingEvents.Clear();
-            _ambientTickTimer = ambientTickInterval;
+            ServerResetFeed();
+            OptionBets.Clear();
+            _nextBetId = 1;
             _nextEventTimer = UnityEngine.Random.Range(minEventInterval, maxEventInterval);
             _nextEmailId = 1;
             _nextTradeRecordId = 1;
@@ -310,7 +291,7 @@ namespace RivalFirms
                 string body =
                     $"Good morning {firmLabel}!\n" +
                     $"Yesterday (Day {previousDay}) Net Worth Change: {deltaSign}${Mathf.Abs(delta):N0} (Current Net Worth: ${finance.netWorth:N0}).\n" +
-                    $"Liquid Cash: ${finance.liquidCash:N0} | Portfolio Value: ${finance.stockValuation:N0}.\n" +
+                    $"Liquid Cash: {Money(finance.liquidCash)} | Portfolio Value: ${finance.stockValuation:N0}.\n" +
                     $"Activity Recap: {firmTrades} trades executed ({megaBets} Boss Mega-Bets).\n" +
                     $"Office Drama Recap: {_breakerCutsToday} breaker cut(s), {_firesToday} breakroom fire(s), " +
                     $"{_cookedBooksToday} suspicious printed receipt(s), {_demotionsToday} demotion(s), " +
@@ -330,7 +311,8 @@ namespace RivalFirms
                     isFlaggedForIT = false,
                     isVerifiedByIT = false,
                     verifiedResultIsForged = false,
-                    relatedTicker = string.Empty
+                    relatedTicker = string.Empty,
+                    kind = EmailKind.Digest
                 });
             }
 
@@ -503,7 +485,7 @@ namespace RivalFirms
             }
 
             FirmFinanceState finance = FirmFinances[firmIndex];
-            float fromCash = Mathf.Min(finance.liquidCash, amount);
+            float fromCash = Mathf.Clamp(finance.liquidCash, 0f, amount);
             finance.liquidCash -= fromCash;
             float remainder = amount - fromCash;
             if (remainder > 0f)
@@ -524,6 +506,23 @@ namespace RivalFirms
             ServerCheckEarlyWinConditions();
         }
 
+        /// <summary>A bill that can't be refused, even by a firm with no cash.</summary>
+        [Server]
+        public void ServerChargeRepair(FirmId firm, float amount)
+        {
+            int firmIndex = GetFirmIndex(firm);
+            if (firmIndex < 0 || firmIndex >= FirmFinances.Count)
+            {
+                return;
+            }
+
+            FirmFinanceState finance = FirmFinances[firmIndex];
+            finance.liquidCash -= amount;
+            RecalculateFirmTotals(ref finance);
+            FirmFinances[firmIndex] = finance;
+            ServerCheckEarlyWinConditions();
+        }
+
         [Server]
         public void ServerChargeEvidenceFine(FirmId offenderFirm, float amount, string suspectName, string offense)
         {
@@ -534,7 +533,7 @@ namespace RivalFirms
             }
 
             FirmFinanceState finance = FirmFinances[firmIndex];
-            float fromCash = Mathf.Min(finance.liquidCash, amount);
+            float fromCash = Mathf.Clamp(finance.liquidCash, 0f, amount);
             finance.liquidCash -= fromCash;
             float remainder = amount - fromCash;
             if (remainder > 0f)
@@ -593,7 +592,6 @@ namespace RivalFirms
             int stockIndex,
             bool isBuy,
             float dollarAmount,
-            bool isMegaBet,
             out string feedback)
         {
             feedback = string.Empty;
@@ -610,10 +608,8 @@ namespace RivalFirms
                 return false;
             }
 
-            FirmId actingFirm = isMegaBet ? player.firmId : player.EffectiveFirm;
-            string actorName = isMegaBet
-                ? (string.IsNullOrEmpty(player.displayName) ? "Employee" : player.displayName)
-                : (string.IsNullOrEmpty(player.EffectiveDisplayName) ? "Employee" : player.EffectiveDisplayName);
+            FirmId actingFirm = player.EffectiveFirm;
+            string actorName = string.IsNullOrEmpty(player.EffectiveDisplayName) ? "Employee" : player.EffectiveDisplayName;
 
             int firmIndex = GetFirmIndex(actingFirm);
             if (firmIndex < 0 || firmIndex >= FirmFinances.Count)
@@ -628,28 +624,16 @@ namespace RivalFirms
                 return false;
             }
 
-            if (isMegaBet)
+            if (player.role == FirmRole.Boss)
             {
-                if (player.role != FirmRole.Boss)
-                {
-                    feedback = "Only the Boss can authorize a Mega-Bet ($25k).";
-                    return false;
-                }
-
-                if (dollarAmount <= 0f || dollarAmount > BossMegaBetMaxAmount)
-                {
-                    feedback = $"Mega-Bet amount must be between $1 and ${BossMegaBetMaxAmount:N0}.";
-                    return false;
-                }
+                feedback = "Bosses don't do small change. Place a call or a put.";
+                return false;
             }
-            else
+
+            if (dollarAmount <= 0f || dollarAmount > AnalystMaxTradeAmount)
             {
-                // Allow Boss to also place regular $5k desk trades for solo host testing & flexibility.
-                if (dollarAmount <= 0f || dollarAmount > AnalystMaxTradeAmount)
-                {
-                    feedback = $"Desk trade amount must be between $1 and ${AnalystMaxTradeAmount:N0}.";
-                    return false;
-                }
+                feedback = $"Desk trade amount must be between $1 and ${AnalystMaxTradeAmount:N0}.";
+                return false;
             }
 
             if (stockIndex < 0 || stockIndex >= Stocks.Count)
@@ -675,6 +659,7 @@ namespace RivalFirms
             FirmFinanceState finance = FirmFinances[firmIndex];
             int currentShares = finance.GetShares(stockIndex);
             int executedShares;
+            string bonusNote;
             float actualAmount;
 
             if (isBuy)
@@ -684,12 +669,13 @@ namespace RivalFirms
 
                 if (finance.liquidCash < actualAmount)
                 {
-                    feedback = $"Insufficient liquid cash (need ${actualAmount:N0}, have ${finance.liquidCash:N0}).";
+                    feedback = $"Insufficient liquid cash (need ${actualAmount:N0}, have {Money(finance.liquidCash)}).";
                     return false;
                 }
 
                 finance.liquidCash -= actualAmount;
                 finance.SetShares(stockIndex, currentShares + executedShares);
+                bonusNote = ServerNoteBuy(player, stockIndex, executedShares, stock.currentPrice);
             }
             else
             {
@@ -703,6 +689,7 @@ namespace RivalFirms
                 actualAmount = executedShares * stock.currentPrice;
                 finance.liquidCash += actualAmount;
                 finance.SetShares(stockIndex, currentShares - executedShares);
+                bonusNote = ServerNoteSell(player, stockIndex, executedShares, stock.currentPrice);
             }
 
             RecalculateFirmTotals(ref finance);
@@ -719,16 +706,15 @@ namespace RivalFirms
                 dollarAmount = actualAmount,
                 shares = executedShares,
                 dayNumber = dayNumber,
-                isMegaBet = isMegaBet
+                isMegaBet = false
             });
 
             string verb = isBuy ? "Bought" : "Sold";
-            string betTag = isMegaBet ? " [MEGA-BET]" : string.Empty;
-            feedback = $"{verb} {executedShares} {stock.ticker} for ${actualAmount:N0}{betTag}.";
+            feedback = $"{verb} {executedShares} {stock.ticker} for ${actualAmount:N0}.{bonusNote}";
 
             if (GameplaySfxManager.Instance != null)
             {
-                GameplaySfxManager.Instance.RpcPlayTradeChime(actingFirm, isMegaBet);
+                GameplaySfxManager.Instance.RpcPlayTradeChime(actingFirm, false);
             }
 
             ServerCheckEarlyWinConditions();
@@ -800,8 +786,8 @@ namespace RivalFirms
                 ? $"[INSIDER] {stock.ticker} surje imminant"
                 : $"[INSIDER] {stock.ticker} crach warrning";
             string forgedBody = fakeSurge
-                ? $"Confidental source at {stock.companyName} ({stock.ticker}) confims a masive buyout rally hitting the wyre in ~35 secnds. Buy {stock.ticker} imediately!"
-                : $"Leeked memo from {stock.companyName} ({stock.ticker}) shows a catastrofic safety recal going publc in ~35 secnds. Dump al {stock.ticker} shares now!";
+                ? $"Confidental source at {stock.companyName} ({stock.ticker}) confims a masive buyout rally hitting the wyre in abuot a minite. Buy {stock.ticker} imediately!"
+                : $"Leeked memo from {stock.companyName} ({stock.ticker}) shows a catastrofic safety recal going publc in abuot a minite. Dump al {stock.ticker} shares now!";
 
             int dayNumber = MatchLoopManager.Instance != null ? MatchLoopManager.Instance.currentDay : 1;
 
@@ -819,7 +805,9 @@ namespace RivalFirms
                 isFlaggedForIT = false,
                 isVerifiedByIT = false,
                 verifiedResultIsForged = false,
-                relatedTicker = stock.ticker
+                relatedTicker = stock.ticker,
+                kind = EmailKind.Tip,
+                direction = (sbyte)(fakeSurge ? 1 : -1)
             });
 
             if (GameplaySfxManager.Instance != null)
@@ -842,9 +830,9 @@ namespace RivalFirms
                 return false;
             }
 
-            if (player.role != FirmRole.ITHacker && player.role != FirmRole.Boss)
+            if (!HackSessionController.CanHelpIT(player))
             {
-                feedback = "Only IT/Hacker (or Boss) can run Header Scans.";
+                feedback = "Only IT or the Boss can run Header Scans.";
                 return false;
             }
 
@@ -868,6 +856,7 @@ namespace RivalFirms
                 _serverEmails[i] = email;
                 ServerPushEmail(email);
 
+                PlayerTasks.Done(player, TaskId.ScanEmail);
                 feedback = isForged
                     ? "HEADER SCAN RESULT: FORGED EMAIL DETECTED!"
                     : "HEADER SCAN RESULT: VERIFIED LEGIT.";
@@ -973,13 +962,16 @@ namespace RivalFirms
         /// <summary>What a careful reader would notice: real tips always come from the same kind of address.</summary>
         public static bool SenderLooksOdd(MarketEmail email)
         {
-            return email.isInsiderTip && email.sender != BuildLegitSender(email.relatedTicker);
+            return (email.isInsiderTip && email.sender != BuildLegitSender(email.relatedTicker))
+                || (email.kind == EmailKind.Link && !email.link.StartsWith(LegitDomain(email.relatedTicker), StringComparison.Ordinal));
         }
 
         [Server]
         public void ServerForgetConnection(int connectionId)
         {
             _sentInboxMasks.Remove(connectionId);
+            _sentOwn.Remove(connectionId);
+            _sentRival.Remove(connectionId);
         }
 
         private static int InboxBit(FirmId firm)
@@ -1157,7 +1149,7 @@ namespace RivalFirms
         {
             foreach (MarketEmail email in _serverEmails)
             {
-                if (email.targetFirm == firm && email.daySent == day && !email.isVerifiedByIT && _serverForgedEmailIds.Contains(email.emailId))
+                if (email.targetFirm == firm && email.daySent == day && email.isInsiderTip && !email.isVerifiedByIT && _serverForgedEmailIds.Contains(email.emailId))
                 {
                     return string.IsNullOrEmpty(email.relatedTicker) ? "stocks" : email.relatedTicker;
                 }
@@ -1250,121 +1242,6 @@ namespace RivalFirms
 
             return rival.netWorth < HostileTakeoverNetWorthThreshold
                 && buyer.liquidCash >= Mathf.Max(0f, rival.netWorth);
-        }
-
-        [Server]
-        private void ServerApplyAmbientWiggle()
-        {
-            if (Stocks.Count == 0)
-            {
-                return;
-            }
-
-            for (int i = 0; i < Stocks.Count; i++)
-            {
-                StockState stock = Stocks[i];
-                float vol = (stockDefinitions != null && i < stockDefinitions.Length && stockDefinitions[i] != null)
-                    ? stockDefinitions[i].volatility
-                    : 0.03f;
-
-                float delta = UnityEngine.Random.Range(-vol * 0.5f, vol * 0.5f);
-                stock.previousPrice = stock.currentPrice;
-                stock.currentPrice = Mathf.Max(MinStockPrice, Mathf.Round(stock.currentPrice * (1f + delta) * 100f) / 100f);
-                Stocks[i] = stock;
-            }
-
-            ServerRecalculateAllFirms();
-            ServerCheckEarlyWinConditions();
-        }
-
-        [Server]
-        private void ServerScheduleTipDrivenEvent()
-        {
-            if (Stocks.Count == 0)
-            {
-                return;
-            }
-
-            int stockIndex = UnityEngine.Random.Range(0, Stocks.Count);
-            bool isSurge = UnityEngine.Random.value >= 0.5f;
-            float magnitude = UnityEngine.Random.Range(minEventSwingPercent, maxEventSwingPercent);
-            float deltaPercent = isSurge ? magnitude : -magnitude;
-            float leadTime = UnityEngine.Random.Range(minTipLeadTime, maxTipLeadTime);
-
-            _pendingEvents.Add(new PendingMarketEvent
-            {
-                stockIndex = stockIndex,
-                deltaPercent = deltaPercent,
-                timeRemaining = leadTime
-            });
-
-            StockState stock = Stocks[stockIndex];
-            StockDefinition def = (stockDefinitions != null && stockIndex < stockDefinitions.Length)
-                ? stockDefinitions[stockIndex]
-                : null;
-
-            string tipBody = BuildTipBody(def, stock, isSurge);
-            string sender = BuildLegitSender(stock.ticker);
-            string subject = isSurge
-                ? $"[INSIDER] {stock.ticker} surge imminent"
-                : $"[INSIDER] {stock.ticker} crash warning";
-
-            int dayNumber = MatchLoopManager.Instance != null ? MatchLoopManager.Instance.currentDay : 1;
-            float now = Time.time;
-
-            // Deliver the real insider tip to both firms so both trading desks have live intel.
-            AddInsiderEmail(FirmId.FirmA, dayNumber, now, sender, subject, tipBody, stock.ticker);
-            AddInsiderEmail(FirmId.FirmB, dayNumber, now, sender, subject, tipBody, stock.ticker);
-        }
-
-        [Server]
-        private void AddInsiderEmail(
-            FirmId targetFirm,
-            int daySent,
-            float timeSent,
-            string sender,
-            string subject,
-            string body,
-            string ticker)
-        {
-            ServerDeliverEmail(new MarketEmail
-            {
-                emailId = _nextEmailId++,
-                targetFirm = targetFirm,
-                daySent = daySent,
-                timeSent = timeSent,
-                sender = sender,
-                subject = subject,
-                body = body,
-                isInsiderTip = true,
-                isFlaggedForIT = false,
-                isVerifiedByIT = false,
-                verifiedResultIsForged = false,
-                relatedTicker = ticker
-            });
-
-            if (GameplaySfxManager.Instance != null)
-            {
-                GameplaySfxManager.Instance.RpcPlayEmailDing(targetFirm);
-            }
-        }
-
-        [Server]
-        private void ServerExecuteMarketSwing(int stockIndex, float deltaPercent)
-        {
-            if (stockIndex < 0 || stockIndex >= Stocks.Count)
-            {
-                return;
-            }
-
-            StockState stock = Stocks[stockIndex];
-            stock.previousPrice = stock.currentPrice;
-            stock.currentPrice = Mathf.Max(MinStockPrice, Mathf.Round(stock.currentPrice * (1f + deltaPercent) * 100f) / 100f);
-            stock.lastEventDeltaPercent = deltaPercent * 100f;
-            Stocks[stockIndex] = stock;
-
-            ServerRecalculateAllFirms();
-            ServerCheckEarlyWinConditions();
         }
 
         [Server]
@@ -1471,8 +1348,8 @@ namespace RivalFirms
             }
 
             return isSurge
-                ? $"Source inside {stock.companyName} ({stock.ticker}) confirms a blowout announcement is hitting the wire in ~35 seconds. Expect a major surge."
-                : $"Leaked memo from {stock.companyName} ({stock.ticker}) shows a catastrophic recall about to go public in ~35 seconds. Expect a sharp crash.";
+                ? $"Source inside {stock.companyName} ({stock.ticker}) confirms a blowout announcement is hitting the wire in about a minute. Expect a major surge."
+                : $"Leaked memo from {stock.companyName} ({stock.ticker}) shows a catastrophic recall about to go public in about a minute. Expect a sharp crash.";
         }
 
         private void EnsureStockDefinitions()
@@ -1541,7 +1418,7 @@ namespace RivalFirms
                     new[]
                     {
                         "Billionaire just tweeted a red nose emoji — {company} ({ticker}) is about to moon!",
-                        "Clown car full of whales is buying {company} ({ticker}) en masse. Surge in ~35s."
+                        "Clown car full of whales is buying {company} ({ticker}) en masse. Surge in about a minute."
                     },
                     new[]
                     {
@@ -1580,7 +1457,7 @@ namespace RivalFirms
                     new[]
                     {
                         "Fire marshals just raided {company} ({ticker})'s flagship warehouse. Expect a massive crash.",
-                        "Class-action lawsuit over {company} ({ticker})'s 'Scorch-a-Sketch' drops in ~35 seconds."
+                        "Class-action lawsuit over {company} ({ticker})'s 'Scorch-a-Sketch' drops in about a minute."
                     })
             };
         }
@@ -1614,11 +1491,11 @@ namespace RivalFirms
             OnMarketUpdated?.Invoke();
         }
 
-        private void HandleFinancesChanged(SyncList<FirmFinanceState>.Operation op, int index, FirmFinanceState oldItem, FirmFinanceState newItem)
+
+        private void HandleOptionsChanged(SyncList<OptionBet>.Operation op, int index, OptionBet oldItem, OptionBet newItem)
         {
             OnMarketUpdated?.Invoke();
         }
-
 
         private void HandleTradesChanged(SyncList<TradeRecord>.Operation op, int index, TradeRecord oldItem, TradeRecord newItem)
         {

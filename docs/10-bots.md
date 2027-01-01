@@ -1,5 +1,7 @@
 # 10 — Bots
 
+> **Current rules:** [12 — The Whole Game on a Few Pages](12-game-summary.md) is checked against the code and wins if this page says something different.
+
 Bots fill empty seats so a match can start with any number of people. They run on the host's computer, and there is **no AI service or language model**: it is ordinary game code doing arithmetic.
 
 ## For players

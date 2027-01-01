@@ -88,7 +88,7 @@ namespace RivalFirms
             float distance = Vector3.Distance(viewer.transform.position, transform.position);
             transform.rotation = viewer.transform.rotation;
             float pop = Mathf.SmoothStep(0f, 1f, Mathf.Min((Time.time - _shownAt) / 0.14f, (_until - Time.time) / 0.14f));
-            transform.localScale = Vector3.one * (distance > MaxDistance ? 0f : pop * Mathf.Clamp(distance / 5f, 0.8f, 2f));
+            transform.localScale = Vector3.one * (distance > MaxDistance ? 0f : pop * Mathf.Clamp(distance / 5f, 0.8f, 2f) * (VictoryStage.IsShowing ? 0.62f : 1f));
         }
 
         private static string Wrap(string line)

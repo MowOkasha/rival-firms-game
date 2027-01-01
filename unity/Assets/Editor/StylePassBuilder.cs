@@ -35,6 +35,7 @@ namespace RivalFirms.Editor
             string palette = StylePalette.Apply();
             BuildCharacterPrefab();
             BuildItemPrefabs();
+            BuildCigarettesPrefab();
             UpdatePlayerPrefab();
 
             Scene scene = SceneManager.GetActiveScene();
@@ -50,14 +51,18 @@ namespace RivalFirms.Editor
             _root.gameObject.AddComponent<OfficePowerMood>();
             Meshes.Clear();
             BuildCeilings();
+            BuildLayout();
+            SetPace();
             BuildTrims();
             BuildBossGlassFrames();
             BuildSigns();
             BuildDecor();
             BuildMeetingRooms();
+            BuildProps();
             TuneLights();
             SoftenGlass();
             BuildMenuStage();
+            BuildVictoryStage();
             TunePostProcessing();
             SaveMeshes();
 
@@ -158,7 +163,7 @@ namespace RivalFirms.Editor
                 Bounds b = wall.bounds;
                 bool isWall = b.size.y > 3.5f && (n.Contains("Wall") || n.Contains("Partition")) && !n.StartsWith("Maint_", StringComparison.Ordinal);
                 bool isHeader = n.Contains("Header") && b.size.y < 1.6f && b.size.y > 0.7f;
-                if (!wall.enabled || (!isWall && !isHeader) || wall.transform.IsChildOf(_root))
+                if (!wall.enabled || (!isWall && !isHeader) || (wall.transform.IsChildOf(_root) && n != EntryWallName))
                 {
                     continue;
                 }
@@ -313,6 +318,9 @@ namespace RivalFirms.Editor
                 // Firm name over the entrance, facing the lobby. Yaw is the direction the sign faces.
                 Sign(holder, jk ? "JK MORGAN" : "COLDMAN SNACKS", new Vector3(s * 6.80f, 2.80f, -2f), inward, 2.6f, 0.24f, brand, cream);
 
+                // And on the wall you meet when you step in.
+                Sign(holder, jk ? "JK MORGAN" : "COLDMAN SNACKS", new Vector3(s * 9.58f, 1.85f, -2f), jk ? 90f : 270f, 2.9f, 0.46f, brand, cream);
+
                 // Room signs above the doorways, facing the room you come from.
                 Sign(holder, "BREAKROOM", new Vector3(s * 10.5f, 2.80f, 3.84f), 180f, 1.35f, 0.19f, plate, cream);
                 Sign(holder, "SERVER ROOM", new Vector3(s * 17.5f, 2.80f, 3.84f), 180f, 1.5f, 0.19f, plate, cream);
@@ -321,7 +329,6 @@ namespace RivalFirms.Editor
                 Sign(holder, "PRINTER & RECORDS", new Vector3(s * 18.87f, 2.80f, 1f), inward, 1.9f, 0.19f, plate, cream);
                 Sign(holder, "CONFERENCE ROOM", new Vector3(s * 14f + 1.9f, 1.72f, -9.84f), 0f, 1.1f, 0.17f, plate, cream);
                 Sign(holder, "PERFORMANCE BOARD", new Vector3(s * 7.28f, 2.72f, -6.5f), jk ? 270f : 90f, 1.9f, 0.17f, brand, cream);
-                Sign(holder, "KIT LOCKER", new Vector3(s * 25.4f, 2.50f, -8.80f), 0f, 0.9f, 0.15f, plate, cream);
                 Sign(holder, "MAINTENANCE ONLY", new Vector3(s * 24f, 2.80f, 9.84f), 180f, 1.7f, 0.17f, yellow, StylePalette.Rgb(0x2A2620));
             }
 
@@ -472,7 +479,6 @@ namespace RivalFirms.Editor
                 bool jk = s < 0;
                 // Lobby-side corner of each trading floor: plant, bin and cooler, as in the reference.
                 Place(holder, "Shared/STA_WaterCooler", new Vector3(s * 7.42f, 0f, 2.9f), jk ? 270f : 90f);
-                Place(holder, "Shared/STA_OfficeBin", new Vector3(s * 7.45f, 0f, 3.45f), jk ? 270f : 90f);
 
                 // Desks
                 foreach (float x in new[] { 11f, 15.5f })
@@ -547,7 +553,7 @@ namespace RivalFirms.Editor
             foreach (int s in new[] { -1, 1 })
             {
                 List<Light> added = new List<Light>();
-                foreach (Vector2 p in new[] { new Vector2(9.5f, -7f), new Vector2(16.5f, -7f), new Vector2(9.5f, 1.2f), new Vector2(16.5f, 1.2f) })
+                foreach (Vector2 p in new[] { new Vector2(9.5f, -7f), new Vector2(16.5f, -7f), new Vector2(9.5f, 1.2f), new Vector2(16.5f, 1.2f), new Vector2(8.3f, -2f) })
                 {
                     Light light = Child(holder, $"Fill_{(s < 0 ? "FirmA" : "FirmB")}_{added.Count}").gameObject.AddComponent<Light>();
                     light.transform.position = new Vector3(s * p.x, 2.15f, p.y);
@@ -681,7 +687,7 @@ namespace RivalFirms.Editor
                 Attach(name, "Torso");
             }
 
-            foreach (string name in new[] { "Hair_Bowl", "Hair_Swept", "Hair_Bob" })
+            foreach (string name in new[] { "Hair_Bowl", "Hair_Swept", "Hair_Bob", "Face_Neutral", "Face_Happy", "Face_Sad" })
             {
                 Attach(name, "Head");
             }
@@ -716,6 +722,10 @@ namespace RivalFirms.Editor
             visual.hairBowl = parts["Hair_Bowl"].gameObject;
             visual.hairSwept = parts["Hair_Swept"].gameObject;
             visual.hairBob = parts["Hair_Bob"].gameObject;
+            visual.faceNeutral = parts["Face_Neutral"].gameObject;
+            visual.faceHappy = parts["Face_Happy"].gameObject;
+            visual.faceSad = parts["Face_Sad"].gameObject;
+            visual.SetMood(Mood.Neutral);
 
             Directory.CreateDirectory("Assets/Resources/Characters");
             PrefabUtility.SaveAsPrefabAsset(root, "Assets/Resources/Characters/OfficeWorker.prefab");
@@ -790,6 +800,7 @@ namespace RivalFirms.Editor
             SerializedObject controller = new SerializedObject(player.GetComponent<NetworkedPlayerController>());
             controller.FindProperty("firmAVisualRoot").objectReferenceValue = visuals.gameObject;
             controller.FindProperty("firmBVisualRoot").objectReferenceValue = null;
+            controller.FindProperty("careerEarnings").intValue = MarketManager.StartingPay;
             controller.FindProperty("remoteSeatedVisualDropY").floatValue = 0f;
             controller.ApplyModifiedPropertiesWithoutUndo();
 

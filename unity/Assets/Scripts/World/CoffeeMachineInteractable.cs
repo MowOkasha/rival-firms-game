@@ -100,6 +100,10 @@ namespace RivalFirms
             if (interactor.connectionToClient != null)
             {
                 TargetPlayCoffeePour(interactor.connectionToClient);
+                if (ownerFirm == FirmId.None)
+                {
+                    PlayerTasks.Done(interactor, TaskId.CafeCoffee);
+                }
 
                 string cupName = ownerFirm == FirmId.None
                     ? "Café Coffee"

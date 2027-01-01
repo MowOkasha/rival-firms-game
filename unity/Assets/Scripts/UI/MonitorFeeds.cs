@@ -39,6 +39,11 @@ namespace RivalFirms
             _instance = null;
         }
 
+        private RenderTexture _virus;
+        private RenderTexture _burnt;
+
+        public static Texture TroubleTexture(DeskTrouble trouble) => _instance == null ? null : trouble == DeskTrouble.Virus ? _instance._virus : _instance._burnt;
+
         public static Texture ChartTexture => _instance != null ? _instance._chart : null;
 
         public static void EnsureExists()
@@ -64,6 +69,8 @@ namespace RivalFirms
             }
 
             Release(_chart);
+            Release(_virus);
+            Release(_burnt);
             if (_instance == this)
             {
                 _instance = null;
@@ -163,6 +170,27 @@ namespace RivalFirms
                 Rect rect = MonitorGui.Begin(_chart, ChartAspect, null, null);
                 DrawChart(rect);
                 MonitorGui.End(_chart);
+
+                MonitorGui.EnsureTexture(ref _virus, 1.3f, "VirusScreen");
+                rect = MonitorGui.Begin(_virus, 1.3f, null, null);
+                bool blink = Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f;
+                Fill(rect, blink ? new Color(0.55f, 0.02f, 0.04f) : new Color(0.05f, 0.05f, 0.35f));
+                Label(new Rect(rect.x, rect.y + rect.height * 0.14f, rect.width, 190f), "VIRUS!", 170, Color.white, TextAnchor.MiddleCenter);
+                Label(new Rect(rect.x, rect.y + rect.height * 0.46f, rect.width, 80f), "YOU ARE THE 1,000,000th VISITOR", 42, new Color(1f, 0.9f, 0.3f), TextAnchor.MiddleCenter);
+                Label(new Rect(rect.x, rect.y + rect.height * 0.64f, rect.width, 130f), "CALL IT TO RESTART\nTHIS COMPUTER", 52, Color.white, TextAnchor.MiddleCenter);
+                MonitorGui.End(_virus);
+
+                MonitorGui.EnsureTexture(ref _burnt, 1.3f, "BurntScreen");
+                rect = MonitorGui.Begin(_burnt, 1.3f, null, null);
+                Fill(rect, new Color(0.03f, 0.025f, 0.02f));
+                for (int i = 0; i < 14; i++)
+                {
+                    float glow = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3f + i * 1.7f);
+                    Fill(new Rect(rect.x + (i * 173 % 100) / 100f * rect.width, rect.y + (i * 71 % 100) / 100f * rect.height, 26f, 10f), new Color(0.9f, 0.3f, 0.05f, 0.35f + 0.5f * glow));
+                }
+
+                Label(rect, "BURNT", 130, new Color(0.6f, 0.25f, 0.1f), TextAnchor.MiddleCenter);
+                MonitorGui.End(_burnt);
             }
         }
 

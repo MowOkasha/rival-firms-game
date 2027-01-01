@@ -111,7 +111,7 @@ namespace RivalFirms
                 return;
             }
 
-            if (_playerController.role != FirmRole.Boss)
+            if (!MaySlap)
             {
                 return;
             }
@@ -163,6 +163,8 @@ namespace RivalFirms
             GUI.color = prevColor;
         }
 
+        private bool MaySlap => _playerController.role == FirmRole.Boss || DayEventManager.Is(DayEvent.SlapDay);
+
         [Command]
         private void CmdAttemptSlap()
         {
@@ -172,7 +174,7 @@ namespace RivalFirms
         [Server]
         public void ServerAttemptSlap()
         {
-            if (_playerController == null || _playerController.role != FirmRole.Boss)
+            if (_playerController == null || !MaySlap)
             {
                 return;
             }
@@ -331,7 +333,7 @@ namespace RivalFirms
                 }
             }
 
-            Vector3 knockbackImpulse = slapDir * KnockbackHorizontal + Vector3.up * KnockbackUp;
+            Vector3 knockbackImpulse = (slapDir * KnockbackHorizontal + Vector3.up * KnockbackUp) * (DayEventManager.Is(DayEvent.TinyBosses) || DayEventManager.Is(DayEvent.SlapDay) ? 2.2f : 1f);
             if (closestTarget.TryGetComponent(out SlapController targetSlap) && closestTarget.connectionToClient != null)
             {
                 closestTarget.Bot?.Push(knockbackImpulse);

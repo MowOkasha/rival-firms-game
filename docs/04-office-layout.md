@@ -24,7 +24,9 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 
 1. **Open Trading Floor**
    - Rows of Analyst desks, PCs, a giant live **Stock Ticker** on the wall, and the **Performance Board** (showing each Analyst's reported trades—including any cooked books).
-   - Open sightlines so the Boss can patrol, micromanage, and peek over shoulders.
+   - An **entry hall** behind the front door: a wall with the firm's name that you walk round on either side. No desk can be seen from the lobby, even with the door open.
+   - Chest-high screens between the desks. Standing people see over them, crouching people can hide.
+   - Past the entry hall the floor is open, so the Boss can patrol, micromanage, and peek over shoulders.
 
 2. **Boss's Glass Office**
    - Houses the **Main Buy/Sell Terminal**, **Security Camera Monitor**, and the **Saboteur Kit Locker** (where the Boss equips their chosen Analyst).

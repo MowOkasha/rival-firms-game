@@ -128,7 +128,7 @@ namespace RivalFirms
             }
 
             Keyboard keyboard = Keyboard.current;
-            if (keyboard == null)
+            if (keyboard == null || TalkBox.IsTyping)
             {
                 return;
             }

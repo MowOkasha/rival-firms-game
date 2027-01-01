@@ -19,8 +19,8 @@ The target is the *Dale & Dawson* reference pair: a warm tan open office, and a 
 | **Ceiling** | 1 m tiles in warm grey, near-black beams, paired warm-white glowing panels |
 | **Walls** | JK Morgan tan `#C4AD80`, boss office sage `#7C9080`, Coldman Snacks warm white `#D3CEC1`, dark skirting and cornice `#2B2927` |
 | **Doors** | Orange-brown wood `#A67343`, dark kick plate and frame, tall narrow window, lever handle |
-| **Characters** | One shared body, `CHR_OfficeWorker`: big head, small square eyes, angry brows, three hairstyles. Clothes show the role: shirt and tie, dark jacket for the Boss, vests at Coldman Snacks, undershirt when bonked |
-| **Name tags** | Thin coloured text above the head that faces the viewer and fades with distance |
+| **Characters** | One shared body, `CHR_OfficeWorker`: big head, small square eyes, angry brows, three hairstyles. Clothes show the role: shirt and tie, dark jacket for the Boss, vests for some Analysts, undershirt when bonked. Both firms dress alike, so clothes never show a team |
+| **Name tags** | Thin cream text above the head that faces the viewer and fades with distance. The same colour for everyone, so it never gives away a firm. |
 | **Signs** | Mounted plaques in Bebas Neue: navy for JK Morgan, wine red for Coldman Snacks, dark grey for rooms, yellow for breakers and maintenance |
 | **Computers** | Beige CRTs or slim monitors with a light grey desktop, small icons and the firm logo |
 | **Camera effects** | Bloom, neutral tonemapping, soft vignette, light film grain, faint colour fringing |

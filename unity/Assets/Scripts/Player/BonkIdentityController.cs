@@ -90,6 +90,189 @@ namespace RivalFirms
         public float KnockoutTimeRemaining =>
             isKnockedOut ? Mathf.Max(0f, (float)(knockoutEndsAt - NetworkTime.time)) : 0f;
 
+        // ------------------------------------------------------------------
+        // Dragging and hiding
+        // ------------------------------------------------------------------
+
+        public const float DragSpeed = 0.55f;
+        public const float ExtraSleepWhenHidden = 30f;
+        private const float DragReach = 2.1f;
+        private const float RopeLength = 1.25f;
+        private const float RopeSnaps = 3.2f;
+
+        /// <summary>Who is pulling this person along, or 0.</summary>
+        [SyncVar] public uint draggedByNetId;
+
+        /// <summary>Who this person is pulling along, or 0.</summary>
+        [SyncVar] private uint _draggingNetId;
+
+        /// <summary>The cupboard this person is stuffed into, or 0.</summary>
+        [SyncVar] public uint hiddenInNetId;
+
+        public uint DraggingNetId => _draggingNetId;
+
+        public bool IsHidden => hiddenInNetId != 0u;
+
+        private static NetworkedPlayerController PlayerWith(uint netId)
+        {
+            return netId != 0u && (NetworkServer.active ? NetworkServer.spawned : NetworkClient.spawned).TryGetValue(netId, out NetworkIdentity identity) && identity != null
+                ? identity.GetComponent<NetworkedPlayerController>() : null;
+        }
+
+        /// <summary>The nearest person lying within arm's reach.</summary>
+        public NetworkedPlayerController BodyInReach()
+        {
+            NetworkedPlayerController best = null;
+            float nearest = DragReach * DragReach;
+            foreach (NetworkIdentity identity in (NetworkServer.active ? NetworkServer.spawned : NetworkClient.spawned).Values)
+            {
+                if (identity == null || identity.netId == netId || !identity.TryGetComponent(out BonkIdentityController other) || !other.isKnockedOut || other.IsHidden || other.draggedByNetId != 0u)
+                {
+                    continue;
+                }
+
+                float gap = BotNav.Flat(identity.transform.position - transform.position).sqrMagnitude;
+                if (gap < nearest)
+                {
+                    nearest = gap;
+                    best = identity.GetComponent<NetworkedPlayerController>();
+                }
+            }
+
+            return best;
+        }
+
+        [Command]
+        private void CmdToggleDrag() => ServerToggleDrag();
+
+        /// <summary>Grabs whoever is lying in reach, or lets go.</summary>
+        [Server]
+        public void ServerToggleDrag()
+        {
+            if (_draggingNetId != 0u)
+            {
+                ServerLetGo();
+                return;
+            }
+
+            NetworkedPlayerController body = isKnockedOut || (_player != null && _player.isSeatedAtDesk) ? null : BodyInReach();
+            if (body == null)
+            {
+                return;
+            }
+
+            _draggingNetId = body.netId;
+            body.GetComponent<BonkIdentityController>().draggedByNetId = netId;
+            BotWitness.Saw(_player, Deed.DraggedBody, body);
+        }
+
+        [Server]
+        public void ServerLetGo()
+        {
+            NetworkedPlayerController body = PlayerWith(_draggingNetId);
+            if (body != null)
+            {
+                body.GetComponent<BonkIdentityController>().draggedByNetId = 0u;
+            }
+
+            _draggingNetId = 0u;
+        }
+
+        /// <summary>Into the cupboard. They sleep longer in the dark.</summary>
+        [Server]
+        public void ServerHideIn(HidingSpot spot)
+        {
+            PlayerWith(draggedByNetId)?.GetComponent<BonkIdentityController>().ServerLetGo();
+            hiddenInNetId = spot.netId;
+            spot.insideNetId = netId;
+            knockoutEndsAt += ExtraSleepWhenHidden;
+            _player.ServerTeleport(spot.transform.position + Vector3.up * 0.06f, spot.transform.rotation);
+        }
+
+        /// <summary>Falls out of the front of the cupboard.</summary>
+        [Server]
+        public void ServerLeaveHiding()
+        {
+            HidingSpot spot = hiddenInNetId != 0u && NetworkServer.spawned.TryGetValue(hiddenInNetId, out NetworkIdentity identity) && identity != null ? identity.GetComponent<HidingSpot>() : null;
+            hiddenInNetId = 0u;
+            if (spot != null)
+            {
+                spot.insideNetId = 0u;
+                _player.ServerTeleport(spot.InFront, spot.transform.rotation);
+            }
+        }
+
+        [Server]
+        private void ServerTickDrag()
+        {
+            if (_draggingNetId != 0u)
+            {
+                NetworkedPlayerController body = PlayerWith(_draggingNetId);
+                if (body == null || isKnockedOut || _player.isSeatedAtDesk || _player.isAway || !body.GetComponent<BonkIdentityController>().isKnockedOut
+                    || BotNav.Flat(body.transform.position - transform.position).magnitude > RopeSnaps)
+                {
+                    ServerLetGo();
+                }
+            }
+
+            if (draggedByNetId != 0u && PlayerWith(draggedByNetId) == null)
+            {
+                draggedByNetId = 0u;
+            }
+
+            if (!isKnockedOut && IsHidden)
+            {
+                ServerLeaveHiding();
+            }
+        }
+
+        private bool _wasHidden;
+
+        /// <summary>
+        /// Runs wherever this character's movement is decided: on its own player's computer, or on the host for a bot.
+        /// The body trails behind like something on a short rope, head first.
+        /// </summary>
+        private void FollowDragger()
+        {
+            bool mine = _player != null && (_player.Bot != null ? isServer : isLocalPlayer);
+            if (!mine || !TryGetComponent(out CharacterController feet))
+            {
+                return;
+            }
+
+            if (IsHidden)
+            {
+                feet.enabled = false;
+                _wasHidden = true;
+                return;
+            }
+
+            if (_wasHidden)
+            {
+                _wasHidden = false;
+                feet.enabled = !_player.isAway;
+            }
+
+            NetworkedPlayerController dragger = isKnockedOut ? PlayerWith(draggedByNetId) : null;
+            if (dragger == null || !feet.enabled)
+            {
+                return;
+            }
+
+            Vector3 rope = BotNav.Flat(transform.position - dragger.transform.position);
+            if (rope.sqrMagnitude < 0.01f)
+            {
+                rope = -dragger.transform.forward;
+            }
+
+            if (rope.magnitude > RopeLength)
+            {
+                feet.Move(dragger.transform.position + rope.normalized * RopeLength - transform.position);
+            }
+
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(rope.normalized), 1f - Mathf.Exp(-9f * Time.deltaTime));
+        }
+
         private void Awake()
         {
             _player = GetComponent<NetworkedPlayerController>();
@@ -133,7 +316,10 @@ namespace RivalFirms
             if (isServer)
             {
                 ServerTickBonkState();
+                ServerTickDrag();
             }
+
+            FollowDragger();
 
             if (!isLocalPlayer)
             {
@@ -150,6 +336,11 @@ namespace RivalFirms
                 return;
             }
 
+            if (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
+            {
+                CmdToggleDrag();
+            }
+
             if (_inventory.visibleHandItem != ItemType.BonkMallet)
             {
                 return;
@@ -161,7 +352,7 @@ namespace RivalFirms
 
             if (bonkPressed && Time.unscaledTime >= _localNextBonkTime)
             {
-                _localNextBonkTime = Time.unscaledTime + BonkCooldown;
+                _localNextBonkTime = Time.unscaledTime + Cooldown;
                 if (_proceduralAnimator != null)
                 {
                     _proceduralAnimator.TriggerActionSwing();
@@ -204,7 +395,7 @@ namespace RivalFirms
 
         /// <summary>Knocked down for a moment by a thrown object. Nobody takes their suit.</summary>
         [Server]
-        public void ServerDaze(float seconds)
+        public void ServerDaze(float seconds, bool keepItem = false)
         {
             isKnockedOut = true;
             knockoutEndsAt = NetworkTime.time + seconds;
@@ -214,7 +405,7 @@ namespace RivalFirms
                 _player.isSeatedAtDesk = false;
             }
 
-            if (_inventory != null)
+            if (_inventory != null && !keepItem)
             {
                 _inventory.ServerForceDropVisibleHand(transform.forward);
             }
@@ -230,6 +421,9 @@ namespace RivalFirms
         [Server]
         public void ServerResetBonkState()
         {
+            ServerLetGo();
+            ServerLeaveHiding();
+            draggedByNetId = 0u;
             isKnockedOut = false;
             knockoutEndsAt = 0d;
             hasSuitStolen = false;
@@ -244,6 +438,10 @@ namespace RivalFirms
         // ------------------------------------------------------------------
         // Bonk Command & Feedback RPCs
         // ------------------------------------------------------------------
+
+        private static bool Foam => DayEventManager.Is(DayEvent.BonkDay);
+
+        private static float Cooldown => Foam ? 0.8f : BonkCooldown;
 
         [Command]
         private void CmdAttemptBonk()
@@ -269,7 +467,7 @@ namespace RivalFirms
                 return;
             }
 
-            _serverNextBonkTime = NetworkTime.time + BonkCooldown;
+            _serverNextBonkTime = NetworkTime.time + Cooldown;
 
             Transform head = _player.HeadTransform;
             Ray ray = new Ray(head.position, head.forward);
@@ -299,7 +497,7 @@ namespace RivalFirms
                 }
 
                 // Only opposing-firm employees can be bonked.
-                if (candidate.firmId == FirmId.None || _player.firmId == FirmId.None || candidate.firmId == _player.firmId)
+                if (!Foam && (candidate.firmId == FirmId.None || _player.firmId == FirmId.None || candidate.firmId == _player.firmId))
                 {
                     continue;
                 }
@@ -319,6 +517,14 @@ namespace RivalFirms
 
             if (closestTarget == null || closestBonk == null)
             {
+                return;
+            }
+
+            if (Foam)
+            {
+                Vector3 push = closestTarget.transform.position - transform.position;
+                push.y = 0f;
+                DayEventManager.Instance.ServerFoamBonk(closestTarget, push.normalized);
                 return;
             }
 
@@ -408,16 +614,18 @@ namespace RivalFirms
         // ------------------------------------------------------------------
 
         private const double IdCheckCooldown = 8d;
+        private const double StaffIdCheckCooldown = 20d;
+        public const int WrongAccusationFee = 250;
         private double _serverNextIdCheck;
 
         public bool CanInteract(NetworkedPlayerController other)
         {
-            return CanRescue(other) || CanCheckId(other) || CanWhisperPoach(other);
+            return CanRescue(other) || CanBeHanded(other) || CanCheckId(other) || CanWhisperPoach(other);
         }
 
         private bool CanRescue(NetworkedPlayerController rescuer)
         {
-            if (!isKnockedOut || rescuer == null || rescuer.netId == netId)
+            if (!isKnockedOut || IsHidden || rescuer == null || rescuer.netId == netId)
             {
                 return false;
             }
@@ -429,17 +637,52 @@ namespace RivalFirms
         }
 
         /// <summary>
-        /// Interns can check anyone's ID inside their own office. The prompt is the same for everyone,
-        /// so it never gives a disguise away.
+        /// Everyone can ask for an ID inside their own office. The prompt is the same for everyone, so it never gives
+        /// a disguise away.
         /// </summary>
-        private bool CanCheckId(NetworkedPlayerController intern)
+        private bool CanCheckId(NetworkedPlayerController asker)
         {
             return !isKnockedOut
-                && intern != null
-                && intern.netId != netId
-                && intern.role == FirmRole.Intern
+                && asker != null
+                && asker.netId != netId
+                && asker.firmId != FirmId.None
                 && IsMatchRunning()
-                && OfficeZones.IsInsideOffice(intern.firmId, transform.position);
+                && OfficeZones.IsInsideOffice(asker.firmId, transform.position);
+        }
+
+        /// <summary>The Boss is holding something from the closet, and this is somebody who may have it.</summary>
+        private bool CanBeHanded(NetworkedPlayerController boss)
+        {
+            EnsurePlayer();
+            if (isKnockedOut || boss == null || _player == null || boss == _player || boss.role != FirmRole.Boss || boss.firmId != _player.firmId
+                || !boss.TryGetComponent(out PlayerInventory bag))
+            {
+                return false;
+            }
+
+            return bag.visibleHandItem == ItemType.SpyCamera
+                || ((ItemMetadata.IsSabotageTool(bag.visibleHandItem) || bag.visibleHandItem == ItemType.Lighter)
+                    && FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.GetAssignedSaboteurNetId(boss.firmId) == netId);
+        }
+
+        [Server]
+        private void ServerHandOver(NetworkedPlayerController boss)
+        {
+            PlayerInventory from = boss.GetComponent<PlayerInventory>();
+            ItemType item = from.visibleHandItem;
+            string label = ItemMetadata.GetDisplayName(item);
+            if (!GetComponent<PlayerInventory>().ServerTryPickup(item))
+            {
+                boss.TargetTradeFeedback(boss.connectionToClient, false, $"{_player.displayName}'s hands are full.");
+                return;
+            }
+
+            from.ServerConsumeVisibleHandItem(item);
+            boss.TargetTradeFeedback(boss.connectionToClient, true, $"Gave {_player.displayName} the {label}.");
+            if (_player.connectionToClient != null)
+            {
+                _player.TargetTradeFeedback(_player.connectionToClient, true, $"The Boss gave you: {label}. Make us proud.");
+            }
         }
 
         /// <summary>A Boss can quietly poach a rival Intern face to face in the lobby or café.</summary>
@@ -479,7 +722,17 @@ namespace RivalFirms
                 return "Free Bonked Colleague (Blows Saboteur Cover & Fines Rival $6k!)";
             }
 
-            return CanWhisperPoach(other) ? "Whisper a Poach Offer" : "Check ID (Catch an Intruder to Get Your Job Back)";
+            if (CanBeHanded(other))
+            {
+                return $"Hand over the {ItemMetadata.GetDisplayName(other.GetComponent<PlayerInventory>().visibleHandItem)}";
+            }
+
+            if (CanWhisperPoach(other))
+            {
+                return "Whisper a job offer";
+            }
+
+            return other.role == FirmRole.Intern ? "Check ID (catch an intruder to get your job back)" : $"Ask for ID (${WrongAccusationFee} apology if they belong here)";
         }
 
         [Server]
@@ -488,6 +741,10 @@ namespace RivalFirms
             if (CanRescue(other))
             {
                 ServerRescue(other);
+            }
+            else if (CanBeHanded(other))
+            {
+                ServerHandOver(other);
             }
             else if (CanWhisperPoach(other))
             {
@@ -522,18 +779,40 @@ namespace RivalFirms
                 return;
             }
 
-            _serverNextIdCheck = NetworkTime.time + IdCheckCooldown;
+            _serverNextIdCheck = NetworkTime.time + (_player.role == FirmRole.Intern ? IdCheckCooldown : StaffIdCheckCooldown);
 
             bool isRival = suspectPlayer.firmId != FirmId.None && suspectPlayer.firmId != _player.firmId;
             bool isDisguised = suspectInventory.disguisedAsFirm != FirmId.None;
-            bool holdsSabotageGear = IsSabotageGear(suspectInventory.visibleHandItem);
-            if (!isRival || (!isDisguised && !holdsSabotageGear))
+            bool holdsSabotageGear = ItemMetadata.IsSabotageTool(suspectInventory.visibleHandItem);
+            if (!isRival)
             {
-                _player.TargetTradeFeedback(_player.connectionToClient, false, "Their ID checks out. Awkward.");
+                // Bothering your own people costs you, and pays them.
+                int fee = _player.role == FirmRole.Intern ? 0 : Mathf.Min(WrongAccusationFee, Mathf.Max(0, _player.careerEarnings));
+                _player.careerEarnings -= fee;
+                suspectPlayer.careerEarnings += fee;
+                string asker = string.IsNullOrWhiteSpace(_player.displayName) ? "Somebody" : _player.displayName;
+                _player.TargetTradeFeedback(_player.connectionToClient, false, fee > 0 ? $"They work here. HR makes you pay them ${fee}." : "They work here. Awkward.");
+                if (suspectPlayer.connectionToClient != null)
+                {
+                    suspectPlayer.TargetTradeFeedback(suspectPlayer.connectionToClient, true, fee > 0 ? $"{asker} didn't believe you work here. HR gave you ${fee} of their pay." : $"{asker} checked your ID.");
+                }
+
                 return;
             }
 
-            string internName = string.IsNullOrWhiteSpace(_player.displayName) ? "An intern" : _player.displayName;
+            if (DayEventManager.Is(DayEvent.OpenDay))
+            {
+                _player.TargetTradeFeedback(_player.connectionToClient, false, "A rival! But it's Open Day. They may stay. Smile.");
+                return;
+            }
+
+            if (!isDisguised && !holdsSabotageGear && suspectInventory.HasValidVisitorPassFor(_player.firmId))
+            {
+                _player.TargetTradeFeedback(_player.connectionToClient, false, "A rival, but their visitor pass is real. Keep an eye on them.");
+                return;
+            }
+
+            string internName = string.IsNullOrWhiteSpace(_player.displayName) ? "Somebody" : _player.displayName;
             string suspectName = string.IsNullOrWhiteSpace(suspectPlayer.displayName) ? "a saboteur" : suspectPlayer.displayName;
 
             if (holdsSabotageGear)
@@ -555,7 +834,7 @@ namespace RivalFirms
 
             if (suspectPlayer.connectionToClient != null)
             {
-                suspectPlayer.TargetTradeFeedback(suspectPlayer.connectionToClient, false, "Busted by an Intern! You were thrown out of the building.");
+                suspectPlayer.TargetTradeFeedback(suspectPlayer.connectionToClient, false, $"Busted by {internName}! You were thrown out of the building.");
             }
 
             if (DemotionPoachingManager.Instance != null)
@@ -565,18 +844,11 @@ namespace RivalFirms
             }
         }
 
-        private static bool IsSabotageGear(ItemType item)
-        {
-            return item == ItemType.WireCutters
-                || item == ItemType.FakeEmailUsb
-                || item == ItemType.Lighter
-                || item == ItemType.BonkMallet
-                || item == ItemType.CoffeeSpiker;
-        }
-
         [Server]
-        private void ServerRescue(NetworkedPlayerController rescuer)
+        public void ServerRescue(NetworkedPlayerController rescuer)
         {
+            PlayerWith(draggedByNetId)?.GetComponent<BonkIdentityController>().ServerLetGo();
+            ServerLeaveHiding();
             uint offenderNetId = bonkerNetId;
 
             // Wake victim immediately and restore their suit.

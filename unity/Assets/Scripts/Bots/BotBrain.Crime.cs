@@ -30,7 +30,10 @@ namespace RivalFirms
         /// <summary>A mole with the kit turns it on the firm that bought it.</summary>
         private FirmId Target => IsMole ? Mine : Theirs;
 
-        private bool Plotting => DuringWork && IsSaboteur && !Hot && Systems.IsSaboteurKitClaimed(Mine) && Match.phaseTimeRemaining > 18f && (!IsMole || Now > _nextDirty);
+        private bool Plotting => DuringWork && (IsSaboteur || FoundGear) && !Hot && Match.phaseTimeRemaining > 18f && (!IsMole || Now > _nextDirty);
+
+        /// <summary>Somebody who picked up a loose tool can't help themselves.</summary>
+        private bool FoundGear => Persona == Persona.Sneaky && Job != FirmRole.Boss && Job != FirmRole.Intern && CarryingGear;
 
         private bool DressedAsRival => _bag.disguisedAsFirm == Theirs && _bag.HasPersistentStolenIdentity;
 
@@ -38,12 +41,16 @@ namespace RivalFirms
         {
             _probe = new NavMeshPath();
 
-            Add("Collect the kit", ActionKind.Crime,
-                () => DuringWork && IsSaboteur && !Systems.IsSaboteurKitClaimed(Mine) ? 80f : 0f,
-                CollectKit, 2f, () => StationOf<SaboteurLockerInteractable>(Mine).transform.position);
+            Add("Buy a tool", ActionKind.Work,
+                () => DuringWork && Job == FirmRole.Boss && Now > _nextTool && !Carrying(Me) && ToolToBuy() != null ? 58f : 0f,
+                BuyTool, 20f, () => ToolToBuy()?.transform.position);
+
+            Add("Hand over a tool", ActionKind.Work,
+                () => DuringWork && Job == FirmRole.Boss && Carrying(Me) && Receiver() != null ? 79f : 0f,
+                HandOver, 2f, () => Receiver()?.transform.position);
 
             Add("Get more gear", ActionKind.Crime,
-                () => Plotting && !CarryingGear && !InRivalOffice && SpareGear() != null ? 72f : 0f,
+                () => DuringWork && !Hot && !CarryingGear && !InRivalOffice && (IsSaboteur || (Persona == Persona.Sneaky && Job == FirmRole.Analyst)) && SpareGear() != null ? (IsSaboteur ? 72f : 46f) : 0f,
                 GrabGear, 2f, () => SpareGear()?.transform.position, () => Mine);
 
             Add("Get into the rival office", ActionKind.Crime,
@@ -74,6 +81,26 @@ namespace RivalFirms
                 () => Plotting && Has(ItemType.BonkMallet) && !DressedAsRival && LonelyRival() is Sighting alone ? 85f - (BotManager.WasBonkedToday(alone.Who) ? 60f : 0f) : 0f,
                 Bonk, 6f, () => LonelyRival()?.Position);
 
+            Add("Bonk for fun", ActionKind.Fight,
+                () => DuringWork && DayEventManager.Is(DayEvent.BonkDay) && Hand == ItemType.BonkMallet && CloseVictim() != null ? 57f : 0f,
+                FoamBonk, 7f, () => CloseVictim()?.Position);
+
+            Add("Slap for fun", ActionKind.Fight,
+                () => DuringWork && DayEventManager.Is(DayEvent.SlapDay) && Job != FirmRole.Boss && Hand != ItemType.BonkMallet && CloseVictim() != null ? 55f : 0f,
+                () => Slap(CloseVictim), 8f, () => CloseVictim()?.Position);
+
+            Add("Play dodgeball", ActionKind.Fight,
+                () => DuringWork && DayEventManager.Is(DayEvent.Dodgeball) && Hand == ItemType.Wrench && CloseVictim() != null ? 58f : 0f,
+                () => ThrowAt(CloseVictim()?.Who), 4f);
+
+            Add("Grab a dodgeball", ActionKind.Fight,
+                () => DuringWork && DayEventManager.Is(DayEvent.Dodgeball) && Hand == ItemType.None && NearestPickup(i => i == ItemType.Wrench, Mine) != null ? 47f : 0f,
+                GrabWeapon, 9f, () => NearestPickup(i => i == ItemType.Wrench, Mine)?.transform.position);
+
+            Add("Hide the body", ActionKind.Crime,
+                () => DuringWork && !DayEventManager.Is(DayEvent.BonkDay) && (_bonk.DraggingNetId != 0u || _hideVictim) && MyVictim() != null && FreeCupboard() != null ? 88f : 0f,
+                HideBody, 20f);
+
             Add("Go hunting", ActionKind.Crime,
                 () => Plotting && !IsMole && Has(ItemType.BonkMallet) && !DressedAsRival ? 67f : 0f,
                 Hunt, 5f);
@@ -95,12 +122,12 @@ namespace RivalFirms
                 () => CookAt(StationOf<PrinterInteractable>(Mine)), 170f, () => StationOf<PrinterInteractable>(Mine).transform.position, () => Mine);
 
             Add("Kick out the hacker", ActionKind.Fight,
-                () => DuringWork && PowerOn && Job == FirmRole.ITHacker && Systems.HasIntrusionAlert(Mine) ? (IsMole ? 10f : 95f) : 0f,
-                KickHacker, 2f, () => StationOf<ServerTerminalInteractable>(Mine).transform.position);
+                () => DuringWork && PowerOn && HackSessionController.CanHelpIT(Me) && (Systems.HasIntrusionAlert(Mine) || InDuel) ? (InDuel ? 200f : IsMole ? 10f : IsIT ? 97f : 64f) - (MatesAlready("Kick out the hacker") && !InDuel ? 50f : 0f) : 0f,
+                DefendNetwork, 2f, () => StationOf<ServerTerminalInteractable>(Mine).transform.position);
 
             Add("Hack the rivals", ActionKind.Crime,
-                () => DuringWork && !IsMole && PowerOn && Job == FirmRole.ITHacker && Match.phaseTimeRemaining > 25f ? 60f + Together() : 0f,
-                Hack, 38f, () => StationOf<ServerTerminalInteractable>(Mine).transform.position);
+                () => DuringWork && !IsMole && PowerOn && IsIT && InDuel ? 200f : DuringWork && !IsMole && PowerOn && IsIT && !HackSessionController.IsOffline(Mine) && Match.phaseTimeRemaining > 45f ? 54f + Together() + (Systems.IsPowerCut(Theirs) ? 25f : 0f) : 0f,
+                Hack, 110f, () => StationOf<ServerTerminalInteractable>(Mine).transform.position);
 
             Add("Slap an intruder", ActionKind.Fight,
                 () => DuringWork && Job == FirmRole.Boss && SlapTarget() != null ? 90f : 0f,
@@ -115,11 +142,11 @@ namespace RivalFirms
                 () => ThrowAt(IntruderInView()?.Who), 3f);
 
             Add("Find something to throw", ActionKind.Fight,
-                () => DuringWork && !IsMole && Job != FirmRole.Boss && Hand == ItemType.None && IntruderInView() != null && NearestPickup(ThrownBest, Mine) != null ? 56f : 0f,
+                () => DuringWork && !IsMole && Job != FirmRole.Boss && Hand == ItemType.None && !DayEventManager.Is(DayEvent.OpenDay) && IntruderInView() != null && NearestPickup(ThrownBest, Mine) != null ? 56f : 0f,
                 GrabWeapon, 8f, () => NearestPickup(ThrownBest, Mine)?.transform.position);
 
             Add("Check an ID", ActionKind.Fight,
-                () => DuringWork && Job == FirmRole.Intern && IdTarget() != null ? (IsShady(IdTarget()) ? 85f : 55f) : 0f,
+                () => DuringWork && IdTarget() is Sighting visitor ? (Job == FirmRole.Intern ? (IsShady(visitor) ? 85f : 55f) : !IsMole && Senses.IsIntruder(visitor) ? 76f : 0f) : 0f,
                 CheckId, 9f, () => IdTarget()?.Position);
 
             Add("Rescue a teammate", ActionKind.Fix,
@@ -129,10 +156,6 @@ namespace RivalFirms
             Add("Run from danger", ActionKind.Flee,
                 () => DuringWork && Threat() != null ? 80f : 0f,
                 RunAway, 3f);
-
-            Add("Hand out the camera", ActionKind.Work,
-                () => DuringWork && Job == FirmRole.Boss && Now > _nextCamera && CameraHolder() != null ? 55f : 0f,
-                HandOutCamera, 30f, () => CameraHolder()?.Position);
 
             Add("Take evidence", ActionKind.Fight,
                 () => DuringWork && Has(ItemType.SpyCamera) && PhotoTarget() != null ? 78f : 0f,
@@ -157,7 +180,7 @@ namespace RivalFirms
             _heatUntil = 0f;
             _enteredAt = -1f;
             _gearSpent = false;
-            _nextCamera = Now + Random.Range(15f, 50f);
+            _nextTool = Now + Random.Range(8f, 25f);
             _slapsInARow = 0;
         }
 
@@ -240,9 +263,9 @@ namespace RivalFirms
         // Sabotage
         // ------------------------------------------------------------------
 
-        private bool CarryingGear => BotSenses.IsContraband(Hand) || BotSenses.IsContraband(Pocket);
+        private bool CarryingGear => BotSenses.IsGear(Hand) || BotSenses.IsGear(Pocket);
 
-        private WorldPickupItem SpareGear() => NearestPickup(BotSenses.IsContraband, Mine);
+        private WorldPickupItem SpareGear() => NearestPickup(BotSenses.IsGear, Mine);
 
         /// <summary>Two crimes at once are harder to deal with than one.</summary>
         private float Together()
@@ -257,21 +280,70 @@ namespace RivalFirms
             return partner ? 20f * _skill.Teamwork : 0f;
         }
 
-        private IEnumerator CollectKit()
+        private float _nextTool;
+
+        /// <summary>Walking out of a hacking duel means losing it.</summary>
+        private bool InDuel => TryGetComponent(out HackSessionController hack) && hack.ServerIsBusy;
+
+        private static bool Carrying(NetworkedPlayerController who)
         {
-            EmptyHand();
-            yield return Body.Use(StationOf<SaboteurLockerInteractable>(Mine));
-            yield return 0.6f;
-            _ok = Systems.IsSaboteurKitClaimed(Mine);
-            if (_ok && Random.value < 0.45f)
+            return who.TryGetComponent(out PlayerInventory bag) && (BotSenses.IsGear(bag.visibleHandItem) || bag.visibleHandItem == ItemType.SpyCamera);
+        }
+
+        private NetworkedPlayerController Saboteur() => BotManager.Everyone.FirstOrDefault(p => p != null && p.firmId == Mine && !p.isAway && Systems.GetAssignedSaboteurNetId(Mine) == p.netId);
+
+        /// <summary>Something for the Saboteur, or a camera if there isn't one or they're busy.</summary>
+        private ToolShelfItem ToolToBuy()
+        {
+            NetworkedPlayerController saboteur = Saboteur();
+            bool needsTool = saboteur != null && !Carrying(saboteur) && OfficeZones.IsInsideOffice(Mine, saboteur.transform.position);
+            return ToolShelfItem.All
+                .Where(t => t.ownerFirm == Mine && t.left > 0 && Cash > t.price + 4000f && (needsTool ? BotSenses.IsGear(t.item) : t.item == ItemType.SpyCamera))
+                .OrderByDescending(t => (t.item.GetHashCode() * 31 + Match.currentDay * 17 + (int)Me.netId) % 7).FirstOrDefault();
+        }
+
+        private IEnumerator BuyTool()
+        {
+            ToolShelfItem tool = ToolToBuy();
+            if (tool == null)
             {
-                // Some days call for cutters, some for a mallet.
-                WorldPickupItem mallet = NearestPickup(i => i == ItemType.BonkMallet, Mine);
-                if (mallet != null)
-                {
-                    _bag.ServerForceDropVisibleHand(transform.forward);
-                    yield return Body.Use(mallet);
-                }
+                yield break;
+            }
+
+            EmptyHand();
+            yield return Body.Use(tool);
+            _ok = Hand == tool.item;
+            _nextTool = Now + 45f;
+        }
+
+        private NetworkedPlayerController Receiver()
+        {
+            if (Hand == ItemType.SpyCamera)
+            {
+                return BotManager.Everyone.Where(p => p != null && p != Me && p.firmId == Mine && !p.isAway && p.role != FirmRole.Intern
+                        && OfficeZones.IsInsideOffice(Mine, p.transform.position) && p.TryGetComponent(out PlayerInventory bag) && bag.visibleHandItem == ItemType.None)
+                    .OrderBy(p => Senses.SuspicionOf(p.netId)).FirstOrDefault();
+            }
+
+            return Saboteur();
+        }
+
+        private IEnumerator HandOver()
+        {
+            NetworkedPlayerController who = Receiver();
+            yield return Body.GoTo(() => who != null ? who.transform.position : (Vector3?)null, 1.7f, giveUp: 14f);
+            if (!Body.Arrived || who == null)
+            {
+                yield break;
+            }
+
+            yield return Body.Face(who.transform.position);
+            ItemType given = Hand;
+            Me.ServerTryInteract(who.netIdentity);
+            _ok = Hand != given;
+            if (_ok)
+            {
+                Say(given == ItemType.SpyCamera ? $"{who.displayName}, take this camera. Catch someone." : "You didn't get this from me.");
             }
         }
 
@@ -332,6 +404,72 @@ namespace RivalFirms
                 .FirstOrDefault();
         }
 
+        private bool _hideVictim;
+
+        private NetworkedPlayerController MyVictim()
+        {
+            return BotManager.Everyone.Where(p => p != null && p.firmId == Theirs && p.TryGetComponent(out BonkIdentityController b) && b.isKnockedOut && !b.IsHidden && b.bonkerNetId == Me.netId)
+                .FirstOrDefault(p => (p.transform.position - Body.Position).sqrMagnitude < 64f);
+        }
+
+        /// <summary>The nearest cupboard it could walk to. Like anybody, it only finds out it's full by trying.</summary>
+        private HidingSpot FreeCupboard()
+        {
+            return HidingSpot.All.Where(h => (h.transform.position - Body.Position).sqrMagnitude < 420f && CanReach(h)).OrderBy(h => (h.transform.position - Body.Position).sqrMagnitude).FirstOrDefault();
+        }
+
+        private IEnumerator HideBody()
+        {
+            _hideVictim = false;
+            NetworkedPlayerController victim = MyVictim();
+            HidingSpot cupboard = FreeCupboard();
+            if (victim == null || cupboard == null)
+            {
+                yield break;
+            }
+
+            if (_bonk.DraggingNetId == 0u)
+            {
+                yield return Body.GoTo(() => victim != null ? victim.transform.position : (Vector3?)null, 1.5f, hurry: true, giveUp: 6f);
+                _bonk.ServerToggleDrag();
+            }
+
+            if (_bonk.DraggingNetId == 0u)
+            {
+                yield break;
+            }
+
+            yield return Body.Use(cupboard);
+            _ok = victim != null && victim.GetComponent<BonkIdentityController>().IsHidden;
+            if (_bonk.DraggingNetId != 0u)
+            {
+                _bonk.ServerLetGo();
+            }
+        }
+
+        /// <summary>Anybody at all, as long as they're near and standing.</summary>
+        private Sighting CloseVictim()
+        {
+            return Senses.Visible.Where(s => !s.Down && (s.Position - Body.Position).sqrMagnitude < 50f).OrderBy(s => (s.Position - Body.Position).sqrMagnitude).FirstOrDefault();
+        }
+
+        private IEnumerator FoamBonk()
+        {
+            NetworkedPlayerController who = CloseVictim()?.Who;
+            yield return Body.GoTo(() => who != null ? who.transform.position : (Vector3?)null, 1.5f, hurry: true, giveUp: 6f);
+            if (!Body.Arrived || who == null)
+            {
+                yield break;
+            }
+
+            yield return Body.Face(who.transform.position + Vector3.up * 1.2f);
+            Body.LookAt(who.transform.position + Vector3.up * 1.2f);
+            yield return 0.1f;
+            GetComponent<PlayerProceduralAnimator>()?.TriggerActionSwing();
+            _bonk.ServerAttemptBonk();
+            _ok = true;
+        }
+
         private IEnumerator Bonk()
         {
             Sighting victim = LonelyRival();
@@ -356,6 +494,7 @@ namespace RivalFirms
             _ok = DressedAsRival;
             if (_ok)
             {
+                _hideVictim = Random.value < 0.6f;
                 _nextDirty = Mathf.Min(_nextDirty, Now);
                 _bag.ServerForceDropVisibleHand(transform.forward);
             }
@@ -421,7 +560,7 @@ namespace RivalFirms
                 }
             }
 
-            return worst >= 0 && Market.ServerExecuteTrade(Me, worst, buy, Mathf.Min(5000f, buy ? books.liquidCash * 0.9f : 5000f), false, out _);
+            return worst >= 0 && Market.ServerExecuteTrade(Me, worst, buy, Mathf.Min(5000f, buy ? books.liquidCash * 0.9f : 5000f), out _);
         }
 
         /// <summary>The firm's forgeries have already made the news once. Nobody is that stupid twice.</summary>
@@ -450,21 +589,29 @@ namespace RivalFirms
         // Hacking
         // ------------------------------------------------------------------
 
-        private IEnumerator KickHacker()
+        /// <summary>Plays the code game. Finding the right button under pressure is the hard part.</summary>
+        private IEnumerator PlayDuel(HackSessionController hack)
         {
+            float end = Now + HackSessionController.DuelSeconds;
+            while (hack.ServerIsBusy && hack.ServerBreachedFirm == FirmId.None && Now < end)
+            {
+                yield return 0.9f + _skill.Reaction * Random.Range(0.7f, 1.5f);
+                int right = hack.ServerCorrectOption;
+                hack.ServerPick(Random.value < _skill.HackAccuracy ? right : (right + 1) % HackSessionController.Choices);
+            }
+        }
+
+        private IEnumerator DefendNetwork()
+        {
+            HackSessionController hack = GetComponent<HackSessionController>();
             yield return Body.Sit(StationOf<ServerTerminalInteractable>(Mine));
-            if (!Body.Arrived)
+            if (!Body.Arrived || !hack.ServerStartDefence())
             {
                 yield break;
             }
 
-            yield return 0.3f + _skill.Reaction;
-            if (Systems.HasIntrusionAlert(Mine))
-            {
-                Systems.ServerTraceAndKickHacker(Mine);
-                Say(BotLines.Pick("Gotcha! Get out of our network!", "Hacker kicked. I am the firewall."));
-            }
-
+            Say(BotLines.Pick("Not on my network!", "Come at me, nerd.", "I am the firewall."));
+            yield return PlayDuel(hack);
             _ok = true;
         }
 
@@ -478,14 +625,7 @@ namespace RivalFirms
             }
 
             hack.ServerStartBreach();
-            float end = Now + 14f;
-            while (hack.ServerBreachedFirm == FirmId.None && hack.ServerIsBusy && Now < end)
-            {
-                yield return 0.7f + _skill.Reaction;
-                // It can see which code matches. Picking the right button under pressure is the hard part.
-                hack.ServerCalibrate(Random.value < _skill.HackAccuracy == hack.ServerCorrectIsLeft);
-            }
-
+            yield return PlayDuel(hack);
             if (hack.ServerBreachedFirm == FirmId.None)
             {
                 hack.ServerEndSession();
@@ -493,8 +633,6 @@ namespace RivalFirms
             }
 
             _ok = true;
-            float inside = Now;
-            float greed = Mathf.Lerp(13f, 5f, _skill.HackAccuracy) + Random.Range(0f, 2f);
             yield return 1f + _skill.Reaction;
             Market.ServerReadInbox(Me, _inbox);
             foreach (MarketEmail email in _inbox)
@@ -510,11 +648,7 @@ namespace RivalFirms
                 hack.ServerAuditBooks();
             }
 
-            while (hack.ServerBreachedFirm != FirmId.None && Now - inside < greed)
-            {
-                yield return 0.5f;
-            }
-
+            yield return 2f;
             hack.ServerEndSession();
         }
 
@@ -690,7 +824,7 @@ namespace RivalFirms
         /// <summary>A rival with something heavy, close by and facing this way, with no friends around.</summary>
         private Sighting Threat()
         {
-            if (IsMole || Job == FirmRole.Boss || Senses.Visible.Any(s => s.Firm == Mine && !s.Down))
+            if (IsMole || Job == FirmRole.Boss || DayEventManager.Is(DayEvent.BonkDay) || Senses.Visible.Any(s => s.Firm == Mine && !s.Down))
             {
                 return null;
             }
@@ -731,38 +865,6 @@ namespace RivalFirms
         // ------------------------------------------------------------------
         // Photos
         // ------------------------------------------------------------------
-
-        private float _nextCamera;
-
-        private Sighting CameraHolder()
-        {
-            return Senses.Visible.Where(s => s.Firm == Mine && !s.Down && s.Who.role != FirmRole.Boss && s.Holding == ItemType.None)
-                .OrderBy(s => Senses.SuspicionOf(s.Face)).FirstOrDefault();
-        }
-
-        private IEnumerator HandOutCamera()
-        {
-            Sighting lucky = CameraHolder();
-            if (lucky == null)
-            {
-                yield break;
-            }
-
-            NetworkedPlayerController who = lucky.Who;
-            yield return Body.GoTo(() => who != null ? who.transform.position : (Vector3?)null, 1.7f, giveUp: 12f);
-            if (!Body.Arrived || who == null)
-            {
-                yield break;
-            }
-
-            yield return Body.Face(who.transform.position);
-            _ok = EvidencePhotoManager.Instance != null && EvidencePhotoManager.Instance.ServerGiveSpyCamera(Me, who.netId, out _);
-            _nextCamera = Now + 130f;
-            if (_ok)
-            {
-                Say($"{who.displayName}, take this camera. Catch someone.");
-            }
-        }
 
         private Sighting PhotoTarget()
         {
@@ -816,7 +918,7 @@ namespace RivalFirms
             {
                 // Exactly the wrong way round.
                 _acted.Add(tip.emailId);
-                _ok = Market.ServerExecuteTrade(Me, stock, !up, 5000f, false, out _);
+                _ok = Market.ServerExecuteTrade(Me, stock, !up, 5000f, out _);
             }
 
             if (!_ok)

@@ -75,6 +75,12 @@ namespace RivalFirms
             }
 
             MeetingReport report = meeting.LocalReport;
+            if (meeting.LocalPhotoUp)
+            {
+                Photo(r, meeting, jk);
+                return;
+            }
+
             switch (slide)
             {
                 case MeetingSlide.Title:
@@ -92,8 +98,11 @@ namespace RivalFirms
                 case MeetingSlide.Fails:
                     Fails(r, report, jk, t);
                     break;
+                case MeetingSlide.MoleVote:
+                    Vote(r, report, meeting, jk, mole: true);
+                    break;
                 case MeetingSlide.Vote:
-                    Vote(r, report, meeting, jk);
+                    Vote(r, report, meeting, jk, mole: false);
                     break;
                 case MeetingSlide.Result:
                     Result(r, report, meeting, jk, t);
@@ -146,9 +155,8 @@ namespace RivalFirms
             Text(new Rect(r.x + 60f, r.y + 160f, 640f, 150f), $"{(won ? "+" : "-")}${Mathf.Abs(change) * count:N0}", 124, won ? (jk ? Rgb(0x7CFF9B) : Good) : (jk ? Rgb(0xFF8A7A) : Bad), TextAnchor.MiddleLeft, UiTheme.DisplayFont);
             Color ink = jk ? White : Ink;
             Text(new Rect(r.x + 64f, r.y + 318f, 620f, 50f), $"Company value: ${report.endWorth:N0}", 30, ink);
-            float rival = report.rivalChange;
             string them = FirmNames.Get(report.firm == FirmId.FirmA ? FirmId.FirmB : FirmId.FirmA);
-            Text(new Rect(r.x + 64f, r.y + 362f, 620f, 50f), $"{them}: {(rival >= 0f ? "+" : "-")}${Mathf.Abs(rival):N0} {(change > rival ? "(losers)" : "(cheaters)")}", 30, ink);
+            Text(new Rect(r.x + 64f, r.y + 362f, 620f, 50f), $"{them}: no idea. Send a spy or hack them.", 30, ink);
             if (t > 2f)
             {
                 Text(new Rect(r.x + 64f, r.y + 456f, 640f, 90f), Pick(won ? Wins : Losses, report.day), 30, jk ? Yellow : Rgb(0x6B6E75), wrap: true);
@@ -248,11 +256,12 @@ namespace RivalFirms
             }
         }
 
-        private static void Vote(Rect r, MeetingReport report, MeetingManager meeting, bool jk)
+        private static void Vote(Rect r, MeetingReport report, MeetingManager meeting, bool jk, bool mole)
         {
-            Heading(r, jk, "WHO DO WE SEND ACROSS THE HALL?", 1f);
+            Heading(r, jk, mole ? "WHO IS THE DOUBLE AGENT?" : "WHO DO WE SEND ACROSS THE HALL?", 1f);
             Color ink = jk ? White : Ink;
-            Text(new Rect(r.x + 64f, r.y + 134f, r.width - 330f, 40f), $"Vote for tomorrow's Saboteur. The kit costs ${FirmSystemsManager.SaboteurKitCost:N0}. The Boss counts twice.", 25, ink);
+            string rule = mole ? "No evidence, no firing. Firing an honest person costs $3,000. The Boss counts twice." : "Vote for tomorrow's Saboteur. The Boss buys their tools. The Boss counts twice.";
+            Text(new Rect(r.x + 64f, r.y + 134f, r.width - 330f, 40f), rule, 25, ink);
             for (int i = 0; i <= report.candidateIds.Length; i++)
             {
                 bool nobody = i == report.candidateIds.Length;
@@ -260,7 +269,12 @@ namespace RivalFirms
                 Fill(row, jk ? Rgb(0x0B1B52, 0.7f) : Rgb(0xEDEFF2));
                 Fill(new Rect(row.x, row.y, 50f, 50f), nobody ? Rgb(0x7A7F88) : jk ? Rgb(0xFF5A3C) : Ink);
                 Text(new Rect(row.x, row.y - 1f, 50f, 50f), nobody ? "0" : (i + 1).ToString(), 36, White, TextAnchor.MiddleCenter, UiTheme.DisplayFont);
-                Text(new Rect(row.x + 70f, row.y, 660f, 50f), nobody ? "Nobody. Crime is expensive." : report.candidateNames[i], 28, ink, TextAnchor.MiddleLeft);
+                string clue = mole && !nobody ? report.candidateClues[i] : string.Empty;
+                Text(new Rect(row.x + 70f, row.y, 660f, mole && !nobody ? 30f : 50f), nobody ? (mole ? "Nobody. We trust each other. Ha." : "Nobody. Crime is wrong.") : report.candidateNames[i], 28, ink, TextAnchor.MiddleLeft);
+                if (mole && !nobody)
+                {
+                    Text(new Rect(row.x + 70f, row.y + 27f, 680f, 24f), clue.Length == 0 ? "No evidence. Can't be fired today." : clue, 16, clue.Length == 0 ? new Color(ink.r, ink.g, ink.b, 0.6f) : jk ? Yellow : Bad, TextAnchor.MiddleLeft);
+                }
             }
 
             float left = meeting.SecondsLeftOnSlide(report.firm);
@@ -270,41 +284,97 @@ namespace RivalFirms
             Text(new Rect(clock.x - 60f, clock.yMax + 26f, clock.width + 120f, 44f), $"{meeting.LocalVotesIn} of {meeting.LocalVoters} voted", 28, ink, TextAnchor.UpperCenter);
         }
 
+        /// <summary>Somebody at the table held up a photo.</summary>
+        private static void Photo(Rect r, MeetingManager meeting, bool jk)
+        {
+            EvidencePhoto photo = meeting.LocalPhoto;
+            float t = meeting.LocalPhotoAge;
+            Color ink = jk ? White : Ink;
+            Heading(r, jk, $"{meeting.LocalShownBy} HAS A PHOTO", t);
+            float pop = Bounce(t / 0.5f);
+            Rect paper = new Rect(r.x + 64f, r.y + 146f + (1f - pop) * 500f, 704f, 490f);
+            Fill(new Rect(paper.x + 10f, paper.y + 12f, paper.width, paper.height), Rgb(0x000000, 0.35f));
+            Fill(paper, Rgb(0xF7F5EE));
+            Rect picture = new Rect(paper.x + 16f, paper.y + 16f, paper.width - 32f, 420f);
+            Fill(picture, Rgb(0x2A2B30));
+            Texture shown = meeting.LocalPicture;
+            if (shown == null)
+            {
+                // Bots don't have a real camera picture, so show who it is.
+                shown = PortraitBooth.PhotoOf(photo.suspectName, photo.suspectActualFirm, FirmRole.Analyst);
+            }
+
+            if (shown != null)
+            {
+                GUI.DrawTexture(picture, shown, ScaleMode.ScaleToFit, false);
+            }
+
+            Text(new Rect(paper.x, paper.yMax - 52f, paper.width, 48f), $"Day {photo.dayTaken}", 30, Ink, TextAnchor.MiddleCenter);
+            if (t < 0.9f)
+            {
+                return;
+            }
+
+            float x = paper.xMax + 50f;
+            float w = r.xMax - x - 50f;
+            bool rival = photo.suspectActualFirm != meeting.LocalReport.firm;
+            Text(new Rect(x, r.y + 170f, w, 90f), photo.suspectName, 78, jk ? Yellow : Ink, TextAnchor.MiddleLeft, UiTheme.DisplayFont);
+            Text(new Rect(x, r.y + 268f, w, 120f), photo.offenseSummary, 30, ink, wrap: true);
+            if (t > 1.8f)
+            {
+                string verdict = !photo.isGuiltyEvidence ? "NO CRIME" : rival ? $"THEY PAY ${EvidencePhotoManager.EvidenceFineAmount:N0}" : "ONE OF US!";
+                Text(new Rect(x, r.y + 400f, w, 90f), verdict, 64, !photo.isGuiltyEvidence ? ink : rival ? (jk ? Rgb(0x7CFF9B) : Good) : (jk ? Rgb(0xFF8A7A) : Bad), TextAnchor.MiddleLeft, UiTheme.DisplayFont);
+                Text(new Rect(x, r.y + 492f, w, 90f), !photo.isGuiltyEvidence ? "Nice framing, though." : rival ? "From the Department of Gotcha." : "This counts as evidence in the vote.", 26, ink, wrap: true);
+            }
+        }
+
+        private const float MoleResultSeconds = 6f;
+
         private static void Result(Rect r, MeetingReport report, MeetingManager meeting, bool jk, float t)
         {
             Color ink = jk ? White : Ink;
-            Heading(r, jk, "THE VOTES ARE IN", t);
-            if (t < 1.4f || meeting.LocalOutcome == VoteOutcome.Pending)
+            bool mole = t < MoleResultSeconds;
+            float shown = mole ? t : t - MoleResultSeconds;
+            Heading(r, jk, mole ? "THE DOUBLE AGENT IS..." : "THE SABOTEUR IS...", shown);
+            VoteOutcome outcome = mole ? meeting.LocalMoleOutcome : meeting.LocalOutcome;
+            if (shown < 1.3f || outcome == VoteOutcome.Pending)
             {
                 Text(new Rect(r.x, r.y + 280f, r.width, 120f), "Counting" + new string('.', 1 + (int)(t * 4f) % 3), 80, ink, TextAnchor.MiddleCenter, UiTheme.DisplayFont);
                 return;
             }
 
-            if (meeting.LocalOutcome == VoteOutcome.Chosen)
+            if (outcome == VoteOutcome.Nobody)
             {
-                Rect frame = new Rect(r.x + 120f, r.y + 156f, 390f, 390f);
-                Fill(Grow(frame, 12f), Bad);
-                Fill(frame, Rgb(0x2A2B30));
-                Texture photo = PortraitBooth.PhotoOf(meeting.LocalWinnerName, report.firm, meeting.LocalWinnerRole);
-                if (photo != null)
-                {
-                    GUI.DrawTexture(frame, photo, ScaleMode.StretchToFill, false);
-                }
-
-                float x = r.x + 590f;
-                Text(new Rect(x, r.y + 180f, 640f, 110f), meeting.LocalWinnerName, 92, jk ? Yellow : Ink, TextAnchor.MiddleLeft, UiTheme.DisplayFont);
-                Text(new Rect(x, r.y + 296f, 600f, 50f), "is tomorrow's Saboteur.", 36, ink);
-                Text(new Rect(x, r.y + 360f, 600f, 100f), "Pick up the kit from the locker in the Boss's office. If caught, we've never met you.", 28, ink, wrap: true);
-                Text(new Rect(x, r.y + 480f, 600f, 50f), $"-${FirmSystemsManager.SaboteurKitCost:N0} from \"office supplies\"", 26, jk ? Yellow : Bad);
+                Text(new Rect(r.x, r.y + 220f, r.width, 120f), mole ? "NOBODY. APPARENTLY." : "WE CHOOSE HONESTY", 100, jk ? Yellow : Ink, TextAnchor.MiddleCenter, UiTheme.DisplayFont);
+                Text(new Rect(r.x + 120f, r.y + 352f, r.width - 240f, 90f), mole ? "No evidence, or no clear winner. Everybody keeps their job. Including the mole." : "Nobody goes across the hall tomorrow. How boring.", 32, ink, TextAnchor.UpperCenter, wrap: true);
                 return;
             }
 
-            bool poor = meeting.LocalOutcome == VoteOutcome.TooExpensive;
-            Text(new Rect(r.x, r.y + 220f, r.width, 120f), poor ? "WE CAN'T AFFORD CRIME" : "WE CHOOSE HONESTY", 100, jk ? Yellow : Ink, TextAnchor.MiddleCenter, UiTheme.DisplayFont);
-            Text(
-                new Rect(r.x + 120f, r.y + 352f, r.width - 240f, 90f),
-                poor ? $"{meeting.LocalWinnerName} won, but we don't have ${FirmSystemsManager.SaboteurKitCost:N0}. Trade better." : "Nobody goes across the hall tomorrow. How boring.",
-                32, ink, TextAnchor.UpperCenter, wrap: true);
+            string who = mole ? meeting.LocalMoleName : meeting.LocalWinnerName;
+            Rect frame = new Rect(r.x + 120f, r.y + 156f, 390f, 390f);
+            Fill(Grow(frame, 12f), Bad);
+            Fill(frame, Rgb(0x2A2B30));
+            Texture photo = PortraitBooth.PhotoOf(who, report.firm, mole ? meeting.LocalMoleRole : meeting.LocalWinnerRole);
+            if (photo != null)
+            {
+                GUI.DrawTexture(frame, photo, ScaleMode.StretchToFill, false);
+            }
+
+            float x = r.x + 590f;
+            Text(new Rect(x, r.y + 180f, 640f, 110f), who, 92, jk ? Yellow : Ink, TextAnchor.MiddleLeft, UiTheme.DisplayFont);
+            if (!mole)
+            {
+                Text(new Rect(x, r.y + 296f, 600f, 50f), "goes across the hall tomorrow.", 36, ink);
+                Text(new Rect(x, r.y + 360f, 600f, 100f), "Meet the Boss at the tool closet. If you get caught, we've never met you.", 28, ink, wrap: true);
+                return;
+            }
+
+            Text(new Rect(x, r.y + 296f, 600f, 50f), "is now an Intern.", 36, ink);
+            if (shown > 2.8f)
+            {
+                Text(new Rect(x, r.y + 360f, 640f, 80f), meeting.LocalMoleWasLoyal ? "...AND WAS INNOCENT" : "...AND WAS THE MOLE!", 62, meeting.LocalMoleWasLoyal ? (jk ? Rgb(0xFF8A7A) : Bad) : (jk ? Rgb(0x7CFF9B) : Good), TextAnchor.MiddleLeft, UiTheme.DisplayFont);
+                Text(new Rect(x, r.y + 446f, 600f, 80f), meeting.LocalMoleWasLoyal ? "Severance: $3,000. The real one is smiling at you right now." : "Great work. Hide the good stapler.", 28, ink, wrap: true);
+            }
         }
 
         private static void Idle(Rect r, FirmId firm, bool jk)
@@ -366,7 +436,7 @@ namespace RivalFirms
         {
             Color ink = jk ? Rgb(0xFFFFFF, 0.75f) : Rgb(0x1B1D22, 0.55f);
             Text(new Rect(r.x + 60f, r.yMax - 62f, 700f, 40f), $"{FirmNames.Get(report.firm)} confidential. Do not show the people across the hall.", 21, ink);
-            Text(new Rect(r.xMax - 260f, r.yMax - 62f, 200f, 40f), $"{(int)slide + 1} / 7", 21, ink, TextAnchor.UpperRight);
+            Text(new Rect(r.xMax - 260f, r.yMax - 62f, 200f, 40f), $"{(int)slide + 1} / 8", 21, ink, TextAnchor.UpperRight);
         }
 
         private static void Card(Rect r, bool jk, Color accent, string label, float t, string who, string amount, string note)

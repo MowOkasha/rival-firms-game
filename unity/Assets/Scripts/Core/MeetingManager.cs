@@ -14,16 +14,20 @@ namespace RivalFirms
         Trades = 2,
         Star = 3,
         Fails = 4,
-        Vote = 5,
-        Result = 6
+
+        /// <summary>Who is the Double Agent? The winner is made an Intern.</summary>
+        MoleVote = 5,
+
+        /// <summary>Who is tomorrow's Saboteur?</summary>
+        Vote = 6,
+        Result = 7
     }
 
     public enum VoteOutcome
     {
         Pending = 0,
         Chosen = 1,
-        Nobody = 2,
-        TooExpensive = 3
+        Nobody = 2
     }
 
     /// <summary>One firm's day in numbers and embarrassments. Sent only to that firm.</summary>
@@ -35,7 +39,6 @@ namespace RivalFirms
         public int totalDays;
         public float startWorth;
         public float endWorth;
-        public float rivalChange;
         public string bestTrader;
         public string bestTicker;
         public float bestGain;
@@ -49,6 +52,9 @@ namespace RivalFirms
         public uint[] candidateIds;
         public string[] candidateNames;
         public FirmRole[] candidateRoles;
+
+        /// <summary>What happened today that points at each of them. Empty means they can't be voted out.</summary>
+        public string[] candidateClues;
     }
 
     /// <summary>
@@ -59,20 +65,26 @@ namespace RivalFirms
     {
         public const int MaxFails = 5;
 
-        /// <summary>Seconds per slide. The last one stays up until the next day starts.</summary>
-        private static readonly float[] SlideSeconds = { 5f, 7f, 7f, 7f, 8f, 14f, 12f };
+        /// <summary>Seconds per slide when nobody is presenting.</summary>
+        private static readonly float[] SlideSeconds = { 6f, 9f, 9f, 9f, 10f, 20f, 18f, 14f };
+
+        /// <summary>How long a Boss at the podium can talk before the vote starts by itself.</summary>
+        private const float MaxPresentingSeconds = 75f;
+        private const float PodiumReach = 1.9f;
 
         public static MeetingManager Instance { get; private set; }
 
-        /// <summary>Length of a whole meeting.</summary>
-        public static float TotalSeconds => SlideSeconds.Sum();
+        public static float MaxSeconds => MaxPresentingSeconds + SlideSeconds[(int)MeetingSlide.MoleVote] + SlideSeconds[(int)MeetingSlide.Vote] + SlideSeconds[(int)MeetingSlide.Result];
 
         [SyncVar] private int _slideA = -1;
         [SyncVar] private int _slideB = -1;
         [SyncVar] private double _endsA;
         [SyncVar] private double _endsB;
+        [SyncVar] private double _startedA;
+        [SyncVar] private double _startedB;
 
         // Host only.
+        private double _meetingStarted;
         private readonly Dictionary<FirmId, MeetingReport> _reports = new Dictionary<FirmId, MeetingReport>();
         private readonly Dictionary<FirmId, List<string>> _fails = new Dictionary<FirmId, List<string>>
         {
@@ -83,7 +95,14 @@ namespace RivalFirms
         private readonly Dictionary<FirmId, (VoteOutcome outcome, string name, FirmRole role)> _results =
             new Dictionary<FirmId, (VoteOutcome, string, FirmRole)>();
 
+        private readonly Dictionary<FirmId, (VoteOutcome outcome, string name, FirmRole role, bool loyal)> _moleResults =
+            new Dictionary<FirmId, (VoteOutcome, string, FirmRole, bool)>();
+
         // This player's own firm only.
+        public VoteOutcome LocalMoleOutcome { get; private set; }
+        public string LocalMoleName { get; private set; } = string.Empty;
+        public FirmRole LocalMoleRole { get; private set; }
+        public bool LocalMoleWasLoyal { get; private set; }
         public MeetingReport LocalReport { get; private set; }
         public bool HasLocalReport { get; private set; }
         public int LocalVotesIn { get; private set; }
@@ -119,8 +138,19 @@ namespace RivalFirms
 
         public float SecondsIntoSlide(FirmId firm)
         {
-            int slide = (int)SlideOf(firm);
-            return slide < 0 ? 0f : Mathf.Max(0f, SlideSeconds[slide] - SecondsLeftOnSlide(firm));
+            return SlideOf(firm) == MeetingSlide.None ? 0f : Mathf.Max(0f, (float)(NetworkTime.time - (firm == FirmId.FirmB ? _startedB : _startedA)));
+        }
+
+        /// <summary>Is this person the Boss, standing at their own podium?</summary>
+        public static bool IsAtPodium(NetworkedPlayerController player)
+        {
+            if (player == null || player.role != FirmRole.Boss || MatchLoopManager.Instance == null)
+            {
+                return false;
+            }
+
+            Transform podium = MatchLoopManager.Instance.PodiumSpotOf(player.firmId);
+            return podium != null && (podium.position - player.transform.position).sqrMagnitude < PodiumReach * PodiumReach;
         }
 
         // ------------------------------------------------------------------
@@ -154,11 +184,19 @@ namespace RivalFirms
         {
             _votes.Clear();
             _results.Clear();
+            _moleResults.Clear();
+            _meetingStarted = NetworkTime.time;
             foreach (FirmId firm in new[] { FirmId.FirmA, FirmId.FirmB })
             {
                 _reports[firm] = BuildReport(firm, day, totalDays);
                 ServerShowSlide(firm, 0);
             }
+
+            _photoEnds.Clear();
+            _photosShown.Clear();
+            _coup.Clear();
+            ServerCountCoup(FirmId.FirmA);
+            ServerCountCoup(FirmId.FirmB);
 
             foreach (NetworkedPlayerController player in Players())
             {
@@ -188,6 +226,11 @@ namespace RivalFirms
 
             TargetReport(player.connectionToClient, report);
             TargetVotes(player.connectionToClient, VotesIn(player.firmId), Voters(player.firmId), _votes.ContainsKey(player.netId), _votes.TryGetValue(player.netId, out uint mine) ? mine : 0u);
+            if (_moleResults.TryGetValue(player.firmId, out (VoteOutcome outcome, string name, FirmRole role, bool loyal) fired))
+            {
+                TargetMoleResult(player.connectionToClient, fired.outcome, fired.name, fired.role, fired.loyal);
+            }
+
             if (_results.TryGetValue(player.firmId, out (VoteOutcome outcome, string name, FirmRole role) result))
             {
                 TargetResult(player.connectionToClient, result.outcome, result.name, result.role);
@@ -213,18 +256,135 @@ namespace RivalFirms
 
             ServerAdvanceIfDue(FirmId.FirmA);
             ServerAdvanceIfDue(FirmId.FirmB);
+            if (IsFinished(FirmId.FirmA) && IsFinished(FirmId.FirmB))
+            {
+                MatchLoopManager.Instance.ServerAdvancePhaseNow();
+            }
+        }
+
+        private bool IsFinished(FirmId firm) => SlideOf(firm) == MeetingSlide.Result && SecondsLeftOnSlide(firm) <= 0f;
+
+        public const float PhotoSeconds = 7f;
+        public const int PhotosPerMeeting = 6;
+
+        // Host only.
+        private readonly Dictionary<FirmId, double> _photoEnds = new Dictionary<FirmId, double>();
+        private readonly Dictionary<FirmId, int> _photosShown = new Dictionary<FirmId, int>();
+
+        // This player's own meeting: the photo on the TV right now.
+        private float _photoUntil;
+        private float _photoSince;
+
+        public bool LocalPhotoUp => Time.time < _photoUntil;
+        public float LocalPhotoAge => Time.time - _photoSince;
+        public EvidencePhoto LocalPhoto { get; private set; }
+        public Texture2D LocalPicture { get; private set; }
+        public string LocalShownBy { get; private set; } = string.Empty;
+
+        /// <summary>Puts a photo on this firm's TV. The slides and votes wait for it.</summary>
+        [Server]
+        public bool ServerShowPhoto(NetworkedPlayerController by, EvidencePhoto photo, byte[] jpg)
+        {
+            FirmId firm = by.firmId;
+            MeetingSlide slide = SlideOf(firm);
+            _photosShown.TryGetValue(firm, out int shown);
+            if (slide == MeetingSlide.None || slide >= MeetingSlide.Vote || shown >= PhotosPerMeeting || (_photoEnds.TryGetValue(firm, out double busy) && NetworkTime.time < busy))
+            {
+                return false;
+            }
+
+            _photosShown[firm] = shown + 1;
+            _photoEnds[firm] = NetworkTime.time + PhotoSeconds;
+            _meetingStarted += PhotoSeconds;
+            MatchLoopManager.Instance.phaseTimeRemaining += PhotoSeconds;
+            if (firm == FirmId.FirmB)
+            {
+                _endsB += PhotoSeconds;
+            }
+            else
+            {
+                _endsA += PhotoSeconds;
+            }
+
+            NetworkedPlayerController suspect = Players().FirstOrDefault(p => p.firmId == firm && p.netId == photo.suspectNetId);
+            if (photo.isGuiltyEvidence && photo.suspectActualFirm == firm && suspect != null)
+            {
+                CaseFile.Note(suspect, $"PHOTO: {photo.offenseSummary.TrimEnd('!', '.')}", 9);
+                if (_reports.TryGetValue(firm, out MeetingReport report))
+                {
+                    FillCandidates(ref report);
+                    _reports[firm] = report;
+                }
+            }
+
+            foreach (NetworkedPlayerController player in Players().Where(p => p.firmId == firm && p.connectionToClient != null))
+            {
+                ServerResend(player);
+                TargetPhoto(player.connectionToClient, photo, by.displayName, player.isBot ? null : jpg);
+            }
+
+            by.GetComponent<HandEmoteController>().ServerPerformEmote(HandEmoteType.ThumbsDown);
+            return true;
+        }
+
+        [TargetRpc]
+        private void TargetPhoto(NetworkConnectionToClient target, EvidencePhoto photo, string by, byte[] jpg)
+        {
+            if (LocalPicture != null)
+            {
+                Destroy(LocalPicture);
+                LocalPicture = null;
+            }
+
+            if (jpg != null && jpg.Length > 0 && jpg.Length <= EvidencePhotoManager.MaxPictureBytes)
+            {
+                LocalPicture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                LocalPicture.LoadImage(jpg);
+            }
+
+            LocalPhoto = photo;
+            LocalShownBy = by;
+            _photoSince = Time.time;
+            _photoUntil = Time.time + PhotoSeconds;
         }
 
         [Server]
         private void ServerAdvanceIfDue(FirmId firm)
         {
+            if (_photoEnds.TryGetValue(firm, out double photoEnds) && NetworkTime.time < photoEnds)
+            {
+                return;
+            }
+
             MeetingSlide slide = SlideOf(firm);
             if (slide == MeetingSlide.None || slide == MeetingSlide.Result)
             {
                 return;
             }
 
-            bool everyoneVoted = slide == MeetingSlide.Vote && Voters(firm) > 0 && VotesIn(firm) >= Voters(firm) && SecondsIntoSlide(firm) > 3f;
+            // A real Boss at the podium decides when to move on.
+            if (slide < MeetingSlide.MoleVote
+                && NetworkTime.time - _meetingStarted < MaxPresentingSeconds
+                && Players().Any(p => p.firmId == firm && !p.isBot && !p.isAway && IsAtPodium(p)))
+            {
+                return;
+            }
+
+            if (slide < MeetingSlide.MoleVote && NetworkTime.time - _meetingStarted >= MaxPresentingSeconds)
+            {
+                if (HasEvidence(firm))
+                {
+                    ServerShowSlide(firm, (int)MeetingSlide.MoleVote);
+                }
+                else
+                {
+                    ServerSkipMoleVote(firm);
+                }
+
+                return;
+            }
+
+            bool everyoneVoted = IsVote(slide) && Voters(firm) > 0 && VotesIn(firm) >= Voters(firm) && SecondsIntoSlide(firm) > 3f;
             if (SecondsLeftOnSlide(firm) <= 0f || everyoneVoted)
             {
                 ServerNext(firm);
@@ -234,12 +394,23 @@ namespace RivalFirms
         [Server]
         private void ServerNext(FirmId firm)
         {
-            if (SlideOf(firm) == MeetingSlide.Vote)
+            if (SlideOf(firm) == MeetingSlide.MoleVote)
+            {
+                ServerCountMoleVotes(firm);
+            }
+            else if (SlideOf(firm) == MeetingSlide.Vote)
             {
                 ServerCountVotes(firm);
             }
 
-            ServerShowSlide(firm, (int)SlideOf(firm) + 1);
+            int next = (int)SlideOf(firm) + 1;
+            if (next == (int)MeetingSlide.MoleVote && !HasEvidence(firm))
+            {
+                ServerSkipMoleVote(firm);
+                return;
+            }
+
+            ServerShowSlide(firm, next);
         }
 
         [Server]
@@ -249,36 +420,50 @@ namespace RivalFirms
             if (firm == FirmId.FirmB)
             {
                 _endsB = ends;
+                _startedB = NetworkTime.time;
                 _slideB = slide;
             }
             else
             {
                 _endsA = ends;
+                _startedA = NetworkTime.time;
                 _slideA = slide;
             }
         }
 
-        /// <summary>The Boss can hurry the slides along, but not cut the vote short.</summary>
+        /// <summary>The Boss can move through the slides both ways, but not cut the vote short or reopen it.</summary>
         [Command(requiresAuthority = false)]
-        public void CmdNextSlide(NetworkConnectionToClient sender = null)
+        public void CmdTurnSlide(bool forward, NetworkConnectionToClient sender = null)
         {
-            ServerNextSlide(PlayerOf(sender));
+            ServerTurnSlide(PlayerOf(sender), forward);
         }
 
         [Server]
-        public void ServerNextSlide(NetworkedPlayerController player)
+        public void ServerTurnSlide(NetworkedPlayerController player, bool forward)
         {
-            if (player == null || player.role != FirmRole.Boss)
+            if (!IsAtPodium(player))
             {
                 return;
             }
 
             MeetingSlide slide = SlideOf(player.firmId);
-            if (slide != MeetingSlide.None && slide < MeetingSlide.Vote && SecondsIntoSlide(player.firmId) > 0.8f)
+            if (slide == MeetingSlide.None || slide >= MeetingSlide.MoleVote || SecondsIntoSlide(player.firmId) < 0.3f
+                || (_photoEnds.TryGetValue(player.firmId, out double photoEnds) && NetworkTime.time < photoEnds))
+            {
+                return;
+            }
+
+            if (forward)
             {
                 ServerNext(player.firmId);
             }
+            else if (slide > MeetingSlide.Title)
+            {
+                ServerShowSlide(player.firmId, (int)slide - 1);
+            }
         }
+
+        public static bool IsVote(MeetingSlide slide) => slide == MeetingSlide.MoleVote || slide == MeetingSlide.Vote;
 
         /// <summary>Zero means "nobody".</summary>
         [Command(requiresAuthority = false)]
@@ -302,9 +487,10 @@ namespace RivalFirms
         [Server]
         public void ServerCastVote(NetworkedPlayerController player, uint candidate)
         {
-            if (SlideOf(player.firmId) != MeetingSlide.Vote
+            if (!IsVote(SlideOf(player.firmId))
                 || !_reports.TryGetValue(player.firmId, out MeetingReport report)
-                || (candidate != 0u && !report.candidateIds.Contains(candidate)))
+                || (candidate != 0u && !report.candidateIds.Contains(candidate))
+                || (candidate != 0u && SlideOf(player.firmId) == MeetingSlide.MoleVote && report.candidateClues[Array.IndexOf(report.candidateIds, candidate)].Length == 0))
             {
                 return;
             }
@@ -324,8 +510,9 @@ namespace RivalFirms
             }
         }
 
+        /// <summary>The person with the most votes. The Boss counts double and settles ties. 0 is nobody.</summary>
         [Server]
-        private void ServerCountVotes(FirmId firm)
+        private uint ServerTally(FirmId firm, out int votes, out bool tie)
         {
             Dictionary<uint, int> tally = new Dictionary<uint, int>();
             uint? bossChoice = null;
@@ -336,7 +523,6 @@ namespace RivalFirms
                     continue;
                 }
 
-                // The Boss counts double and settles ties.
                 bool boss = player.role == FirmRole.Boss;
                 tally.TryGetValue(choice, out int soFar);
                 tally[choice] = soFar + (boss ? 2 : 1);
@@ -346,35 +532,180 @@ namespace RivalFirms
                 }
             }
 
-            uint winner = 0u;
-            if (tally.Count > 0)
+            foreach (NetworkedPlayerController player in Players().Where(p => p.firmId == firm))
             {
-                int most = tally.Values.Max();
-                List<uint> tied = tally.Where(t => t.Value == most).Select(t => t.Key).ToList();
-                winner = bossChoice.HasValue && tied.Contains(bossChoice.Value) ? bossChoice.Value : tied[UnityEngine.Random.Range(0, tied.Count)];
+                _votes.Remove(player.netId);
             }
 
-            VoteOutcome outcome = VoteOutcome.Nobody;
-            string winnerName = string.Empty;
-            FirmRole winnerRole = FirmRole.Unassigned;
-            if (winner != 0u
-                && NetworkServer.spawned.TryGetValue(winner, out NetworkIdentity identity)
-                && identity != null
-                && identity.TryGetComponent(out NetworkedPlayerController chosen))
+            votes = tally.Count > 0 ? tally.Values.Max() : 0;
+            int most = votes;
+            List<uint> tied = tally.Where(t => t.Value == most).Select(t => t.Key).ToList();
+            tie = tied.Count > 1;
+            return tied.Count == 0 ? 0u : bossChoice.HasValue && tied.Contains(bossChoice.Value) ? bossChoice.Value : tied[UnityEngine.Random.Range(0, tied.Count)];
+        }
+
+        private static NetworkedPlayerController Find(uint netId)
+        {
+            return netId != 0u && NetworkServer.spawned.TryGetValue(netId, out NetworkIdentity identity) && identity != null ? identity.GetComponent<NetworkedPlayerController>() : null;
+        }
+
+        private bool HasEvidence(FirmId firm) => _reports.TryGetValue(firm, out MeetingReport report) && report.candidateClues.Any(c => c.Length > 0);
+
+        /// <summary>No evidence, no vote.</summary>
+        [Server]
+        private void ServerSkipMoleVote(FirmId firm)
+        {
+            _moleResults[firm] = (VoteOutcome.Nobody, string.Empty, FirmRole.Unassigned, false);
+            foreach (NetworkedPlayerController player in Players().Where(p => p.firmId == firm))
             {
-                winnerName = chosen.displayName;
-                winnerRole = chosen.role;
-                outcome = FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.ServerAssignSaboteurByVote(firm, chosen)
-                    ? VoteOutcome.Chosen
-                    : VoteOutcome.TooExpensive;
+                ServerResend(player);
             }
 
-            _results[firm] = (outcome, winnerName, winnerRole);
+            ServerShowSlide(firm, (int)MeetingSlide.Vote);
+        }
+
+        // ------------------------------------------------------------------
+        // Getting rid of the Boss
+        // ------------------------------------------------------------------
+
+        private readonly HashSet<uint> _coup = new HashSet<uint>();
+        [SyncVar] private int _coupA;
+        [SyncVar] private int _coupB;
+        [SyncVar] private int _coupNeedA;
+        [SyncVar] private int _coupNeedB;
+
+        public int CoupVotes(FirmId firm) => firm == FirmId.FirmB ? _coupB : _coupA;
+
+        /// <summary>More than half of everybody who isn't the Boss, and never fewer than two. 0 when the firm is too small.</summary>
+        public int CoupNeeded(FirmId firm) => firm == FirmId.FirmB ? _coupNeedB : _coupNeedA;
+
+        [Server]
+        private void ServerCountCoup(FirmId firm)
+        {
+            List<NetworkedPlayerController> staff = Players().Where(p => p.firmId == firm && !p.isAway && p.role != FirmRole.Boss).ToList();
+            int needed = staff.Count < 2 ? 0 : Mathf.Max(2, staff.Count / 2 + 1);
+            int votes = staff.Count(p => _coup.Contains(p.netId));
+            if (firm == FirmId.FirmB)
+            {
+                (_coupB, _coupNeedB) = (votes, needed);
+            }
+            else
+            {
+                (_coupA, _coupNeedA) = (votes, needed);
+            }
+
+            if (needed > 0 && votes >= needed)
+            {
+                ServerOverthrow(firm, staff);
+            }
+        }
+
+        [Command(requiresAuthority = false)]
+        public void CmdCallForNewBoss(NetworkConnectionToClient sender = null)
+        {
+            NetworkedPlayerController player = PlayerOf(sender);
+            if (player != null)
+            {
+                ServerCallForNewBoss(player);
+            }
+        }
+
+        [Server]
+        public void ServerCallForNewBoss(NetworkedPlayerController player)
+        {
+            if (player.role == FirmRole.Boss || MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.Boardroom)
+            {
+                return;
+            }
+
+            if (!_coup.Remove(player.netId))
+            {
+                _coup.Add(player.netId);
+            }
+
+            ServerCountCoup(player.firmId);
+        }
+
+        /// <summary>Whoever earned the most takes the chair, people before bots. The old Boss gets their job.</summary>
+        [Server]
+        private void ServerOverthrow(FirmId firm, List<NetworkedPlayerController> staff)
+        {
+            NetworkedPlayerController old = Players().FirstOrDefault(p => p.firmId == firm && p.role == FirmRole.Boss);
+            NetworkedPlayerController heir = staff.OrderBy(p => p.isBot).ThenBy(p => p.role == FirmRole.Intern).ThenByDescending(p => p.careerEarnings).First();
+            FirmRole job = heir.role == FirmRole.Intern ? FirmRole.Analyst : heir.role;
+            heir.role = FirmRole.Boss;
+            if (old != null)
+            {
+                old.role = job;
+            }
+
+            foreach (NetworkedPlayerController player in staff)
+            {
+                _coup.Remove(player.netId);
+            }
+
+            if (_reports.TryGetValue(firm, out MeetingReport report))
+            {
+                FillCandidates(ref report);
+                _reports[firm] = report;
+                foreach (NetworkedPlayerController player in Players().Where(p => p.firmId == firm))
+                {
+                    ServerResend(player);
+                }
+            }
+
+            MarketManager.Instance?.ServerAnnounceHeadline($"{FirmNames.GetUpper(firm)} OVERTHREW THE BOSS! ALL HAIL {(heir.displayName ?? "SOMEBODY").ToUpperInvariant()}!");
+            MarketManager.Instance?.ServerRecordDrama($"{heir.displayName} is the new Boss of {FirmNames.Get(firm)}. {(old != null ? old.displayName : "The old one")} carries boxes now.");
+            ServerCountCoup(firm);
+        }
+
+        /// <summary>Firing somebody takes at least two votes and no tie. The meeting then learns whether they were right.</summary>
+        [Server]
+        private void ServerCountMoleVotes(FirmId firm)
+        {
+            uint winner = ServerTally(firm, out int votes, out bool tie);
+            NetworkedPlayerController accused = votes >= 2 && !tie ? Find(winner) : null;
+            bool fire = accused != null && accused.role != FirmRole.Boss && accused.role != FirmRole.Intern && DemotionPoachingManager.Instance != null;
+            FirmRole job = fire ? accused.role : FirmRole.Unassigned;
+            bool loyal = fire && DemotionPoachingManager.Instance.ServerDemote(accused, out _);
+            if (loyal)
+            {
+                foreach (NetworkedPlayerController colleague in Players().Where(p => p.firmId == firm && p != accused))
+                {
+                    PlayerTasks.Done(colleague, TaskId.MoleFrame);
+                }
+            }
+
+            (VoteOutcome outcome, string name, FirmRole role, bool loyal) result = (fire ? VoteOutcome.Chosen : VoteOutcome.Nobody, fire ? accused.displayName : string.Empty, job, loyal);
+            _moleResults[firm] = result;
+            if (fire && _reports.TryGetValue(firm, out MeetingReport report))
+            {
+                FillCandidates(ref report);
+                _reports[firm] = report;
+            }
+
+            foreach (NetworkedPlayerController player in Players().Where(p => p.firmId == firm))
+            {
+                ServerResend(player);
+            }
+        }
+
+        [Server]
+        private void ServerCountVotes(FirmId firm)
+        {
+            NetworkedPlayerController chosen = Find(ServerTally(firm, out _, out _));
+            if (chosen != null)
+            {
+                FirmSystemsManager.Instance?.ServerAssignSaboteurByVote(firm, chosen);
+            }
+
+            (VoteOutcome outcome, string name, FirmRole role) result = chosen != null ? (VoteOutcome.Chosen, chosen.displayName, chosen.role) : (VoteOutcome.Nobody, string.Empty, FirmRole.Unassigned);
+            _results[firm] = result;
             foreach (NetworkedPlayerController player in Players())
             {
                 if (player.firmId == firm && player.connectionToClient != null)
                 {
-                    TargetResult(player.connectionToClient, outcome, winnerName, winnerRole);
+                    TargetResult(player.connectionToClient, result.outcome, result.name, result.role);
                 }
             }
         }
@@ -384,7 +715,6 @@ namespace RivalFirms
         {
             MarketManager market = MarketManager.Instance;
             FirmFinanceState mine = market.GetFirmFinance(firm);
-            FirmFinanceState rival = market.GetFirmFinance(firm == FirmId.FirmA ? FirmId.FirmB : FirmId.FirmA);
             MeetingReport report = new MeetingReport
             {
                 firm = firm,
@@ -392,7 +722,6 @@ namespace RivalFirms
                 totalDays = totalDays,
                 startWorth = mine.dayStartNetWorth,
                 endWorth = mine.netWorth,
-                rivalChange = rival.netWorth - rival.dayStartNetWorth,
                 bestTrader = string.Empty,
                 bestTicker = string.Empty,
                 worstTrader = string.Empty,
@@ -403,13 +732,13 @@ namespace RivalFirms
             // What each trade turned out to be worth by the closing bell.
             foreach (TradeRecord trade in market.TradeLog)
             {
-                if (trade.firmId != firm || trade.dayNumber != day || trade.isScandalLeaked)
+                if (trade.firmId != firm || trade.dayNumber != day || trade.isScandalLeaked || (trade.option != OptionKind.None && !trade.optionClosed))
                 {
                     continue;
                 }
 
                 float worthNow = trade.shares * market.PriceOf(trade.ticker);
-                float gain = trade.isBuy ? worthNow - trade.dollarAmount : trade.dollarAmount - worthNow;
+                float gain = trade.option != OptionKind.None ? trade.optionProfit : trade.isBuy ? worthNow - trade.dollarAmount : trade.dollarAmount - worthNow;
                 if (gain > report.bestGain)
                 {
                     (report.bestGain, report.bestTrader, report.bestTicker) = (gain, trade.playerName, trade.ticker);
@@ -433,6 +762,13 @@ namespace RivalFirms
             }
 
             report.fails = _fails[firm].ToArray();
+            FillCandidates(ref report);
+            return report;
+        }
+
+        private static void FillCandidates(ref MeetingReport report)
+        {
+            FirmId firm = report.firm;
             List<NetworkedPlayerController> candidates = Players()
                 .Where(p => p.firmId == firm && !p.isAway && p.role != FirmRole.Boss && p.role != FirmRole.Intern)
                 .OrderBy(p => p.netId)
@@ -441,7 +777,7 @@ namespace RivalFirms
             report.candidateIds = candidates.Select(p => p.netId).ToArray();
             report.candidateNames = candidates.Select(p => p.displayName).ToArray();
             report.candidateRoles = candidates.Select(p => p.role).ToArray();
-            return report;
+            report.candidateClues = candidates.Select(p => CaseFile.Against(p.netId)).ToArray();
         }
 
         private int Voters(FirmId firm) => Players().Count(p => p.firmId == firm && !p.isAway && p.connectionToClient != null);
@@ -478,6 +814,17 @@ namespace RivalFirms
             LocalVotesIn = 0;
             LocalOutcome = VoteOutcome.Pending;
             LocalWinnerName = string.Empty;
+            LocalMoleOutcome = VoteOutcome.Pending;
+            LocalMoleName = string.Empty;
+        }
+
+        [TargetRpc]
+        private void TargetMoleResult(NetworkConnectionToClient target, VoteOutcome outcome, string accused, FirmRole role, bool loyal)
+        {
+            LocalMoleOutcome = outcome;
+            LocalMoleName = accused;
+            LocalMoleRole = role;
+            LocalMoleWasLoyal = loyal;
         }
 
         [TargetRpc]

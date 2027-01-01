@@ -51,15 +51,20 @@ namespace RivalFirms
             ("WASD", "Move"),
             ("Shift", "Sprint"),
             ("C / Ctrl", "Crouch"),
-            ("E", "Interact (Doors, Desk PCs, Coffee, Printers, Secretary, Rescue)"),
+            ("E", "Use things and people. Hold it to fix power, fires and computers"),
             ("Q", "Swap Hand / Hidden Pocket"),
             ("G", "Drop Held Item"),
             ("Right Click", "Throw Held Item (heavy = knockout, coffee = splat)"),
-            ("R", "Use Held Item (Drink Coffee / Disguise / Spy Camera Snap)"),
+            ("R", "Use Held Item (Drink / Smoke / Disguise / Photo)"),
             ("F / LMB", "Boss Slap / Bonk Mallet / Spy Camera Snap"),
             ("B", "Burner Phone (Double Agent / Boss)"),
             ("Hold Middle Mouse", "Point at Something"),
             ("Hold T", "Hand Signs Wheel (Point, NYSE Buy/Sell/Hold, Comedy Gestures)"),
+            ("Space / X", "Next / Previous Slide (Boss at the Podium)"),
+            ("Enter", "Talk (typed, people nearby see it)"),
+            ("O", "Call for a New Boss (in the Meeting)"),
+            ("V", "Drag Somebody Who Is Knocked Out"),
+            ("P", "Show a Photo on the TV (in the Meeting)"),
             ("M", "Mute / Unmute 3D Voice"),
             ("Esc", "Unlock / Lock Cursor"),
             ("Tab / F1", "Toggle Controls & Role Guide")
@@ -99,7 +104,7 @@ namespace RivalFirms
             }
 
             Keyboard keyboard = Keyboard.current;
-            if (keyboard == null)
+            if (keyboard == null || TalkBox.IsTyping)
             {
                 return;
             }
@@ -238,19 +243,17 @@ namespace RivalFirms
             return role switch
             {
                 FirmRole.Boss =>
-                    "Lead your firm to the highest Net Worth by Day 4 (or execute a Hostile Takeover if the rival drops below $20k). " +
-                    "Use [F / LMB] to Boss Slap (boosts loyal staff, knocks contraband out of hands, blows disguises), " +
-                    "issue Boss Spy Cameras & raise Evidence Photos in Stand-Up ($7.5k fine), " +
-                    "buy Boardroom upgrades, assign a Saboteur, demote suspects, and poach rival Interns.",
+                    "Be worth more than the rivals after Day 4, or buy them out below $20k. Only you can place calls and puts (Bets.exe), slap staff [F], " +
+                    "buy from the tool closet and hand tools to your Saboteur [E]. Listen to your Analysts: their tips win your bets.",
                 FirmRole.ITHacker =>
-                    "Scan flagged emails at the Server Terminal to expose Fake Tips, trace and kick rival hackers off your network, " +
-                    "hack/audit the rival firm's books to leak scandals, and instantly repair cut Breaker Panels.",
+                    "Defend the network when the alarm goes, and hack the rivals to see their money. Restart computers with a virus, " +
+                    "scan flagged emails and links, and fix the power faster than anyone.",
                 FirmRole.Analyst =>
-                    "Monitor live stock prices and emails at your Desk PC, flag suspicious tips for IT, execute profitable trades, " +
-                    "and watch out for infiltrators, bonked colleagues, fires, or sabotaged equipment.",
+                    "Trade the candles: buy the dip, sell the top, keep 10% of your profit. Read the emails. Tips are secret, news is public, " +
+                    "and links can be viruses, so check the address. Tell the Boss what you know.",
                 FirmRole.Intern =>
-                    "You were demoted and locked out of Desk PC trading! Earn your job back by extinguishing an office fire, " +
-                    "repairing a cut Breaker Panel, checking IDs [E] to catch an intruder, or rescuing a bonked colleague — or wait for a rival Boss to poach you.",
+                    "You can't trade. Earn your job back by putting out a fire, fixing the power, checking an intruder's ID [E] or rescuing a colleague, " +
+                    "or wait for the rival Boss to offer you one.",
                 _ =>
                     $"Join {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} in the Lobby and help your firm outperform the competition across the 4-day Fiscal Quarter."
             };

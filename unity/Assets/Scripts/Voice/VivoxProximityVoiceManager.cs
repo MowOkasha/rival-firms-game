@@ -447,7 +447,7 @@ namespace RivalFirms.Voice
         private static bool WasMuteHotkeyPressedThisFrame()
         {
 #if ENABLE_INPUT_SYSTEM
-            return Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame;
+            return Keyboard.current != null && !RivalFirms.TalkBox.IsTyping && Keyboard.current.mKey.wasPressedThisFrame;
 #elif ENABLE_LEGACY_INPUT_MANAGER
             return Input.GetKeyDown(KeyCode.M);
 #else

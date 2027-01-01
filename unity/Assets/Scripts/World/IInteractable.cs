@@ -20,4 +20,11 @@ namespace RivalFirms
         /// </summary>
         void ServerInteract(NetworkedPlayerController interactor);
     }
+
+    /// <summary>Something that takes a while. The player has to keep holding E and keep looking at it.</summary>
+    public interface IHoldInteractable : IInteractable
+    {
+        /// <summary>Seconds this player would need right now, or 0 if one press is enough.</summary>
+        float HoldSeconds(NetworkedPlayerController interactor);
+    }
 }

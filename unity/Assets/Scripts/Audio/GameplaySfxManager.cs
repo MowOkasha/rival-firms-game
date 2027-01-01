@@ -62,6 +62,8 @@ namespace RivalFirms
             DestroyClip(ref _fireAlarm);
             DestroyClip(ref _doorDenied);
             DestroyClip(ref _closingBell);
+            DestroyClip(ref _fanfare);
+            DestroyClip(ref _womp);
 
             TradeChimeClip = null;
             MegaBetChimeClip = null;
@@ -199,6 +201,106 @@ namespace RivalFirms
         {
             GenerateClipsIfNeeded();
             Play2D(_closingBell, 0.95f);
+        }
+
+        private AudioClip _fanfare;
+        private AudioClip _womp;
+
+        /// <summary>Brass and applause for the winners, a sad trombone for everyone else.</summary>
+        public void PlayResultLocal(bool won)
+        {
+            if (won)
+            {
+                _fanfare ??= BuildFanfare();
+                Play2D(_fanfare, 0.9f);
+            }
+            else
+            {
+                _womp ??= BuildSadTrombone();
+                Play2D(_womp, 0.9f);
+            }
+        }
+
+        private static AudioClip BuildFanfare()
+        {
+            float[] data = new float[Mathf.CeilToInt(SampleRate * 4.6f)];
+            (float start, float length, float[] chord)[] notes =
+            {
+                (0.00f, 0.15f, new[] { 392.00f }), (0.16f, 0.15f, new[] { 392.00f }), (0.32f, 0.15f, new[] { 392.00f }),
+                (0.48f, 0.42f, new[] { 523.25f, 329.63f }), (0.92f, 0.20f, new[] { 392.00f, 261.63f }),
+                (1.14f, 1.35f, new[] { 659.25f, 523.25f, 392.00f, 261.63f })
+            };
+            foreach ((float start, float length, float[] chord) in notes)
+            {
+                foreach (float pitch in chord)
+                {
+                    AddBrass(data, start, length, pitch, pitch, 0.20f / Mathf.Sqrt(chord.Length), 0f);
+                }
+            }
+
+            // Applause: lots of tiny claps that thin out.
+            System.Random random = new System.Random(7);
+            for (int clap = 0; clap < 520; clap++)
+            {
+                float when = 1.0f + (float)random.NextDouble() * 3.3f;
+                float loud = 0.10f * Mathf.Clamp01((when - 1.0f) * 2f) * Mathf.Clamp01((4.5f - when) / 1.8f) * (0.4f + (float)random.NextDouble() * 0.6f);
+                int from = (int)(when * SampleRate);
+                int count = (int)(SampleRate * 0.018f);
+                float last = 0f;
+                for (int i = 0; i < count && from + i < data.Length; i++)
+                {
+                    float noise = (float)random.NextDouble() * 2f - 1f;
+                    data[from + i] += (noise - last * 0.6f) * loud * Mathf.Exp(-i / (SampleRate * 0.0045f));
+                    last = noise;
+                }
+            }
+
+            return ToClip("ResultFanfare", data);
+        }
+
+        private static AudioClip BuildSadTrombone()
+        {
+            float[] data = new float[Mathf.CeilToInt(SampleRate * 3.1f)];
+            AddBrass(data, 0.00f, 0.42f, 233.08f, 226f, 0.26f, 0f);
+            AddBrass(data, 0.48f, 0.42f, 220.00f, 213f, 0.26f, 0f);
+            AddBrass(data, 0.96f, 0.42f, 207.65f, 201f, 0.26f, 0f);
+            AddBrass(data, 1.44f, 1.50f, 196.00f, 178f, 0.28f, 5.2f);
+            return ToClip("ResultSadTrombone", data);
+        }
+
+        /// <summary>One horn note: a stack of harmonics that opens up as it gets louder.</summary>
+        private static void AddBrass(float[] data, float start, float length, float fromPitch, float toPitch, float volume, float wobble)
+        {
+            int first = (int)(start * SampleRate);
+            int count = (int)(length * SampleRate);
+            float phase = 0f;
+            for (int i = 0; i < count && first + i < data.Length; i++)
+            {
+                float t = i / (float)SampleRate;
+                float along = i / (float)count;
+                float loud = Mathf.Clamp01(t / 0.035f) * Mathf.Clamp01((1f - along) * length / 0.10f);
+                float bend = wobble > 0f ? 1f + Mathf.Sin(TwoPi * wobble * t) * 0.018f * Mathf.Clamp01(t * 2f) : 1f;
+                phase += TwoPi * Mathf.Lerp(fromPitch, toPitch, along) * bend / SampleRate;
+                float sample = 0f;
+                for (int h = 1; h <= 7; h++)
+                {
+                    sample += Mathf.Sin(phase * h) / h * Mathf.Clamp01(1.25f - h * 0.13f * (1.6f - loud));
+                }
+
+                data[first + i] += sample * volume * loud;
+            }
+        }
+
+        private static AudioClip ToClip(string clipName, float[] data)
+        {
+            for (int i = 0; i < data.Length; i++)
+            {
+                data[i] = Mathf.Clamp(data[i], -0.98f, 0.98f);
+            }
+
+            AudioClip clip = AudioClip.Create(clipName, data.Length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         public void PlayDoorDeniedLocal()

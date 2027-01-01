@@ -19,6 +19,8 @@ namespace RivalFirms
         private float _nextChat;
         private int _madeToday;
 
+        private bool IsIT => HackSessionController.ActsAsIT(Me);
+
         private bool PowerOn => Systems == null || !Systems.IsPowerCut(Mine);
 
         private void AddWork()
@@ -33,6 +35,10 @@ namespace RivalFirms
                 () => DuringWork && BurningThing() != null ? (IsMole ? 10f : Job == FirmRole.Intern ? 95f : 80f) - (MatesAlready("Put out the fire") ? 35f : 0f) : 0f,
                 PutOutFire, 1f, () => BurningThing()?.transform.position);
 
+            Add("Fix a computer", ActionKind.Fix,
+                () => DuringWork && BrokenDesk() != null && !IsMole ? (IsIT ? 82f : 52f) - (MatesAlready("Fix a computer") ? 40f : 0f) : 0f,
+                FixComputer, 2f, () => BrokenDesk()?.transform.position);
+
             Add("Trade on a tip", ActionKind.Work, () =>
             {
                 if (!CanTrade() || !TryGetTip(out _, out _, out _))
@@ -43,12 +49,8 @@ namespace RivalFirms
                 return Job == FirmRole.Boss ? 60f : Job == FirmRole.ITHacker ? 50f : 70f;
             }, TradeOnTip, 2f, () => MyDesk()?.transform.position);
 
-            Add("Mega-bet", ActionKind.Work,
-                () => Job == FirmRole.Boss && CanTrade() && TryGetTip(out MarketEmail tip, out bool up, out _) && up && tip.isVerifiedByIT && Cash > 9000f ? 75f : 0f,
-                MegaBet, 20f, () => MyDesk()?.transform.position);
-
             Add("Trade without a tip", ActionKind.Work,
-                () => CanTrade() && TryPickQuietTrade(out _, out _) ? (Job == FirmRole.Boss ? 35f : Job == FirmRole.ITHacker ? 30f : 40f) : 0f,
+                () => Job != FirmRole.Boss && CanTrade() && TryPickQuietTrade(out _, out _) ? (Job == FirmRole.ITHacker ? 30f : 40f) : 0f,
                 TradeQuietly, 16f, () => MyDesk()?.transform.position);
 
             Add("Read email", ActionKind.Work,
@@ -56,7 +58,7 @@ namespace RivalFirms
                 ReadEmail, 4f, () => MyDesk()?.transform.position);
 
             Add("Scan emails", ActionKind.Work,
-                () => DuringWork && PowerOn && Job == FirmRole.ITHacker && UnscannedMail().Any() ? (IsMole ? 15f : 65f) : 0f,
+                () => DuringWork && PowerOn && IsIT && UnscannedMail().Any() ? (IsMole ? 15f : 65f) : 0f,
                 ScanEmails, 3f, () => StationOf<ServerTerminalInteractable>(Mine).transform.position);
 
             Add("Watch the cameras", ActionKind.Work,
@@ -107,6 +109,23 @@ namespace RivalFirms
             _ok = PowerOn;
         }
 
+        private DeskTerminalInteractable BrokenDesk()
+        {
+            return DeskTerminalInteractable.All
+                .Where(d => d.ownerFirm == Mine && (d.trouble == DeskTrouble.Burnt || (d.trouble == DeskTrouble.Virus && IsIT)))
+                .OrderBy(d => (d.transform.position - Body.Position).sqrMagnitude).FirstOrDefault();
+        }
+
+        private IEnumerator FixComputer()
+        {
+            DeskTerminalInteractable desk = BrokenDesk();
+            if (desk != null)
+            {
+                yield return Body.Use(desk);
+                _ok = desk.trouble == DeskTrouble.None;
+            }
+        }
+
         private static T Burning<T>(FirmId firm) where T : Component
         {
             T thing = StationOf<T>(firm);
@@ -116,7 +135,7 @@ namespace RivalFirms
 
         private T Burning<T>() where T : Component => Burning<T>(Mine);
 
-        private Component BurningThing() => (Component)Burning<BreakroomFireInteractable>() ?? Burning<PrinterInteractable>();
+        private Component BurningThing() => Systems != null ? Systems.FireIn(Mine) : null;
 
         private IEnumerator PutOutFire()
         {
@@ -158,12 +177,16 @@ namespace RivalFirms
         {
             if (Job == FirmRole.Boss)
             {
-                return DesksOf(Mine, boss: true).FirstOrDefault();
+                DeskTerminalInteractable own = DesksOf(Mine, boss: true).FirstOrDefault(d => d.trouble == DeskTrouble.None);
+                if (own != null)
+                {
+                    return own;
+                }
             }
 
-            if (_desk == null || BotSenses.RoomOf(_desk.transform.position) != Mine || SeatTaken(_desk))
+            if (_desk == null || BotSenses.RoomOf(_desk.transform.position) != Mine || SeatTaken(_desk) || _desk.trouble != DeskTrouble.None)
             {
-                _desk = DesksOf(Mine, boss: false).Where(d => !SeatTaken(d)).OrderBy(d => BotManager.Instance.Brains.Count(b => b != this && b._desk == d))
+                _desk = DesksOf(Mine, boss: false).Where(d => !SeatTaken(d) && d.trouble == DeskTrouble.None).OrderBy(d => BotManager.Instance.Brains.Count(b => b != this && b._desk == d))
                     .ThenBy(d => (d.transform.position - Body.Position).sqrMagnitude).FirstOrDefault();
             }
 
@@ -229,6 +252,16 @@ namespace RivalFirms
                         }
                     }
                 }
+                else if (email.kind == EmailKind.Link && !email.linkOpened)
+                {
+                    // Looks fine to them. That doesn't mean it is.
+                    Market.ServerOpenLink(Me, email.emailId, DeskTerminalInteractable.DeskOf(Me), out _);
+                    if (MarketManager.SenderLooksOdd(email))
+                    {
+                        Say(BotLines.Pick("Why is my screen red?", "I won a prize! Wait. No.", "IT? IT! I did something."));
+                        yield break;
+                    }
+                }
                 else if (_tasks != null && WantsTask(TaskId.FlagEmail))
                 {
                     Market.ServerFlagEmailForIT(Me, email.emailId);
@@ -253,7 +286,7 @@ namespace RivalFirms
             for (int i = _inbox.Count - 1; i >= 0; i--)
             {
                 MarketEmail email = _inbox[i];
-                if (!email.isInsiderTip || !_read.Contains(email.emailId) || _acted.Contains(email.emailId) || Now - email.timeSent > 45f)
+                if (email.direction == 0 || !_read.Contains(email.emailId) || _acted.Contains(email.emailId) || Now - email.timeSent > 55f)
                 {
                     continue;
                 }
@@ -263,9 +296,9 @@ namespace RivalFirms
                     continue;
                 }
 
-                up = email.subject.Contains("surge") || email.body.Contains("rally");
+                up = email.direction > 0;
                 stock = Market.GetStockIndex(email.relatedTicker);
-                if (stock < 0 || (up ? Cash < (Match.phaseTimeRemaining < 70f ? 9000f : 1500f) : Market.GetFirmFinance(Mine).GetShares(stock) <= 0))
+                if (stock < 0 || (!CanTradeStock(stock, up) && !CanBet()))
                 {
                     continue;
                 }
@@ -275,6 +308,22 @@ namespace RivalFirms
             }
 
             return false;
+        }
+
+        private bool CanTradeStock(int stock, bool up)
+        {
+            return Job != FirmRole.Boss && (up ? Cash >= (Match.phaseTimeRemaining < 70f ? 9000f : 1500f) : Market.GetFirmFinance(Mine).GetShares(stock) > 0);
+        }
+
+        /// <summary>Only a Boss can. Bots stop borrowing well before the bank stops them.</summary>
+        private bool CanBet()
+        {
+            return Job == FirmRole.Boss && Match.phaseTimeRemaining > 60f && Cash > -8000f && Market.OpenStakes(Mine) <= 0f;
+        }
+
+        private bool Bet(int stock, bool up, float stake)
+        {
+            return CanBet() && Market.ServerPlaceOption(Me, stock, up ? OptionKind.Call : OptionKind.Put, stake, out _);
         }
 
         private IEnumerator TradeOnTip()
@@ -295,30 +344,25 @@ namespace RivalFirms
                 _hands.ServerPerformEmote(up ? HandEmoteType.NyseBuy : HandEmoteType.NyseSell);
             }
 
-            _ok = Trade(stock, up, up ? Mathf.Min(MarketManager.AnalystMaxTradeAmount, Cash * 0.5f) : MarketManager.AnalystMaxTradeAmount, false);
-        }
-
-        private IEnumerator MegaBet()
-        {
-            _seated = false;
-            yield return SitAtMyDesk();
-            if (!_seated || !TryGetTip(out MarketEmail tip, out bool up, out int stock) || !up)
+            if (Job == FirmRole.Boss)
             {
+                // The surer the tip, the bigger the hole it can dig.
+                _ok = Bet(stock, up, tip.isVerifiedByIT || Persona == Persona.Hothead ? MarketManager.BossOptionMaxStake : Random.value < 0.5f ? 15000f : 5000f);
+                if (_ok)
+                {
+                    Say(BotLines.Pick("All in!", "Nobody tell the accountant.", "Fortune favours the loud!"));
+                }
+
                 yield break;
             }
 
-            yield return 0.8f;
-            _acted.Add(tip.emailId);
-            _ok = Trade(stock, true, Mathf.Min(MarketManager.BossMegaBetMaxAmount, Cash * 0.8f), true);
-            if (_ok)
-            {
-                Say(BotLines.Pick("All in!", "MEGA-BET! Nobody tell my wife.", "Fortune favours the loud!"));
-            }
+            _ok = CanTradeStock(stock, up)
+                && Trade(stock, up, up ? Mathf.Min(MarketManager.AnalystMaxTradeAmount, Cash * 0.5f) : MarketManager.AnalystMaxTradeAmount);
         }
 
-        private bool Trade(int stock, bool buy, float dollars, bool mega)
+        private bool Trade(int stock, bool buy, float dollars)
         {
-            bool done = Market.ServerExecuteTrade(Me, stock, buy, dollars, mega, out _);
+            bool done = Market.ServerExecuteTrade(Me, stock, buy, dollars, out _);
             if (done)
             {
                 _madeToday++;
@@ -387,7 +431,7 @@ namespace RivalFirms
             }
 
             yield return Random.Range(1.5f, 4f);
-            _ok = CanTrade() && TryPickQuietTrade(out int stock, out bool buy) && Trade(stock, buy, Random.Range(2000f, 5000f), false);
+            _ok = CanTrade() && TryPickQuietTrade(out int stock, out bool buy) && Trade(stock, buy, Random.Range(2000f, 5000f));
         }
 
         // ------------------------------------------------------------------
@@ -397,7 +441,7 @@ namespace RivalFirms
         private IEnumerable<MarketEmail> UnscannedMail()
         {
             Market.ServerReadInbox(Me, _inbox);
-            return _inbox.Where(e => IsMine(e) && e.isInsiderTip && !e.isVerifiedByIT && Now - e.timeSent < 50f);
+            return _inbox.Where(e => IsMine(e) && (e.isInsiderTip || e.kind == EmailKind.Link) && !e.isVerifiedByIT && Now - e.timeSent < 50f);
         }
 
         private IEnumerator ScanEmails()
@@ -476,6 +520,12 @@ namespace RivalFirms
                     case TaskId.DrinkCoffee when !CarryingGear:
                     case TaskId.PointAtSomething:
                     case TaskId.CloseBlinds:
+                    case TaskId.Dance:
+                    case TaskId.ThumbsUp:
+                    case TaskId.GreetReception:
+                    case TaskId.MoleOpenDoor when LockedBackDoor(Mine) != null:
+                    case TaskId.CafeCoffee when !CarryingGear:
+                    case TaskId.UseVending when Me.careerEarnings >= 500 && Hand == ItemType.None:
                         return task;
                     case TaskId.CheckCameras when PowerOn && Job != FirmRole.ITHacker:
                     case TaskId.UseServerTerminal when PowerOn:
@@ -503,6 +553,25 @@ namespace RivalFirms
                     yield return Body.Face(at);
                     _hands.ServerPointAt(at);
                     yield return 1.6f;
+                    break;
+                case TaskId.Dance:
+                case TaskId.ThumbsUp:
+                    Body.StandUp();
+                    _hands.ServerPerformEmote(task == TaskId.Dance ? HandEmoteType.Dance : HandEmoteType.ThumbsUp);
+                    yield return 2f;
+                    break;
+                case TaskId.MoleOpenDoor:
+                    yield return OpenBackDoor();
+                    break;
+                case TaskId.GreetReception:
+                    yield return Body.Use(ReceptionOf(Mine));
+                    break;
+                case TaskId.CafeCoffee:
+                    EmptyHand();
+                    yield return Body.Use(Office.All<CoffeeMachineInteractable>().FirstOrDefault(m => m.ownerFirm == FirmId.None));
+                    break;
+                case TaskId.UseVending:
+                    yield return Body.Use(ToolShelfItem.All.Where(t => t.IsPersonal && t.item == ItemType.Cigarettes && t.left > 0).OrderBy(t => (t.transform.position - Body.Position).sqrMagnitude).FirstOrDefault());
                     break;
                 case TaskId.CloseBlinds:
                     BossBlinds blinds = StationOf<BossBlinds>(Mine);
@@ -629,6 +698,14 @@ namespace RivalFirms
 
         private IEnumerator Patrol()
         {
+            HidingSpot cupboard = HidingSpot.All.Where(h => h.ownerFirm == Mine && BotSenses.RoomOf(h.transform.position) == Mine).OrderBy(_ => Random.value).FirstOrDefault();
+            if (cupboard != null && Random.value < 0.2f)
+            {
+                yield return Body.Use(cupboard);
+                _ok = Body.Arrived;
+                yield break;
+            }
+
             yield return Stroll();
             _ok = Body.Arrived;
             yield return Random.Range(0.5f, 1.5f);

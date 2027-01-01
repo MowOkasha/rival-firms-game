@@ -10,11 +10,11 @@ namespace RivalFirms
     /// </summary>
     public class FirmSystemsManager : NetworkBehaviour
     {
-        public const float SaboteurKitCost = 5000f;
         public const float FirewallCost = 4000f;
         public const float BackdoorAlarmCost = 3000f;
         public const float EspressoCost = 2000f;
         public const float AlertAutoClearSeconds = 12f;
+        public const float FireSpreadSeconds = 25f;
         public const int MaxBadgeLogEntries = 12;
 
         public static FirmSystemsManager Instance { get; private set; }
@@ -39,9 +39,7 @@ namespace RivalFirms
         /// <summary>Who holds the Saboteur job is confidential to the firm, so it is never a public SyncVar.</summary>
         private struct SaboteurState
         {
-            public bool assigned;
             public uint netId;
-            public bool claimed;
         }
 
         // Server: authoritative state for both firms. Client: own firm only, filled by TargetRpc.
@@ -60,13 +58,8 @@ namespace RivalFirms
         [SyncVar] public bool firmABackdoorAlert;
         [SyncVar] public bool firmBBackdoorAlert;
 
-        private float _firmAIntrusionClearAt;
-        private float _firmBIntrusionClearAt;
         private float _firmABackdoorClearAt;
         private float _firmBBackdoorClearAt;
-
-        private uint _firmAActiveHackerNetId;
-        private uint _firmBActiveHackerNetId;
 
         private void Awake()
         {
@@ -107,19 +100,7 @@ namespace RivalFirms
                 ServerSyncSaboteurAudience();
             }
 
-            if (firmAIntrusionAlert && _firmAIntrusionClearAt > 0f && now >= _firmAIntrusionClearAt)
-            {
-                firmAIntrusionAlert = false;
-                _firmAIntrusionClearAt = 0f;
-                _firmAActiveHackerNetId = 0;
-            }
-
-            if (firmBIntrusionAlert && _firmBIntrusionClearAt > 0f && now >= _firmBIntrusionClearAt)
-            {
-                firmBIntrusionAlert = false;
-                _firmBIntrusionClearAt = 0f;
-                _firmBActiveHackerNetId = 0;
-            }
+            ServerSpreadFires();
 
             if (firmABackdoorAlert && _firmABackdoorClearAt > 0f && now >= _firmABackdoorClearAt)
             {
@@ -131,6 +112,94 @@ namespace RivalFirms
             {
                 firmBBackdoorAlert = false;
                 _firmBBackdoorClearAt = 0f;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Fire
+        // ------------------------------------------------------------------
+
+        private readonly Dictionary<FirmId, float> _burningFor = new Dictionary<FirmId, float>();
+        private BreakroomFireInteractable[] _kitchens;
+        private PrinterInteractable[] _printers;
+        private float _nextFireCheck;
+
+        /// <summary>Where something is burning in this firm's office, if anything is.</summary>
+        public Component FireIn(FirmId firm)
+        {
+            _kitchens ??= FindObjectsByType<BreakroomFireInteractable>();
+            _printers ??= FindObjectsByType<PrinterInteractable>();
+            foreach (BreakroomFireInteractable kitchen in _kitchens)
+            {
+                if (kitchen != null && kitchen.ownerFirm == firm && kitchen.isOnFire)
+                {
+                    return kitchen;
+                }
+            }
+
+            foreach (PrinterInteractable printer in _printers)
+            {
+                if (printer != null && printer.ownerFirm == firm && printer.isOnFire)
+                {
+                    return printer;
+                }
+            }
+
+            foreach (BinInteractable bin in BinInteractable.All)
+            {
+                if (bin.ownerFirm == firm && bin.isOnFire)
+                {
+                    return bin;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Every so often a fire nobody puts out takes the nearest computer with it.</summary>
+        [Server]
+        private void ServerSpreadFires()
+        {
+            if (Time.time < _nextFireCheck)
+            {
+                return;
+            }
+
+            _nextFireCheck = Time.time + 1f;
+            bool working = MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.Workday;
+            foreach (FirmId firm in new[] { FirmId.FirmA, FirmId.FirmB })
+            {
+                Component fire = working ? FireIn(firm) : null;
+                if (fire == null)
+                {
+                    _burningFor[firm] = 0f;
+                    continue;
+                }
+
+                _burningFor.TryGetValue(firm, out float seconds);
+                _burningFor[firm] = seconds + 1f;
+                if (seconds + 1f < FireSpreadSeconds)
+                {
+                    continue;
+                }
+
+                _burningFor[firm] = 0f;
+                DeskTerminalInteractable nearest = null;
+                foreach (DeskTerminalInteractable desk in DeskTerminalInteractable.All)
+                {
+                    if (desk.ownerFirm == firm && !desk.isBossTerminal && desk.trouble != DeskTrouble.Burnt
+                        && (nearest == null || (desk.transform.position - fire.transform.position).sqrMagnitude < (nearest.transform.position - fire.transform.position).sqrMagnitude))
+                    {
+                        nearest = desk;
+                    }
+                }
+
+                if (nearest != null)
+                {
+                    nearest.ServerBreak(DeskTrouble.Burnt);
+                    MeetingManager.RecordFail(firm, "The fire spread to a desk. A computer is now a toaster.");
+                    GameplaySfxManager.Instance?.RpcPlayFireAlarm(nearest.transform.position);
+                }
             }
         }
 
@@ -184,12 +253,11 @@ namespace RivalFirms
             };
         }
 
-        /// <summary>On clients these three only know about the local player's own firm.</summary>
-        public bool IsSaboteurAssigned(FirmId firm) => GetSaboteurState(firm).assigned;
+        /// <summary>On clients these two only know about the local player's own firm.</summary>
+        public bool IsSaboteurAssigned(FirmId firm) => GetSaboteurState(firm).netId != 0u;
 
         public uint GetAssignedSaboteurNetId(FirmId firm) => GetSaboteurState(firm).netId;
 
-        public bool IsSaboteurKitClaimed(FirmId firm) => GetSaboteurState(firm).claimed;
 
         [Server]
         private void ServerSetSaboteurState(FirmId firm, SaboteurState state)
@@ -211,7 +279,7 @@ namespace RivalFirms
             {
                 if (conn != null && _sentSaboteurFirm.TryGetValue(conn.connectionId, out FirmId sent) && sent == firm)
                 {
-                    TargetSyncSaboteur(conn, firm, state.assigned, state.netId, state.claimed);
+                    TargetSyncSaboteur(conn, firm, state.netId);
                 }
             }
         }
@@ -231,7 +299,7 @@ namespace RivalFirms
 
                 _sentSaboteurFirm[conn.connectionId] = player.firmId;
                 SaboteurState state = GetSaboteurState(player.firmId);
-                TargetSyncSaboteur(conn, player.firmId, state.assigned, state.netId, state.claimed);
+                TargetSyncSaboteur(conn, player.firmId, state.netId);
             }
         }
 
@@ -242,7 +310,7 @@ namespace RivalFirms
         }
 
         [TargetRpc]
-        private void TargetSyncSaboteur(NetworkConnectionToClient target, FirmId firm, bool assigned, uint saboteurNetId, bool claimed)
+        private void TargetSyncSaboteur(NetworkConnectionToClient target, FirmId firm, uint saboteurNetId)
         {
             // The host already holds the authoritative state for both firms.
             if (isServer)
@@ -250,7 +318,7 @@ namespace RivalFirms
                 return;
             }
 
-            SaboteurState state = new SaboteurState { assigned = assigned, netId = saboteurNetId, claimed = claimed };
+            SaboteurState state = new SaboteurState { netId = saboteurNetId };
             _firmASaboteur = firm == FirmId.FirmA ? state : default;
             _firmBSaboteur = firm == FirmId.FirmB ? state : default;
         }
@@ -319,23 +387,6 @@ namespace RivalFirms
 
             switch (key)
             {
-                case "saboteur_kit":
-                    if (IsSaboteurAssigned(firm))
-                    {
-                        feedback = "Your firm already bought a Saboteur Kit for this day.";
-                        return false;
-                    }
-
-                    if (!MarketManager.Instance.ServerDeductLiquidCash(firm, SaboteurKitCost))
-                    {
-                        feedback = $"Insufficient liquid cash for Saboteur Kit (need ${SaboteurKitCost:N0}).";
-                        return false;
-                    }
-
-                    SetSaboteurAssigned(firm, true);
-                    feedback = $"Purchased Saboteur Kit (${SaboteurKitCost:N0})! Claim it from the Boss Office Locker.";
-                    return true;
-
                 case "firewall":
                     if (HasFirewall(firm))
                     {
@@ -435,15 +486,6 @@ namespace RivalFirms
                 return false;
             }
 
-            if (!IsSaboteurAssigned(boss.firmId))
-            {
-                bool purchased = ServerPurchaseUpgrade(boss, "saboteur_kit", out feedback);
-                if (!purchased)
-                {
-                    return false;
-                }
-            }
-
             SaboteurState assignedState = GetSaboteurState(boss.firmId);
             assignedState.netId = targetNetId;
             ServerSetSaboteurState(boss.firmId, assignedState);
@@ -453,58 +495,28 @@ namespace RivalFirms
                 target.TargetTradeFeedback(
                     target.connectionToClient,
                     true,
-                    "The Boss assigned YOU as today's Saboteur! Claim the kit from the Boss Office Locker!");
+                    "The Boss made YOU the Saboteur! Meet them at the tool closet.");
             }
 
             string targetName = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
-            feedback = $"Assigned {targetName} as today's Saboteur! They can claim the kit from the Boss Office Locker.";
+            feedback = $"Assigned {targetName} as Saboteur! Buy tools from the closet in your office and hand them over.";
             return true;
         }
 
-        /// <summary>The meeting's vote. The firm pays for the kit unless the Boss already bought it.</summary>
+        /// <summary>The meeting's vote.</summary>
         [Server]
-        public bool ServerAssignSaboteurByVote(FirmId firm, NetworkedPlayerController chosen)
+        public void ServerAssignSaboteurByVote(FirmId firm, NetworkedPlayerController chosen)
         {
-            if (chosen == null || chosen.firmId != firm || MarketManager.Instance == null)
-            {
-                return false;
-            }
-
-            if (!IsSaboteurAssigned(firm))
-            {
-                if (!MarketManager.Instance.ServerDeductLiquidCash(firm, SaboteurKitCost))
-                {
-                    return false;
-                }
-
-                SetSaboteurAssigned(firm, true);
-            }
-
-            SaboteurState state = GetSaboteurState(firm);
-            state.netId = chosen.netId;
-            ServerSetSaboteurState(firm, state);
+            ServerSetSaboteurState(firm, new SaboteurState { netId = chosen.netId });
             if (chosen.connectionToClient != null)
             {
-                chosen.TargetTradeFeedback(chosen.connectionToClient, true, "You're tomorrow's Saboteur! Get the kit from the locker in the Boss's office.");
+                chosen.TargetTradeFeedback(chosen.connectionToClient, true, "You're tomorrow's Saboteur! The Boss buys your tools from the closet.");
             }
-
-            return true;
         }
 
+        /// <summary>The job lasts one workday. Called when it ends, before the vote for the next one.</summary>
         [Server]
-        public void ServerMarkSaboteurKitClaimed(FirmId firm, bool claimed)
-        {
-            SaboteurState state = GetSaboteurState(firm);
-            state.claimed = claimed;
-            ServerSetSaboteurState(firm, state);
-        }
-
-        /// <summary>
-        /// The Saboteur Kit is a one-day purchase. Called when a workday ends, so anything bought
-        /// in the Boardroom that follows applies to the next day.
-        /// </summary>
-        [Server]
-        public void ServerExpireSaboteurKits()
+        public void ServerDismissSaboteurs()
         {
             ServerSetSaboteurState(FirmId.FirmA, default);
             ServerSetSaboteurState(FirmId.FirmB, default);
@@ -566,56 +578,17 @@ namespace RivalFirms
             }
         }
 
+        /// <summary>Tells a whole firm that somebody is hacking them, for as long as it lasts.</summary>
         [Server]
-        public void ServerTriggerIntrusionAlert(FirmId victimFirm, uint hackerNetId)
+        public void ServerSetIntrusionAlert(FirmId victim, bool active)
         {
-            float clearAt = Time.time + AlertAutoClearSeconds;
-            if (victimFirm == FirmId.FirmA)
+            if (victim == FirmId.FirmA)
             {
-                firmAIntrusionAlert = true;
-                _firmAActiveHackerNetId = hackerNetId;
-                _firmAIntrusionClearAt = clearAt;
+                firmAIntrusionAlert = active;
             }
-            else if (victimFirm == FirmId.FirmB)
+            else if (victim == FirmId.FirmB)
             {
-                firmBIntrusionAlert = true;
-                _firmBActiveHackerNetId = hackerNetId;
-                _firmBIntrusionClearAt = clearAt;
-            }
-        }
-
-        [Server]
-        public void ServerTraceAndKickHacker(FirmId victimFirm)
-        {
-            uint hackerNetId = victimFirm == FirmId.FirmA
-                ? _firmAActiveHackerNetId
-                : (victimFirm == FirmId.FirmB ? _firmBActiveHackerNetId : 0u);
-
-            if (hackerNetId != 0 && NetworkServer.spawned.TryGetValue(hackerNetId, out NetworkIdentity hackerIdentity) && hackerIdentity != null)
-            {
-                NetworkedPlayerController hacker = hackerIdentity.GetComponent<NetworkedPlayerController>();
-                if (hacker != null && hacker.TryGetComponent(out HackSessionController session))
-                {
-                    session.ServerEndSession();
-                }
-
-                if (hacker != null && hacker.connectionToClient != null)
-                {
-                    hacker.TargetKickedFromHack(hacker.connectionToClient);
-                }
-            }
-
-            if (victimFirm == FirmId.FirmA)
-            {
-                firmAIntrusionAlert = false;
-                _firmAActiveHackerNetId = 0;
-                _firmAIntrusionClearAt = 0f;
-            }
-            else if (victimFirm == FirmId.FirmB)
-            {
-                firmBIntrusionAlert = false;
-                _firmBActiveHackerNetId = 0;
-                _firmBIntrusionClearAt = 0f;
+                firmBIntrusionAlert = active;
             }
         }
 
@@ -631,7 +604,17 @@ namespace RivalFirms
             firmBHasBackdoorAlarm = false;
             firmAHasEspresso = false;
             firmBHasEspresso = false;
-            ServerExpireSaboteurKits();
+            ServerDismissSaboteurs();
+            _burningFor.Clear();
+            foreach (DeskTerminalInteractable desk in DeskTerminalInteractable.All)
+            {
+                desk.trouble = DeskTrouble.None;
+            }
+
+            foreach (BinInteractable bin in BinInteractable.All)
+            {
+                bin.isOnFire = false;
+            }
 
             FirmABadgeLogs.Clear();
             FirmBBadgeLogs.Clear();
@@ -641,12 +624,8 @@ namespace RivalFirms
             firmABackdoorAlert = false;
             firmBBackdoorAlert = false;
 
-            _firmAIntrusionClearAt = 0f;
-            _firmBIntrusionClearAt = 0f;
             _firmABackdoorClearAt = 0f;
             _firmBBackdoorClearAt = 0f;
-            _firmAActiveHackerNetId = 0;
-            _firmBActiveHackerNetId = 0;
         }
 
         private void SetFirewall(FirmId firm, bool value)
@@ -665,13 +644,6 @@ namespace RivalFirms
         {
             if (firm == FirmId.FirmA) firmAHasEspresso = value;
             else if (firm == FirmId.FirmB) firmBHasEspresso = value;
-        }
-
-        private void SetSaboteurAssigned(FirmId firm, bool value)
-        {
-            SaboteurState state = GetSaboteurState(firm);
-            state.assigned = value;
-            ServerSetSaboteurState(firm, state);
         }
     }
 }
