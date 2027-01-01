@@ -465,65 +465,6 @@ namespace RivalFirms
             }
         }
 
-        [Server]
-        public bool ServerAssignSaboteur(NetworkedPlayerController boss, uint targetNetId, out string feedback)
-        {
-            feedback = string.Empty;
-
-            if (boss == null)
-            {
-                feedback = "Invalid requester.";
-                return false;
-            }
-
-            if (boss.firmId != FirmId.FirmA && boss.firmId != FirmId.FirmB)
-            {
-                feedback = $"You must belong to {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} to assign a Saboteur.";
-                return false;
-            }
-
-            if (boss.role != FirmRole.Boss)
-            {
-                feedback = "Only the Boss can assign a Saboteur.";
-                return false;
-            }
-
-            if (!NetworkServer.spawned.TryGetValue(targetNetId, out NetworkIdentity targetIdentity) || targetIdentity == null)
-            {
-                feedback = "Selected employee could not be found.";
-                return false;
-            }
-
-            NetworkedPlayerController target = targetIdentity.GetComponent<NetworkedPlayerController>();
-            if (target == null || target.firmId != boss.firmId)
-            {
-                feedback = "You can only assign an employee in your own firm as Saboteur.";
-                return false;
-            }
-
-            if (target.role == FirmRole.Intern)
-            {
-                feedback = "Interns cannot be assigned as Saboteur.";
-                return false;
-            }
-
-            SaboteurState assignedState = GetSaboteurState(boss.firmId);
-            assignedState.netId = targetNetId;
-            ServerSetSaboteurState(boss.firmId, assignedState);
-
-            if (target.connectionToClient != null)
-            {
-                target.TargetTradeFeedback(
-                    target.connectionToClient,
-                    true,
-                    "The Boss made YOU the Saboteur! Meet them at the tool closet.");
-            }
-
-            string targetName = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
-            feedback = $"Assigned {targetName} as Saboteur! Buy tools from the closet in your office and hand them over.";
-            return true;
-        }
-
         /// <summary>The meeting's vote.</summary>
         [Server]
         public void ServerAssignSaboteurByVote(FirmId firm, NetworkedPlayerController chosen)

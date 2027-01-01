@@ -66,63 +66,6 @@ namespace RivalFirms
             _mayAskAt.Clear();
         }
 
-        [Server]
-        public bool ServerDemotePlayer(NetworkedPlayerController boss, uint targetNetId, out string feedback)
-        {
-            feedback = string.Empty;
-
-            if (boss == null || boss.role != FirmRole.Boss)
-            {
-                feedback = "Only the Firm Boss can demote employees.";
-                return false;
-            }
-
-            if (boss.firmId != FirmId.FirmA && boss.firmId != FirmId.FirmB)
-            {
-                feedback = $"You must belong to {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)}.";
-                return false;
-            }
-
-            if (!TryFindPlayerByNetId(targetNetId, out NetworkedPlayerController target))
-            {
-                feedback = "Target employee not found.";
-                return false;
-            }
-
-            if (target == boss || target.role == FirmRole.Boss)
-            {
-                feedback = "Cannot demote the Firm Boss.";
-                return false;
-            }
-
-            if (target.firmId != boss.firmId)
-            {
-                feedback = "You can only demote employees in your own firm.";
-                return false;
-            }
-
-            if (target.role == FirmRole.Intern)
-            {
-                feedback = $"{target.displayName} is already an Intern.";
-                return false;
-            }
-
-            bool wasLoyal = ServerDemote(target, out bool severanceCharged);
-            string targetLabel = string.IsNullOrWhiteSpace(target.displayName) ? "Employee" : target.displayName;
-            if (wasLoyal)
-            {
-                feedback = severanceCharged
-                    ? $"Demoted {targetLabel} to Intern. They were LOYAL — paid ${LoyalSeveranceCost:N0} severance penalty!"
-                    : $"Demoted {targetLabel} to Intern. They were LOYAL (insufficient liquid cash for ${LoyalSeveranceCost:N0} severance penalty).";
-            }
-            else
-            {
-                feedback = $"Demoted {targetLabel} to Intern. Good instincts — no loyal severance penalty charged!";
-            }
-
-            return true;
-        }
-
         /// <summary>Makes somebody an Intern. Firing a loyal employee costs severance. Returns whether they were loyal.</summary>
         [Server]
         public bool ServerDemote(NetworkedPlayerController target, out bool severanceCharged)

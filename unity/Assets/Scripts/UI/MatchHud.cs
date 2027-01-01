@@ -7,8 +7,7 @@ using UnityEngine.InputSystem;
 namespace RivalFirms
 {
     /// <summary>
-    /// Top-center Match Loop HUD bar, Hostile Takeover alert button,
-    /// Boardroom day-summary overlay, and Match Over scoreboard overlay.
+    /// The bar at the top: both firms' worth, the day and the clock, plus headlines, alarms and the takeover button.
     /// </summary>
     public class MatchHud : MonoBehaviour
     {
@@ -21,60 +20,25 @@ namespace RivalFirms
         }
 
         private const float HostileTakeoverThreshold = 20000f;
-        private const int MaxBoardroomTopTrades = 5;
 
-        public bool IsBoardroomPanelOpen { get; private set; }
-        private int _panelOpenedFrame;
-
-        private readonly List<TradeRecord> _dayTradesBuffer = new List<TradeRecord>(32);
-        private readonly List<NetworkedPlayerController> _sameFirmStaffBuffer = new List<NetworkedPlayerController>(12);
-        private readonly List<NetworkedPlayerController> _rivalInternsBuffer = new List<NetworkedPlayerController>(12);
         private MatchPhase _lastObservedPhase = MatchPhase.Lobby;
-        private Vector2 _boardroomScrollPos;
-        private Vector2 _revealScrollPos;
 
         private bool _stylesInitialized;
-        private Texture2D _barBgTex;
-        private Texture2D _overlayBackdropTex;
-        private Texture2D _panelBgTex;
-        private Texture2D _cardBgTex;
-        private Texture2D _hostBtnTex;
-        private Texture2D _dangerBtnTex;
-        private Texture2D _poachBtnTex;
         private Texture2D _scandalBannerTex;
         private Texture2D _burnerBadgeTex;
         private Texture2D _takeoverBrightTex;
         private Texture2D _takeoverDarkTex;
-        private Texture2D _standupBannerTex;
-        private Texture2D _saboteurBtnTex;
         private Texture2D _controlsHintTex;
-        private Texture2D _revealCardBgTex;
 
-        private GUIStyle _barStyle;
         private GUIStyle _phaseStyle;
-        private GUIStyle _timerStyle;
         private GUIStyle _firmAStyle;
         private GUIStyle _firmBStyle;
         private GUIStyle _roleStyle;
-        private GUIStyle _hostBtnStyle;
-        private GUIStyle _dangerBtnStyle;
-        private GUIStyle _poachBtnStyle;
-        private GUIStyle _saboteurBtnStyle;
         private GUIStyle _scandalBannerStyle;
-        private GUIStyle _standupBannerStyle;
         private GUIStyle _burnerBadgeStyle;
         private GUIStyle _takeoverBrightStyle;
         private GUIStyle _takeoverDarkStyle;
-        private GUIStyle _panelStyle;
-        private GUIStyle _cardStyle;
-        private GUIStyle _overlayTitleStyle;
-        private GUIStyle _overlaySubtitleStyle;
-        private GUIStyle _sectionHeaderStyle;
-        private GUIStyle _bodyStyle;
-        private GUIStyle _noteStyle;
         private GUIStyle _controlsHintStyle;
-        private GUIStyle _revealCardStyle;
-        private GUIStyle _revealHeaderStyle;
 
         private void Awake()
         {
@@ -86,41 +50,6 @@ namespace RivalFirms
             Instance = this;
         }
 
-        public void SetBoardroomPanelOpen(bool open)
-        {
-            if (IsBoardroomPanelOpen == open)
-            {
-                return;
-            }
-
-            IsBoardroomPanelOpen = open;
-            _panelOpenedFrame = Time.frameCount;
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            if (local == null)
-            {
-                return;
-            }
-
-            if (open)
-            {
-                local.SetCursorLocked(false);
-            }
-            else
-            {
-                bool otherModalOpen = NetworkedPlayerController.IsAnyUiModalOpen
-                    || (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
-                    || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen)
-                    || (PoachOfferUI.Instance != null && PoachOfferUI.Instance.IsOpen)
-                    || (BurnerPhoneUI.Instance != null && BurnerPhoneUI.Instance.IsOpen)
-                    || (MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.MatchOver);
-
-                if (!otherModalOpen)
-                {
-                    local.SetCursorLocked(true);
-                }
-            }
-        }
-
         private void OnDestroy()
         {
             if (Instance == this)
@@ -128,21 +57,11 @@ namespace RivalFirms
                 Instance = null;
             }
 
-            DestroyTexture(ref _barBgTex);
-            DestroyTexture(ref _overlayBackdropTex);
-            DestroyTexture(ref _panelBgTex);
-            DestroyTexture(ref _cardBgTex);
-            DestroyTexture(ref _hostBtnTex);
-            DestroyTexture(ref _dangerBtnTex);
-            DestroyTexture(ref _poachBtnTex);
             DestroyTexture(ref _scandalBannerTex);
             DestroyTexture(ref _burnerBadgeTex);
             DestroyTexture(ref _takeoverBrightTex);
             DestroyTexture(ref _takeoverDarkTex);
-            DestroyTexture(ref _standupBannerTex);
-            DestroyTexture(ref _saboteurBtnTex);
             DestroyTexture(ref _controlsHintTex);
-            DestroyTexture(ref _revealCardBgTex);
         }
 
         private void Update()
@@ -153,30 +72,13 @@ namespace RivalFirms
                 return;
             }
 
-            if (IsBoardroomPanelOpen && _panelOpenedFrame != Time.frameCount && Keyboard.current != null
-                && (Keyboard.current.escapeKey.wasPressedThisFrame || Keyboard.current.eKey.wasPressedThisFrame))
-            {
-                SetBoardroomPanelOpen(false);
-            }
-
-            // Unlock cursor automatically when MatchOver starts; auto-close the panel when the day changes under it.
+            // Unlock cursor automatically when MatchOver starts.
             if (match.currentPhase != _lastObservedPhase)
             {
-                MatchPhase previousPhase = _lastObservedPhase;
                 _lastObservedPhase = match.currentPhase;
-
-                if (previousPhase != match.currentPhase && IsBoardroomPanelOpen)
-                {
-                    SetBoardroomPanelOpen(false);
-                }
 
                 if (match.currentPhase == MatchPhase.MatchOver)
                 {
-                    if (IsBoardroomPanelOpen)
-                    {
-                        IsBoardroomPanelOpen = false;
-                    }
-
                     NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
                     if (local != null)
                     {
@@ -224,25 +126,6 @@ namespace RivalFirms
             }
 
             DrawWaitingHint(match);
-
-            bool terminalOpen = (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
-                || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen)
-                || (PoachOfferUI.Instance != null && PoachOfferUI.Instance.IsOpen)
-                || (BurnerPhoneUI.Instance != null && BurnerPhoneUI.Instance.IsOpen);
-            if (terminalOpen)
-            {
-                return;
-            }
-
-            if (match.currentPhase == MatchPhase.Boardroom)
-            {
-                DrawBoardroomStandUpBanner();
-            }
-
-            if (IsBoardroomPanelOpen)
-            {
-                DrawBoardroomOverlay(match);
-            }
         }
 
         private void DrawTopHudBar(MatchLoopManager match)
@@ -397,376 +280,6 @@ namespace RivalFirms
             GUI.Box(hintRect, "[Tab] Controls", _controlsHintStyle);
         }
 
-        private void DrawBoardroomStandUpBanner()
-        {
-            float width = Mathf.Clamp(UiTheme.W * 0.78f, 640f, 940f);
-            float height = 38f;
-            float y = 100f;
-            Rect bannerRect = new Rect((UiTheme.W - width) * 0.5f, y, width, height);
-
-            GUI.Box(bannerRect, GUIContent.none, _standupBannerStyle);
-            GUILayout.BeginArea(new Rect(bannerRect.x + 12f, bannerRect.y + 6f, bannerRect.width - 24f, bannerRect.height - 12f));
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(
-                "DAILY MEETING. Shop and staff files are on the counter by the podium.",
-                _bodyStyle);
-            GUILayout.Space(8f);
-            string toggleLabel = IsBoardroomPanelOpen ? "Close Panel" : "Open Panel";
-            if (GUILayout.Button(toggleLabel, _hostBtnStyle, GUILayout.Width(104f), GUILayout.Height(24f)))
-            {
-                SetBoardroomPanelOpen(!IsBoardroomPanelOpen);
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
-        }
-
-        private void DrawBoardroomOverlay(MatchLoopManager match)
-        {
-            MarketManager market = MarketManager.Instance;
-            float width = Mathf.Clamp(UiTheme.W * 0.70f, 620f, 840f);
-            float height = Mathf.Clamp(UiTheme.H - 160f, 440f, 640f);
-            Rect panelRect = new Rect((UiTheme.W - width) * 0.5f, 146f, width, height);
-
-            GUI.Box(panelRect, GUIContent.none, _panelStyle);
-            GUILayout.BeginArea(new Rect(panelRect.x + 18f, panelRect.y + 14f, panelRect.width - 36f, panelRect.height - 28f));
-
-            GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            GUILayout.Label(match.currentPhase == MatchPhase.Boardroom ? $"DAY {match.currentDay}: CLOSING SUMMARY" : $"DAY {match.currentDay}: STAFF AND SUMMARY", _overlayTitleStyle);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close", _dangerBtnStyle, GUILayout.Width(72f), GUILayout.Height(26f)))
-            {
-                SetBoardroomPanelOpen(false);
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.Label($"{(match.currentPhase == MatchPhase.Boardroom ? "Next workday begins in" : "The day ends in")} {FormatTimer(match.phaseTimeRemaining)}. E or Esc closes this.", _overlaySubtitleStyle);
-            GUILayout.Space(8f);
-
-            _boardroomScrollPos = GUILayout.BeginScrollView(_boardroomScrollPos);
-
-            NetworkedPlayerController reader = NetworkedPlayerController.LocalPlayer;
-            if (reader != null && market != null && reader.firmId != FirmId.None)
-            {
-                DrawFirmDaySummaryCard(FirmNames.GetUpper(reader.firmId), market.GetFirmFinance(reader.firmId), reader.firmId == FirmId.FirmA ? new Color(0.55f, 0.70f, 1f) : new Color(1f, 0.55f, 0.55f));
-            }
-
-            GUILayout.Space(10f);
-
-            // Top Trades of the Day
-            GUILayout.Label($"TOP TRADES OF DAY {match.currentDay}", _sectionHeaderStyle);
-            GUILayout.BeginVertical(_cardStyle);
-            PopulateTopTradesForDay(market, match.currentDay);
-            if (_dayTradesBuffer.Count == 0)
-            {
-                GUILayout.Label("No trades were executed today.", _bodyStyle);
-            }
-            else
-            {
-                int count = Mathf.Min(MaxBoardroomTopTrades, _dayTradesBuffer.Count);
-                for (int i = 0; i < count; i++)
-                {
-                    TradeRecord t = _dayTradesBuffer[i];
-                    string firmTag = t.firmId == FirmId.None ? "Firm" : FirmNames.Get(t.firmId);
-                    string action = t.Verb;
-                    string mega = t.isMegaBet ? " [MEGA]" : string.Empty;
-                    GUILayout.Label(
-                        $"{i + 1}. [{firmTag}] {t.playerName} — {action} {t.ticker} ${t.dollarAmount:N0}{mega}",
-                        _bodyStyle);
-                }
-            }
-            GUILayout.EndVertical();
-
-            GUILayout.Space(10f);
-            DrawBoardroomEvidencePhotosSection();
-
-            GUILayout.Space(10f);
-            DrawBoardroomHrAndPoachingSection();
-
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
-        }
-
-        private void DrawBoardroomHrAndPoachingSection()
-        {
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            if (local == null || local.role != FirmRole.Boss || (local.firmId != FirmId.FirmA && local.firmId != FirmId.FirmB))
-            {
-                return;
-            }
-
-            PopulateHrAndPoachingLists(local);
-
-            GUILayout.Label("HR & POACHING (BOSS CONTROLS)", _sectionHeaderStyle);
-            GUILayout.BeginVertical(_cardStyle);
-
-            GUILayout.Label("Your Firm Staff (Demoting a loyal employee incurs a $3,000 severance penalty):", _noteStyle);
-            GUILayout.Space(4f);
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"{local.displayName}  (Boss — You)", _bodyStyle);
-            GUILayout.EndHorizontal();
-            GUILayout.Space(4f);
-
-            if (_sameFirmStaffBuffer.Count == 0)
-            {
-                GUILayout.Label("No other employees currently in your firm.", _bodyStyle);
-            }
-            else
-            {
-                for (int i = 0; i < _sameFirmStaffBuffer.Count; i++)
-                {
-                    NetworkedPlayerController staff = _sameFirmStaffBuffer[i];
-                    if (staff == null)
-                    {
-                        continue;
-                    }
-
-                    GUILayout.BeginHorizontal();
-                    GUILayout.Label($"{staff.displayName}  ({FormatRoleLabel(staff.role)})", _bodyStyle);
-                    GUILayout.FlexibleSpace();
-
-                    if (staff.role == FirmRole.Intern)
-                    {
-                        if (GUILayout.Button("Reinstate", _hostBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
-                        {
-                            local.CmdReinstatePlayer(staff.netId);
-                        }
-                    }
-                    else
-                    {
-                        FirmSystemsManager systems = FirmSystemsManager.Instance;
-                        bool isAssignedSaboteur = systems != null && systems.GetAssignedSaboteurNetId(local.firmId) == staff.netId;
-                        string saboteurLabel = isAssignedSaboteur ? "Saboteur" : "Make Saboteur";
-
-                        bool prevEnabled = GUI.enabled;
-                        GUI.enabled = !isAssignedSaboteur;
-                        if (GUILayout.Button(saboteurLabel, _saboteurBtnStyle, GUILayout.Width(156f), GUILayout.Height(24f)))
-                        {
-                            local.CmdAssignSaboteur(staff.netId);
-                        }
-                        GUI.enabled = prevEnabled;
-
-                        GUILayout.Space(6f);
-
-                        if (GUILayout.Button("Demote", _dangerBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
-                        {
-                            local.CmdDemotePlayer(staff.netId);
-                        }
-                    }
-
-                    GUILayout.EndHorizontal();
-                    GUILayout.Space(3f);
-                }
-            }
-
-            GUILayout.Space(8f);
-            GUILayout.Label("Opposing Firm Interns (Poaching Pool):", _noteStyle);
-            GUILayout.Space(4f);
-
-            if (_rivalInternsBuffer.Count == 0)
-            {
-                GUILayout.Label("No opposing firm Interns available to poach right now.", _bodyStyle);
-            }
-            else
-            {
-                for (int i = 0; i < _rivalInternsBuffer.Count; i++)
-                {
-                    NetworkedPlayerController intern = _rivalInternsBuffer[i];
-                    if (intern == null)
-                    {
-                        continue;
-                    }
-
-                    GUILayout.BeginHorizontal();
-                    string rivalTag = FirmNames.Get(intern.firmId);
-                    GUILayout.Label($"[{rivalTag}] {intern.displayName}  (Intern)", _bodyStyle);
-                    GUILayout.FlexibleSpace();
-                    if (GUILayout.Button("Poach", _poachBtnStyle, GUILayout.Width(100f), GUILayout.Height(24f)))
-                    {
-                        local.CmdSendPoachOffer(intern.netId);
-                    }
-                    GUILayout.EndHorizontal();
-                    GUILayout.Space(3f);
-                }
-            }
-
-            GUILayout.EndVertical();
-        }
-
-        private void PopulateHrAndPoachingLists(NetworkedPlayerController localBoss)
-        {
-            _sameFirmStaffBuffer.Clear();
-            _rivalInternsBuffer.Clear();
-
-            NetworkedPlayerController[] allPlayers = FindObjectsByType<NetworkedPlayerController>();
-            for (int i = 0; i < allPlayers.Length; i++)
-            {
-                NetworkedPlayerController candidate = allPlayers[i];
-                if (candidate == null || candidate == localBoss)
-                {
-                    continue;
-                }
-
-                if (candidate.firmId == localBoss.firmId)
-                {
-                    if (candidate.role != FirmRole.Boss)
-                    {
-                        _sameFirmStaffBuffer.Add(candidate);
-                    }
-                }
-                else if ((candidate.firmId == FirmId.FirmA || candidate.firmId == FirmId.FirmB)
-                    && candidate.role == FirmRole.Intern)
-                {
-                    _rivalInternsBuffer.Add(candidate);
-                }
-            }
-        }
-
-        private void DrawBoardroomEvidencePhotosSection()
-        {
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            EvidencePhotoManager evidence = EvidencePhotoManager.Instance;
-            if (local == null || evidence == null || (local.firmId != FirmId.FirmA && local.firmId != FirmId.FirmB))
-            {
-                return;
-            }
-
-            bool isBoss = local.role == FirmRole.Boss;
-            int firmPhotoCount = 0;
-            int unsubmittedCount = 0;
-
-            for (int i = 0; i < evidence.Photos.Count; i++)
-            {
-                EvidencePhoto p = evidence.Photos[i];
-                if (p.ownerFirm != local.firmId)
-                {
-                    continue;
-                }
-
-                firmPhotoCount++;
-                if (!p.isSubmittedToBoss)
-                {
-                    unsubmittedCount++;
-                }
-            }
-
-            GUILayout.Label("EVIDENCE PHOTOS (SPY CAMERA STAND-UP)", _sectionHeaderStyle);
-            GUILayout.BeginVertical(_cardStyle);
-
-            if (!isBoss && unsubmittedCount > 0)
-            {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label($"You have {unsubmittedCount} unsubmitted evidence photo(s) ready for your Boss.", _bodyStyle);
-                GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Hand Photos to Boss", _hostBtnStyle, GUILayout.Width(168f), GUILayout.Height(26f)))
-                {
-                    if (local.TryGetComponent(out EvidenceCameraController camController))
-                    {
-                        camController.CmdSubmitEvidencePhotos();
-                    }
-                }
-                GUILayout.EndHorizontal();
-                GUILayout.Space(6f);
-            }
-
-            if (firmPhotoCount == 0)
-            {
-                GUILayout.Label("No Spy Camera photos captured by your firm yet. The Boss can buy a camera from the tool closet.", _noteStyle);
-            }
-            else
-            {
-                for (int i = evidence.Photos.Count - 1; i >= 0; i--)
-                {
-                    EvidencePhoto photo = evidence.Photos[i];
-                    if (photo.ownerFirm != local.firmId)
-                    {
-                        continue;
-                    }
-
-                    GUILayout.BeginHorizontal(_cardStyle);
-
-                    Texture2D thumb = evidence.GetLocalThumbnail(photo.photoId);
-                    if (thumb != null)
-                    {
-                        GUILayout.Label(thumb, GUILayout.Width(80f), GUILayout.Height(50f));
-                        GUILayout.Space(8f);
-                    }
-
-                    GUILayout.BeginVertical();
-                    string verdictTag = photo.isGuiltyEvidence ? "[GUILTY EVIDENCE]" : "[NO CRIME VISIBLE]";
-                    string statusTag = photo.isPresentedInBoardroom
-                        ? "PRESENTED"
-                        : (photo.isSubmittedToBoss ? "SUBMITTED TO BOSS" : "UNSUBMITTED");
-                    GUILayout.Label($"Day {photo.dayTaken} · Suspect: {photo.suspectName}  {verdictTag}  ({statusTag})", _bodyStyle);
-                    GUILayout.Label($"Captured by {photo.photographerName} — {photo.offenseSummary}", _noteStyle);
-                    GUILayout.EndVertical();
-
-                    GUILayout.FlexibleSpace();
-
-                    if (EvidencePhotoManager.MayShow(photo, local))
-                    {
-                        string btnLabel = photo.isGuiltyEvidence ? "SHOW ON THE TV" : "Show on the TV";
-                        GUIStyle btnStyle = photo.isGuiltyEvidence ? _dangerBtnStyle : _hostBtnStyle;
-                        if (GUILayout.Button(btnLabel, btnStyle, GUILayout.Width(240f), GUILayout.Height(30f)))
-                        {
-                            local.CmdPresentEvidencePhoto(photo.photoId);
-                        }
-                    }
-
-                    GUILayout.EndHorizontal();
-                    GUILayout.Space(4f);
-                }
-            }
-
-            GUILayout.EndVertical();
-        }
-
-        private void DrawFirmDaySummaryCard(string title, FirmFinanceState finance, Color accentColor)
-        {
-            float dayDelta = finance.netWorth - finance.dayStartNetWorth;
-            string deltaSign = dayDelta >= 0f ? "+" : "-";
-            Color deltaColor = dayDelta >= 0f
-                ? new Color(0.32f, 0.90f, 0.48f, 1f)
-                : new Color(1f, 0.38f, 0.38f, 1f);
-
-            GUILayout.BeginVertical(_cardStyle);
-
-            Color prevHeader = _sectionHeaderStyle.normal.textColor;
-            _sectionHeaderStyle.normal.textColor = accentColor;
-            GUILayout.Label(title, _sectionHeaderStyle);
-            _sectionHeaderStyle.normal.textColor = prevHeader;
-
-            GUILayout.Label($"Net Worth: ${finance.netWorth:N0}", _bodyStyle);
-            GUILayout.Label($"Cash: {MarketManager.Money(finance.liquidCash)}", _bodyStyle);
-
-            Color prevBody = _bodyStyle.normal.textColor;
-            _bodyStyle.normal.textColor = deltaColor;
-            GUILayout.Label($"Day P/L: {deltaSign}${Mathf.Abs(dayDelta):N0}", _bodyStyle);
-            _bodyStyle.normal.textColor = prevBody;
-
-            GUILayout.EndVertical();
-        }
-
-        private void PopulateTopTradesForDay(MarketManager market, int dayNumber)
-        {
-            _dayTradesBuffer.Clear();
-            if (market == null || market.TradeLog == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < market.TradeLog.Count; i++)
-            {
-                TradeRecord record = market.TradeLog[i];
-                if (record.dayNumber == dayNumber && NetworkedPlayerController.LocalPlayer != null && record.firmId == NetworkedPlayerController.LocalPlayer.firmId)
-                {
-                    _dayTradesBuffer.Add(record);
-                }
-            }
-
-            _dayTradesBuffer.Sort((a, b) => b.dollarAmount.CompareTo(a.dollarAmount));
-        }
-
         private static bool CanExecuteHostileTakeover(
             MatchLoopManager match,
             MarketManager market,
@@ -808,17 +321,6 @@ namespace RivalFirms
             };
         }
 
-        private static string FormatWinReason(WinReason reason)
-        {
-            return reason switch
-            {
-                WinReason.ClosingBell => "Closing Bell (Highest Net Worth)",
-                WinReason.HostileTakeover => "Hostile Takeover",
-                WinReason.Bankruptcy => "Rival Bankruptcy",
-                _ => "Fiscal Quarter Complete"
-            };
-        }
-
         private static string FormatTimer(float seconds)
         {
             int clamped = Mathf.Max(0, Mathf.CeilToInt(seconds));
@@ -834,24 +336,11 @@ namespace RivalFirms
                 return;
             }
 
-            _barBgTex = MakeSolidTexture(new Color(0.08f, 0.10f, 0.14f, 0.90f));
-            _overlayBackdropTex = MakeSolidTexture(new Color(0.02f, 0.03f, 0.05f, 0.72f));
-            _panelBgTex = MakeSolidTexture(new Color(0.09f, 0.11f, 0.15f, 0.96f));
-            _cardBgTex = MakeSolidTexture(new Color(0.14f, 0.17f, 0.22f, 1f));
-            _hostBtnTex = MakeSolidTexture(new Color(0.20f, 0.45f, 0.75f, 1f));
-            _dangerBtnTex = MakeSolidTexture(new Color(0.70f, 0.18f, 0.18f, 1f));
-            _poachBtnTex = MakeSolidTexture(new Color(0.52f, 0.24f, 0.68f, 1f));
             _scandalBannerTex = MakeSolidTexture(new Color(0.74f, 0.10f, 0.10f, 0.96f));
             _burnerBadgeTex = MakeSolidTexture(new Color(0.14f, 0.12f, 0.22f, 0.90f));
             _takeoverBrightTex = MakeSolidTexture(new Color(0.88f, 0.18f, 0.12f, 1f));
             _takeoverDarkTex = MakeSolidTexture(new Color(0.55f, 0.10f, 0.08f, 1f));
-            _standupBannerTex = MakeSolidTexture(new Color(0.11f, 0.16f, 0.24f, 0.94f));
-            _saboteurBtnTex = MakeSolidTexture(new Color(0.76f, 0.44f, 0.10f, 1f));
             _controlsHintTex = MakeSolidTexture(new Color(0.08f, 0.10f, 0.14f, 0.86f));
-            _revealCardBgTex = MakeSolidTexture(new Color(0.22f, 0.15f, 0.08f, 0.96f));
-
-            _barStyle = new GUIStyle(GUI.skin.box);
-            _barStyle.normal.background = _barBgTex;
 
             _phaseStyle = new GUIStyle(GUI.skin.label)
             {
@@ -860,14 +349,6 @@ namespace RivalFirms
             };
             _phaseStyle.normal.textColor = Color.white;
             UiTheme.ApplyDisplayFont(_phaseStyle);
-
-            _timerStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 15,
-                fontStyle = FontStyle.Bold
-            };
-            _timerStyle.normal.textColor = new Color(0.98f, 0.86f, 0.36f, 1f);
-            UiTheme.ApplyMonoFont(_timerStyle);
 
             _firmAStyle = new GUIStyle(GUI.skin.label)
             {
@@ -893,14 +374,6 @@ namespace RivalFirms
             };
             _roleStyle.normal.textColor = new Color(0.88f, 0.92f, 0.96f, 1f);
 
-            _hostBtnStyle = CreateButtonStyle(_hostBtnTex, 12, FontStyle.Bold);
-            _dangerBtnStyle = CreateButtonStyle(_dangerBtnTex, 12, FontStyle.Bold);
-            _poachBtnStyle = CreateButtonStyle(_poachBtnTex, 12, FontStyle.Bold);
-            _saboteurBtnStyle = CreateButtonStyle(_saboteurBtnTex, 12, FontStyle.Bold);
-
-            _standupBannerStyle = new GUIStyle(GUI.skin.box);
-            _standupBannerStyle.normal.background = _standupBannerTex;
-
             _scandalBannerStyle = new GUIStyle(GUI.skin.box)
             {
                 fontSize = 18,
@@ -923,55 +396,6 @@ namespace RivalFirms
             _takeoverBrightStyle = CreateButtonStyle(_takeoverBrightTex, 14, FontStyle.Bold);
             _takeoverDarkStyle = CreateButtonStyle(_takeoverDarkTex, 14, FontStyle.Bold);
 
-            _panelStyle = new GUIStyle(GUI.skin.box);
-            _panelStyle.normal.background = _panelBgTex;
-
-            _cardStyle = new GUIStyle(GUI.skin.box)
-            {
-                padding = new RectOffset(12, 12, 10, 10)
-            };
-            _cardStyle.normal.background = _cardBgTex;
-
-            _overlayTitleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 24,
-                fontStyle = FontStyle.Normal,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _overlayTitleStyle.normal.textColor = Color.white;
-            UiTheme.ApplyDisplayFont(_overlayTitleStyle);
-
-            _overlaySubtitleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 13,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _overlaySubtitleStyle.normal.textColor = new Color(0.78f, 0.84f, 0.92f, 1f);
-
-            _sectionHeaderStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 15,
-                fontStyle = FontStyle.Normal
-            };
-            _sectionHeaderStyle.normal.textColor = new Color(0.90f, 0.93f, 0.98f, 1f);
-            UiTheme.ApplyDisplayFont(_sectionHeaderStyle);
-
-            _bodyStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 13,
-                wordWrap = true
-            };
-            _bodyStyle.normal.textColor = new Color(0.92f, 0.94f, 0.97f, 1f);
-
-            _noteStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 11,
-                fontStyle = FontStyle.Italic,
-                alignment = TextAnchor.MiddleCenter,
-                wordWrap = true
-            };
-            _noteStyle.normal.textColor = new Color(0.72f, 0.78f, 0.86f, 1f);
-
             _controlsHintStyle = new GUIStyle(GUI.skin.box)
             {
                 fontSize = 11,
@@ -980,21 +404,6 @@ namespace RivalFirms
             };
             _controlsHintStyle.normal.background = _controlsHintTex;
             _controlsHintStyle.normal.textColor = new Color(0.86f, 0.90f, 0.96f, 1f);
-
-            _revealCardStyle = new GUIStyle(GUI.skin.box)
-            {
-                padding = new RectOffset(14, 14, 10, 10)
-            };
-            _revealCardStyle.normal.background = _revealCardBgTex;
-
-            _revealHeaderStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 17,
-                fontStyle = FontStyle.Normal,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _revealHeaderStyle.normal.textColor = new Color(1f, 0.84f, 0.32f, 1f);
-            UiTheme.ApplyDisplayFont(_revealHeaderStyle);
 
             _stylesInitialized = true;
         }

@@ -41,7 +41,7 @@ namespace RivalFirms
 
         private static bool Visible(NetworkedPlayerController local)
         {
-            return local != null && !VictoryStage.IsShowing && !RoleIntro.IsShowing && !PhotoGallery.IsOpen && !(MatchHud.Instance != null && MatchHud.Instance.IsBoardroomPanelOpen) && NetworkedPlayerController.FilmCamera == null && !local.IsSeatedLocally;
+            return local != null && !VictoryStage.IsShowing && !RoleIntro.IsShowing && !PhotoGallery.IsOpen && NetworkedPlayerController.FilmCamera == null && !local.IsSeatedLocally;
         }
 
         private void Update()

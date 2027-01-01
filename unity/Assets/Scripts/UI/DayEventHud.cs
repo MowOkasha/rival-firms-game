@@ -23,7 +23,7 @@ namespace RivalFirms
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
             MatchLoopManager match = MatchLoopManager.Instance;
             DayEvent today = DayEventManager.Today;
-            if (local == null || match == null || match.currentPhase != MatchPhase.Workday || today == DayEvent.None || RoleIntro.IsShowing || (MatchHud.Instance != null && MatchHud.Instance.IsBoardroomPanelOpen)
+            if (local == null || match == null || match.currentPhase != MatchPhase.Workday || today == DayEvent.None || RoleIntro.IsShowing
                 || (Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout))
             {
                 return;

@@ -287,11 +287,6 @@ namespace RivalFirms
                 return true;
             }
 
-            if (MatchHud.Instance != null && MatchHud.Instance.IsBoardroomPanelOpen)
-            {
-                return true;
-            }
-
             return false;
         }
 

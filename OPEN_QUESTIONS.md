@@ -80,7 +80,7 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Question:** Should the vote decide the Saboteur, or only advise the Boss?
 - **Context / Doc Reference:** `docs/02-core-loop.md`, `docs/03-roles-and-abilities.md` (the Boss assigns the Saboteur).
 - **Proposed Default:** The vote decides and the firm pays the $5,000 by itself. The Boss's vote counts twice and settles ties, and the Boss can still change the pick in the staff panel afterwards.
-- **Owner Decision:** Still decides, but it's free now. The Boss can change the pick.
+- **Owner Decision:** The vote decides, it's free, and the Boss can't change it afterwards. The staff panel is gone (0.16.0).
 
 ### [Q-008] Daily Task Pay
 - **Status:** Open

@@ -24,9 +24,10 @@ namespace RivalFirms.Editor
         private static void BuildProps()
         {
             Transform holder = Child(_root, "Props");
-            foreach (Transform old in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).Where(t => t.GetComponent<SaboteurLockerInteractable>() != null || t.name == "CSN_SaboteurLocker" || t.name == "JMK_SaboteurLocker").ToArray())
+            foreach (Transform old in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).Where(t => t.name.StartsWith("SaboteurKitLocker", System.StringComparison.Ordinal) || t.name == "Label_SaboteurLocker" || t.name == "CSN_SaboteurLocker" || t.name == "JMK_SaboteurLocker").ToArray())
             {
-                old.gameObject.SetActive(false);
+                // Deleted, not hidden: a game that starts switches every networked object back on.
+                Object.DestroyImmediate(old.gameObject);
             }
 
             foreach (int s in new[] { -1, 1 })

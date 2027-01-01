@@ -4,11 +4,11 @@
 
 ## 1. Demotion, Redemption & The Poaching Pool
 
-Instead of instant elimination (no boring dead spectator screens), "firing" an employee demotes them to **Probation / Intern**.
+Instead of instant elimination (no boring dead spectator screens), "firing" an employee demotes them to **Probation / Intern**. Only the **mole vote** in the meeting can do that.
 
 - **Demoted State:** Loses trading terminal access and salary; carries a broom/flashlight.
-- **Path A — Earn Back Trust (Redemption):** Patrol the office, catch a rival Saboteur, extinguish a fire, repair a cut breaker, or **rescue a bonked colleague** to earn **Reinstatement**.
-- **Path B — Poaching & "Double-Double Agents":** During the Boardroom phase (or secretly at STARDOLLARS COFFEE in the lobby), the **Rival Boss** can offer to **Poach** a demoted player onto their firm. The Intern can also walk up to the rival Boss and **ask**, and the Boss hires or refuses.
+- **Path A — Earn Back Trust (Redemption):** Patrol the office, catch a rival Saboteur, extinguish a fire, repair a cut breaker, or **rescue a bonked colleague** to earn **Reinstatement**. The Boss can also walk up and give the job back.
+- **Path B — Poaching & "Double-Double Agents":** Face to face in the lobby or at STARDOLLARS COFFEE, the **Rival Boss** can offer to **Poach** a demoted player onto their firm. The Intern can also walk up to the rival Boss and **ask**, and the Boss hires or refuses.
   - Somebody who changes firms works for the new one. Going back to spy for the old firm is a second talk, with the **old Boss**, who can agree or refuse:
     - **Defect for Real:** Stay with Firm B, out of revenge against their old Boss.
     - **Deep Cover ("Double-Double Agent"):** With the old Boss's yes, stay in Firm B's office pretending to defect, while staying loyal to Firm A to sabotage Firm B from the inside.
@@ -22,8 +22,8 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
 - **Win Conditions:**
   - **Closing Bell:** Highest Net Worth after **Day 4** wins.
   - **Hostile Takeover (Early Knockout):** If a rival firm drops below `\$20k` and you have enough liquid cash to buy their remaining value outright, the match ends immediately.
-- **4 Starter Boardroom Purchases:**
-  1. **Saboteur Kit (`\$5k`)** — Boss assigns one Analyst as the Saboteur for the day (risks arming the Double Agent!). It is collected from the Boss Office locker and **expires when the workday ends**. One bought in the Boardroom is for the next day.
+- **Shop and Saboteur:**
+  1. **Saboteur (free)** — Voted for in the meeting, for the next workday only. The Boss buys their tools one by one from the closet in the Boss's office.
   2. **Firewall Upgrade (`\$4k`)** — Slows rival Hacker progress bar and triggers Intrusion Alerts faster.
   3. **Backdoor Alarm (`\$3k`)** — Pings the IT Room whenever the Maintenance Corridor backdoor opens.
   4. **Premium Espresso (`\$2k`)** — Breakroom coffee gives a movement and work speed buff (until a Saboteur spikes it!).

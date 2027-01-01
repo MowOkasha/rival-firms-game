@@ -82,14 +82,11 @@ namespace RivalFirms.Editor
             tv.ownerFirm = firm;
             tv.glass = glass;
 
-            // The staff files lie on the shop counter. The TV itself is only for looking at.
+            // The old screen behind the TV. Nothing opens from it any more, and a hidden one would come back when a game starts.
             Transform panel = FindRootChild("StepAConferenceRooms", $"{firm}_ConferenceRoom").Find("BoardroomStrategyScreen_" + firm);
-            if (panel.TryGetComponent(out BoxCollider touch))
+            if (panel != null)
             {
-                touch.center = panel.InverseTransformPoint(ShopSpot(x, 3) + Vector3.up * 0.32f);
-                Vector3 scale = panel.lossyScale;
-                touch.size = new Vector3(0.56f / scale.x, 0.66f / scale.y, 0.66f / scale.z);
-                EditorUtility.SetDirty(touch);
+                Object.DestroyImmediate(panel.gameObject);
             }
 
             // A little light from the picture.
@@ -105,7 +102,6 @@ namespace RivalFirms.Editor
         {
             foreach (Transform t in room.GetComponentsInChildren<Transform>(true))
             {
-                // The screen object itself stays: it is what players press E on.
                 if (t.name == "Furniture" || t.name == "ScreenDisplay" || t.name == "ScreenTextMesh" || t.name.StartsWith("BoardroomScreen_Frame", System.StringComparison.Ordinal))
                 {
                     t.gameObject.SetActive(false);

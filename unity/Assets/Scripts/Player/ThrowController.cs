@@ -108,6 +108,12 @@ namespace RivalFirms
             return true;
         }
 
+        /// <summary>What a bot throws goes past its own teammates.</summary>
+        private bool FliesPast(Collider thing)
+        {
+            return _player.isBot && thing.GetComponentInParent<NetworkedPlayerController>() is NetworkedPlayerController mate && mate.firmId == _player.firmId;
+        }
+
         private IEnumerator ServerFly(ItemType item, Vector3 position, Vector3 velocity)
         {
             float time = 0f;
@@ -126,7 +132,7 @@ namespace RivalFirms
                     int nearest = -1;
                     for (int i = 0; i < count; i++)
                     {
-                        if (!hits[i].transform.IsChildOf(transform) && (nearest < 0 || hits[i].distance < hits[nearest].distance))
+                        if (!hits[i].transform.IsChildOf(transform) && !FliesPast(hits[i].collider) && (nearest < 0 || hits[i].distance < hits[nearest].distance))
                         {
                             nearest = i;
                         }

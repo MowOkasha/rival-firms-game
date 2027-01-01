@@ -215,7 +215,8 @@ namespace RivalFirms
                 }
 
                 NetworkedPlayerController candidate = hit.collider.GetComponentInParent<NetworkedPlayerController>();
-                if (candidate == null || candidate == _playerController)
+                // A bot's hand never lands on its own team, even if somebody steps in the way.
+                if (candidate == null || candidate == _playerController || (_playerController.isBot && candidate.firmId == _playerController.firmId))
                 {
                     continue;
                 }

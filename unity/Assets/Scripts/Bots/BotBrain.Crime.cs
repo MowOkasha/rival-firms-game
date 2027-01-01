@@ -20,8 +20,6 @@ namespace RivalFirms
         private float _nextAlarm;
         private bool _darkNoticed;
         private bool _fireNoticed;
-        private int _slapsInARow;
-        private float _slapWindow;
 
         private bool Hot => Now < _heatUntil;
 
@@ -93,6 +91,11 @@ namespace RivalFirms
                 () => DuringWork && DayEventManager.Is(DayEvent.SlapDay) && Job != FirmRole.Boss && Hand != ItemType.BonkMallet && CloseVictim() != null ? 55f : 0f,
                 () => Slap(CloseVictim), 8f, () => CloseVictim()?.Position);
 
+            Add("Look for a fight", ActionKind.Fight,
+                () => DuringWork && Job != FirmRole.Boss && Match.phaseTimeRemaining > 20f && CloseVictim() == null
+                    && (DayEventManager.Is(DayEvent.SlapDay) || (DayEventManager.Is(DayEvent.Dodgeball) && Hand == ItemType.Wrench)) ? 44f : 0f,
+                LookForAFight, 24f);
+
             Add("Play dodgeball", ActionKind.Fight,
                 () => DuringWork && DayEventManager.Is(DayEvent.Dodgeball) && Hand == ItemType.Wrench && CloseVictim() != null ? 58f : 0f,
                 () => ThrowAt(CloseVictim()?.Who), 4f);
@@ -136,10 +139,6 @@ namespace RivalFirms
             Add("Slap an intruder", ActionKind.Fight,
                 () => DuringWork && Job == FirmRole.Boss && SlapTarget() != null ? 90f : 0f,
                 () => Slap(SlapTarget), 2f, () => SlapTarget()?.Position);
-
-            Add("Motivate someone", ActionKind.Fight,
-                () => DuringWork && Job == FirmRole.Boss && !SlappedEnough && MotivationTarget() != null ? 30f + (WantsTask(TaskId.SlapSomeone) ? 16f : 0f) : 0f,
-                () => Slap(MotivationTarget), 28f, () => MotivationTarget()?.Position);
 
             Add("Throw something at the intruder", ActionKind.Fight,
                 () => DuringWork && ThrownBest(Hand) && IntruderInView() != null ? 62f : 0f,
@@ -185,7 +184,6 @@ namespace RivalFirms
             _enteredAt = -1f;
             _gearSpent = false;
             _nextTool = Now + Random.Range(8f, 25f);
-            _slapsInARow = 0;
         }
 
         /// <summary>Called by the game when this bot does something, so it can judge whether it was seen.</summary>
@@ -451,10 +449,13 @@ namespace RivalFirms
             }
         }
 
-        /// <summary>Anybody at all, as long as they're near and standing.</summary>
+        /// <summary>Bots never hit their own team, whatever day it is and whoever they suspect.</summary>
+        private bool IsFoe(Sighting s) => s.Who != null && s.Who.firmId != Mine;
+
+        /// <summary>The nearest rival who is still standing.</summary>
         private Sighting CloseVictim()
         {
-            return Senses.Visible.Where(s => !s.Down && (s.Position - Body.Position).sqrMagnitude < 50f).OrderBy(s => (s.Position - Body.Position).sqrMagnitude).FirstOrDefault();
+            return Senses.Visible.Where(s => IsFoe(s) && !s.Down && (s.Position - Body.Position).sqrMagnitude < 50f).OrderBy(s => (s.Position - Body.Position).sqrMagnitude).FirstOrDefault();
         }
 
         /// <summary>Bonk Day: run at the nearest rival, swing, back off, again. Good ones hesitate less and miss less.</summary>
@@ -536,6 +537,23 @@ namespace RivalFirms
                 _hideVictim = Random.value < 0.6f;
                 _nextDirty = Mathf.Min(_nextDirty, Now);
                 _bag.ServerForceDropVisibleHand(transform.forward);
+            }
+        }
+
+        /// <summary>The lobby is the one place both firms can get to, so that is where they meet.</summary>
+        private IEnumerator LookForAFight()
+        {
+            if (BotNav.RandomSpot(new Vector3(0f, 0f, Random.Range(-4f, 3f)), 3.5f, out Vector3 spot))
+            {
+                yield return Body.GoTo(spot, 0.8f, hurry: true);
+            }
+
+            _ok = Body.Arrived;
+            yield return Body.Face(new Vector3(Theirs == FirmId.FirmA ? -7f : 7f, 1.4f, -2f));
+            float end = Now + 9f;
+            while (CloseVictim() == null && Now < end)
+            {
+                yield return 0.3f;
             }
         }
 
@@ -695,24 +713,15 @@ namespace RivalFirms
         // Catching people
         // ------------------------------------------------------------------
 
-        private Sighting IntruderInView() => Senses.Visible.Where(s => Senses.IsIntruder(s) && !s.Down).OrderBy(s => (s.Position - Body.Position).sqrMagnitude).FirstOrDefault();
+        private Sighting IntruderInView() => Senses.Visible.Where(s => IsFoe(s) && Senses.IsIntruder(s) && !s.Down).OrderBy(s => (s.Position - Body.Position).sqrMagnitude).FirstOrDefault();
 
-        /// <summary>Anybody wrong in the office, or a colleague holding something they shouldn't.</summary>
+        /// <summary>A rival who has no business being here.</summary>
         private Sighting SlapTarget()
         {
             return Senses.Recent(6f)
-                .Where(s => !s.Down && !(IsMole && s.Firm != Mine))
-                .Where(s => Senses.IsIntruder(s) || (s.InView && s.Firm == Mine && BotSenses.IsContraband(s.Holding) && Systems.GetAssignedSaboteurNetId(Mine) != s.Who.netId))
+                .Where(s => IsFoe(s) && !s.Down && !IsMole && Senses.IsIntruder(s))
                 .OrderBy(s => (s.Position - Body.Position).sqrMagnitude)
                 .FirstOrDefault();
-        }
-
-        private bool SlappedEnough => _slapsInARow >= 2 && Now < _slapWindow;
-
-        private Sighting MotivationTarget()
-        {
-            return Senses.Visible.Where(s => s.Firm == Mine && !s.Down && s.Who.role != FirmRole.Boss && (s.Position - Body.Position).sqrMagnitude < 50f)
-                .OrderByDescending(s => s.Who.isBot).ThenBy(s => (s.Position - Body.Position).sqrMagnitude).FirstOrDefault();
         }
 
         private IEnumerator Slap(System.Func<Sighting> pick)
@@ -741,13 +750,6 @@ namespace RivalFirms
             yield return 0.12f;
             GetComponent<PlayerProceduralAnimator>()?.TriggerActionSwing();
             GetComponent<SlapController>().ServerAttemptSlap();
-            if (Now > _slapWindow)
-            {
-                _slapsInARow = 0;
-            }
-
-            _slapsInARow++;
-            _slapWindow = Now + 30f;
             target.Impostor = false;
             _ok = true;
         }

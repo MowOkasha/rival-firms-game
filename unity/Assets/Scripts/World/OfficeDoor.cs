@@ -101,6 +101,7 @@ namespace RivalFirms
                     ? _closedLocalRotation * Quaternion.Euler(GetEffectiveOpenEulerOffset())
                     : _closedLocalRotation;
                 doorPanel.localRotation = Quaternion.Slerp(doorPanel.localRotation, targetRot, t);
+                doorPanel.localPosition = PositionAt(doorPanel.localRotation);
             }
             else
             {
@@ -111,6 +112,17 @@ namespace RivalFirms
             }
 
             UpdateBlockingCollider();
+        }
+
+        /// <summary>An open leaf moves this far out of the doorway, so it never stands inside the wall it hangs on.</summary>
+        private const float StandOff = 0.20f;
+
+        private Vector3 PositionAt(Quaternion rotation)
+        {
+            float whole = Quaternion.Angle(Quaternion.identity, Quaternion.Euler(openEulerOffset));
+            float open = whole > 1f ? Mathf.Clamp01(Quaternion.Angle(rotation, _closedLocalRotation) / whole) : 0f;
+            Vector3 away = OpenDirection(_swing) * (StandOff * open);
+            return _closedLocalPosition + (doorPanel.parent != null ? doorPanel.parent.InverseTransformVector(away) : away);
         }
 
         private const float CloseAfterSeconds = 2.5f;
@@ -482,6 +494,7 @@ namespace RivalFirms
                 doorPanel.localRotation = isOpen
                     ? _closedLocalRotation * Quaternion.Euler(GetEffectiveOpenEulerOffset())
                     : _closedLocalRotation;
+                doorPanel.localPosition = PositionAt(doorPanel.localRotation);
             }
             else
             {

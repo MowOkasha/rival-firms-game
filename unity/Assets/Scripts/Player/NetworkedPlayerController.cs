@@ -271,7 +271,6 @@ namespace RivalFirms
             !IsAnyUiModalOpen &&
             !RoleIntro.IsShowing &&
             (_bonkController == null || !_bonkController.isKnockedOut) &&
-            (MatchHud.Instance == null || !MatchHud.Instance.IsBoardroomPanelOpen) &&
             (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen) &&
             (PoachOfferUI.Instance == null || !PoachOfferUI.Instance.IsOpen) &&
             (BurnerPhoneUI.Instance == null || !BurnerPhoneUI.Instance.IsOpen);
@@ -1579,19 +1578,6 @@ namespace RivalFirms
             TargetTradeFeedback(connectionToClient, success, feedback);
         }
 
-        [Command]
-        public void CmdAssignSaboteur(uint targetNetId)
-        {
-            if (FirmSystemsManager.Instance == null)
-            {
-                TargetTradeFeedback(connectionToClient, false, "Firm systems manager is not available.");
-                return;
-            }
-
-            bool success = FirmSystemsManager.Instance.ServerAssignSaboteur(this, targetNetId, out string feedback);
-            TargetTradeFeedback(connectionToClient, success, feedback);
-        }
-
         /// <summary>0 shows the next one they have.</summary>
         [Command]
         public void CmdPresentEvidencePhoto(int photoId)
@@ -1647,71 +1633,6 @@ namespace RivalFirms
             }
 
             SecretRoleManager.Instance.ServerToggleBurnerSilent(this);
-        }
-
-        [Command]
-        public void CmdDemotePlayer(uint targetNetId)
-        {
-            if (DemotionPoachingManager.Instance == null)
-            {
-                TargetTradeFeedback(connectionToClient, false, "HR & Poaching manager is not available.");
-                return;
-            }
-
-            bool ok = DemotionPoachingManager.Instance.ServerDemotePlayer(this, targetNetId, out string feedback);
-            TargetTradeFeedback(connectionToClient, ok, feedback);
-        }
-
-        [Command]
-        public void CmdReinstatePlayer(uint targetNetId)
-        {
-            if (DemotionPoachingManager.Instance == null)
-            {
-                TargetTradeFeedback(connectionToClient, false, "HR & Poaching manager is not available.");
-                return;
-            }
-
-            if (role != FirmRole.Boss)
-            {
-                TargetTradeFeedback(connectionToClient, false, "Only the Firm Boss can reinstate Interns.");
-                return;
-            }
-
-            if (!NetworkServer.spawned.TryGetValue(targetNetId, out NetworkIdentity targetIdentity) || targetIdentity == null)
-            {
-                TargetTradeFeedback(connectionToClient, false, "Target player not found.");
-                return;
-            }
-
-            NetworkedPlayerController target = targetIdentity.GetComponent<NetworkedPlayerController>();
-            if (target == null || target.firmId != firmId)
-            {
-                TargetTradeFeedback(connectionToClient, false, "You can only reinstate Interns in your own firm.");
-                return;
-            }
-
-            bool ok = DemotionPoachingManager.Instance.ServerReinstatePlayer(target, "Reinstated by Boss", out string feedback);
-            TargetTradeFeedback(connectionToClient, ok, feedback);
-        }
-
-        [Command]
-        public void CmdSendPoachOffer(uint targetNetId)
-        {
-            if (DemotionPoachingManager.Instance == null)
-            {
-                TargetTradeFeedback(connectionToClient, false, "HR & Poaching manager is not available.");
-                return;
-            }
-
-            // Open offers happen in the Boardroom. During the workday it has to be done in person at the café.
-            if (MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase != MatchPhase.Boardroom)
-            {
-                TargetTradeFeedback(connectionToClient, false, "Poach offers go out in the Boardroom, or in person in the lobby and café.");
-                return;
-            }
-
-            bool ok = DemotionPoachingManager.Instance.ServerSendPoachOffer(this, targetNetId, out string feedback);
-            TargetTradeFeedback(connectionToClient, ok, feedback);
         }
 
         /// <summary>The Boss's yes or no to somebody asking for a job or a deal.</summary>

@@ -5,11 +5,9 @@ using UnityEngine;
 namespace RivalFirms
 {
     /// <summary>
-    /// Conference Room wall screen interactable for Firm A and Firm B.
-    /// Displays a live Boardroom Stand-Up summary (Day, Net Worth, Cash, Day P&L,
-    /// Active Upgrades, and Assigned Saboteur status) and, from the files on the shop counter, opens the summary and staff panel.
+    /// A wall screen with the firm's numbers, in the test room. The real meeting rooms have the slide TV instead.
     /// </summary>
-    public class BoardroomScreenInteractable : NetworkBehaviour, IInteractable
+    public class BoardroomScreenInteractable : NetworkBehaviour
     {
         [Header("Screen Setup")]
         [SerializeField] public FirmId ownerFirm = FirmId.FirmA;
@@ -46,36 +44,6 @@ namespace RivalFirms
             {
                 _nextRefreshTime = Time.unscaledTime + refreshInterval;
                 RefreshDisplay();
-            }
-        }
-
-        public bool CanInteract(NetworkedPlayerController player)
-        {
-            return player != null && player.firmId == ownerFirm;
-        }
-
-        public string GetInteractionPrompt(NetworkedPlayerController player)
-        {
-            return player.role == FirmRole.Boss ? "Staff files: hire, fire and pick a Saboteur" : "Read today's summary";
-        }
-
-        [Server]
-        public void ServerInteract(NetworkedPlayerController player)
-        {
-            if (!CanInteract(player) || player.connectionToClient == null)
-            {
-                return;
-            }
-
-            TargetOpenBoardroomPanel(player.connectionToClient);
-        }
-
-        [TargetRpc]
-        private void TargetOpenBoardroomPanel(NetworkConnectionToClient target)
-        {
-            if (MatchHud.Instance != null)
-            {
-                MatchHud.Instance.SetBoardroomPanelOpen(true);
             }
         }
 
@@ -150,8 +118,7 @@ namespace RivalFirms
             }
 
             _builder.Append('\n');
-            _builder.Append("Saboteur: ").Append(FormatSaboteurStatus(systems)).Append('\n');
-            _builder.Append("Shop and staff files: on the counter");
+            _builder.Append("Saboteur: ").Append(FormatSaboteurStatus(systems));
 
             string rendered = _builder.ToString();
             if (rendered != _lastRenderedText)

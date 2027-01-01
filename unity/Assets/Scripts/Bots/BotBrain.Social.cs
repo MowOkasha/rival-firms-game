@@ -534,10 +534,6 @@ namespace RivalFirms
                     {
                         Say(BotLines.Pick(BotLines.Hired));
                     }
-                    else if (Job == FirmRole.Boss)
-                    {
-                        DealWithStaff();
-                    }
 
                     break;
             }
@@ -614,27 +610,6 @@ namespace RivalFirms
                     BotManager.Log($"* {Me.displayName} ({Mine}) showed a photo of {photo.suspectName}");
                     return;
                 }
-            }
-        }
-
-        private void DealWithStaff()
-        {
-            DemotionPoachingManager staff = DemotionPoachingManager.Instance;
-            if (staff == null)
-            {
-                return;
-            }
-
-            if (Senses.TryGetPrimeSuspect(70f, out NetworkedPlayerController suspect, out _) && suspect.role != FirmRole.Intern && staff.ServerDemotePlayer(Me, suspect.netId, out _))
-            {
-                Say(string.Format(BotLines.Pick(BotLines.Fired), suspect.displayName));
-                return;
-            }
-
-            NetworkedPlayerController intern = BotManager.Everyone.FirstOrDefault(p => p != null && p.firmId == Theirs && p.role == FirmRole.Intern && !p.isAway);
-            if (intern != null && Random.value < 0.7f)
-            {
-                staff.ServerSendPoachOffer(Me, intern.netId, out _);
             }
         }
     }

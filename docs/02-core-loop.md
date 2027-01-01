@@ -36,7 +36,7 @@ Everyone is seated in their firm's meeting room. Staff sit at the table, and the
 - The next day starts as soon as both firms have seen their result.
 - **Voting:** press a number key, or 0 for nobody. The Boss's vote counts twice and settles ties. Being Saboteur is free. The Boss buys their tools from the closet.
 - Each firm only ever receives its own slides, votes and result. A visitor from the other firm sees "Nothing to see here".
-- The **shop, staff controls and evidence photos** are on the panel below the TV (press E). Anybody can also press **P** to show their own photo on the TV.
+- There is **no staff panel**. Firing and the Saboteur are decided by vote, and the day's numbers are on the slides. Anybody can press **P** to show a photo on the TV. Upgrades are on the **shop** counter by the podium.
 - **Payday:** Staff are paid when the meeting starts (see [06](06-economy-and-rules.md)).
 
 ---

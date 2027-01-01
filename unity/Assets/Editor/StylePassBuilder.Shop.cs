@@ -13,7 +13,7 @@ namespace RivalFirms.Editor
         private const float ShopZ = -13.3f;
 
         /// <summary>Where the i-th thing stands on the counter. The counter runs along the wall, left to right as you face it.</summary>
-        private static Vector3 ShopSpot(float roomX, int i) => new Vector3(roomX - 5.56f, ShopTop, ShopZ - 1.17f + i * 0.78f);
+        private static Vector3 ShopSpot(float roomX, int i) => new Vector3(roomX - 5.56f, ShopTop, ShopZ - 0.98f + i * 0.98f);
 
         private static void BuildShop(Transform room, FirmId firm, float roomX)
         {
@@ -52,19 +52,6 @@ namespace RivalFirms.Editor
             BuildUpgrade(shop, firm, ShopSpot(roomX, 0), "firewall", "the Firewall", "Rival hackers start further behind.", 4000, MakeFirewall);
             BuildUpgrade(shop, firm, ShopSpot(roomX, 1), "backdoor_alarm", "the Back Door Alarm", "Warns you when your back door opens.", 3000, MakeAlarm);
             BuildUpgrade(shop, firm, ShopSpot(roomX, 2), "espresso", "the Espresso Machine", "Your breakroom coffee makes people 35% faster.", 2000, MakeEspresso);
-
-            // Hire, fire and the day's numbers.
-            Transform files = Child(shop, "StaffFiles");
-            files.SetPositionAndRotation(ShopSpot(roomX, 3), Quaternion.Euler(0f, 90f, 0f));
-            Material[] covers = { Mat("STY_BinderBlue", 0x34507E, 0.10f), Mat("STY_BinderRed", 0x8C2F33, 0.10f), Mat("STY_BinderCream", 0xD8CCAE, 0.05f) };
-            for (int i = 0; i < 3; i++)
-            {
-                Cube(files, "Binder", new Vector3(-0.15f + i * 0.085f, 0.17f, -0.08f), new Vector3(0.07f, 0.32f, 0.25f), covers[i]);
-            }
-
-            Cube(files, "Folder", new Vector3(0.10f, 0.025f, 0.12f), new Vector3(0.24f, 0.03f, 0.31f), covers[2]);
-            Cube(files, "Paper", new Vector3(0.10f, 0.045f, 0.12f), new Vector3(0.20f, 0.008f, 0.27f), Mat("STY_CigPaper", 0xF1EEE6, 0.05f));
-            PriceCard(files, "STAFF", Mat("STY_PriceTag", 0xF4E9C4, 0.02f));
         }
 
         private static GameObject PriceCard(Transform parent, string text, Material card)

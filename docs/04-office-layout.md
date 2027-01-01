@@ -51,7 +51,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 7. **Meeting Room**
    - Off the south side of each trading floor. JK Morgan has a mahogany table with blue swivel chairs, Coldman Snacks a white one with mesh chairs.
    - Six chairs, a podium with a microphone for the Boss, and a big wall TV for the slide deck.
-   - The **company shop**: a counter by the podium with the upgrades and the staff files on it, under a hanging **SHOP** sign.
+   - The **company shop**: a counter by the podium with the three upgrades on it, under a hanging **SHOP** sign.
 
 ---
 
@@ -65,6 +65,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 
 8. **The maze in between** (Research, Accounts, Archive, Storage, Lounge, Files)
    - Each office grew by 14 m. The Boss and the printer are at the far end, about 27 m on foot from the trading desks.
+   - Inside doors are 1.6 m wide, so an open one fits in the hallway and stands clear of the walls.
    - Hallways are 2 m wide. No two openings line up, and most rooms have two ways in, so you can always be cut off or slip away.
 
 ---

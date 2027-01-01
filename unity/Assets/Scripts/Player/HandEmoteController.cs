@@ -624,11 +624,11 @@ namespace RivalFirms
 
                 case HandEmoteType.ThumbsDown:
                 {
-                    // A thumbs up rolled over at the wrist: same forearm, thumb down, knuckles facing outwards.
+                    // Fist across the body, thumb at the floor, palm and curled fingers towards whoever is watching.
                     float jab = Mathf.Sin(t * 6.5f);
-                    pose.HandOffset = new Vector3(0.04f, 0.02f - Mathf.Abs(jab) * 0.03f, 0.05f);
-                    pose.HandEuler = (Quaternion.Euler(0f, 82f, 86f + jab * 10f) * Quaternion.Euler(0f, 180f, 0f)).eulerAngles;
-                    pose.ThumbEuler = new Vector3(-8f, 0f, -52f);
+                    pose.HandOffset = new Vector3(0.15f, 0.03f - Mathf.Abs(jab) * 0.045f, 0.04f);
+                    pose.HandEuler = new Vector3(0f, 0f, -97f + jab * 5f);
+                    pose.ThumbEuler = new Vector3(-6f, 0f, -84f);
                     pose.IndexEuler = new Vector3(115f, 0f, 0f);
                     pose.MiddleEuler = new Vector3(118f, 0f, 0f);
                     pose.RingEuler = new Vector3(120f, 0f, 0f);

@@ -59,6 +59,7 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 49 | **Map** | Drawn from the real walls each time the office is rebuilt, so it is never out of date | [12](12-game-summary.md) |
 | 50 | **Live portrait** | Your own face, name and job, reacting to what happens to you | [12](12-game-summary.md) |
 | 51 | **Company shop** | Upgrades on a counter in the meeting room instead of a menu on the TV | [12](12-game-summary.md) |
+| 52 | **Votes decide** | No staff panel: firing and the Saboteur are only decided by vote | [12](12-game-summary.md) |
 
 ---
 

@@ -60,7 +60,6 @@ namespace RivalFirms
                     && !local.IsSeatedLocally
                     && !NetworkedPlayerController.IsAnyUiModalOpen
                     && (MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.MatchOver)
-                    && (MatchHud.Instance == null || !MatchHud.Instance.IsBoardroomPanelOpen)
                     && (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen)
                     && (ITHackerUI.Instance == null || !ITHackerUI.Instance.IsOpen)
                     && (SecurityCameraUI.Instance == null || !SecurityCameraUI.Instance.IsOpen)

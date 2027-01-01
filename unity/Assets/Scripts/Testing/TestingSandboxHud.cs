@@ -328,7 +328,6 @@ namespace RivalFirms
         private static bool IsAnyOtherModalOpen()
         {
             return NetworkedPlayerController.IsAnyUiModalOpen
-                || (MatchHud.Instance != null && MatchHud.Instance.IsBoardroomPanelOpen)
                 || (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
                 || (ITHackerUI.Instance != null && ITHackerUI.Instance.IsOpen)
                 || (PoachOfferUI.Instance != null && PoachOfferUI.Instance.IsOpen)

@@ -2,7 +2,7 @@
 
 > **Current rules:** [12 — The Whole Game on a Few Pages](12-game-summary.md) is checked against the code and wins if this page says something different.
 
-Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than locking Saboteur to a fixed starting slot, it is a **Boss-assigned role/kit**, creating hilarious risk when a Boss accidentally hands sabotage tools to a Double Agent.
+Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than locking Saboteur to a fixed starting slot, it is a **job the firm votes on each day**, creating hilarious risk when a firm accidentally elects its own Double Agent.
 
 ---
 
@@ -42,11 +42,11 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
 - **Abilities:**
   - **Burner Phone:** Secretly receives/sends quick pings, messages, or whispered voice comms to the rival Boss.
   - **Quiet Sabotage:** Feeds subtly bad market tips to their Boss, stalls trades, unlocks the back Maintenance Door for the rival's Saboteur, or cooks the books to set up a scandal for the rival Hacker to expose.
-  - **The "Accidental Saboteur" Jackpot:** Because the Boss picks an Analyst to become the Saboteur, the Boss can **accidentally hand the Saboteur Kit to the Double Agent**—giving them an official excuse to leave their desk *and* weapons they can turn back on their own firm!
+  - **The "Accidental Saboteur" Jackpot:** Because the firm votes for its Saboteur, it can **accidentally elect the Double Agent**, and the Boss then hands them the tools—giving them an official excuse to leave their desk *and* weapons they can turn back on their own firm!
 - **Counterplay / Tells:** The burner phone vibrates/chimes softly when messages arrive (must be muted or checked in private); badge logs and consistently bad trade tips leave a trail.
 
-### 5. Saboteur *(Boss-assigned mission, not a starting slot)*
-- **How it works:** At the start of a day (or mid-day from the Boss's office), the Boss spends company cash to assign one Analyst as the firm's **Saboteur**, granting access to the **Saboteur Kit**:
+### 5. Saboteur *(voted for each day, not a starting slot)*
+- **How it works:** The last vote of each meeting picks the next day's **Saboteur**, for free. The Boss buys their tools from the closet and hands them over:
   - **Wire Cutters:** Cut the rivals' power in the shared power room (kills lights, PCs and cameras until somebody repairs it).
   - **Fake-Email USB:** Plug into a rival PC or mail terminal to inject a bogus market tip into their inbox.
   - **Lighter:** Burn a bin, the kitchen or the printer. It smokes, the alarm rings, and after 30 seconds the sprinklers ruin every computer (\$6,000).

@@ -37,7 +37,7 @@ namespace RivalFirms
         private static readonly Place[] Office =
         {
             new Place("BOSS", 37f, -6.6f, true), new Place("MEETING", 14.6f, -14.6f, true), new Place("FRONT DOOR", 7f, -2f, true),
-            new Place("SHOP", 9f, -12.2f), new Place("SERVERS", 17.5f, 7.4f), new Place("BREAK", 10.4f, 7.4f), new Place("PRINTER", 37.4f, 1.2f), new Place("LOUNGE", 30.4f, 7.4f)
+            new Place("SHOP", 9.3f, -12.2f), new Place("SERVERS", 17.5f, 7.4f), new Place("BREAK", 10.4f, 7.4f), new Place("PRINTER", 37.4f, 1.2f), new Place("LOUNGE", 30.4f, 7.4f)
         };
 
         private static MiniMap _instance;
@@ -58,7 +58,7 @@ namespace RivalFirms
         private bool Visible()
         {
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            if (local == null || VictoryStage.IsShowing || RoleIntro.IsShowing || PhotoGallery.IsOpen || (MatchHud.Instance != null && MatchHud.Instance.IsBoardroomPanelOpen) || NetworkedPlayerController.FilmCamera != null || local.IsSeatedLocally
+            if (local == null || VictoryStage.IsShowing || RoleIntro.IsShowing || PhotoGallery.IsOpen || NetworkedPlayerController.FilmCamera != null || local.IsSeatedLocally
                 || (BurnerPhoneUI.Instance != null && BurnerPhoneUI.Instance.IsOpen))
             {
                 return false;

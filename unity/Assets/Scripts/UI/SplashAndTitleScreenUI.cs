@@ -41,7 +41,7 @@ namespace RivalFirms
             ("Make money", "Read insider tips in your firm's email, then buy and sell at your desk before the price moves. After four days, the richer firm wins."),
             ("Trust nobody", "One of your coworkers may secretly work for the other firm. Watch who trades badly and who keeps checking their phone."),
             ("Play dirty", "Send a saboteur across the hall. Cut their power, plant fake emails, start a fire, or knock someone out and steal their identity."),
-            ("Meet at the end of the day", "Everyone gathers in the conference room. The Boss can demote suspects, buy upgrades and poach staff from the rivals.")
+            ("Meet at the end of the day", "Everyone gathers in the conference room. Look at what went wrong, vote out the suspected mole, and choose tomorrow's Saboteur.")
         };
 
         public static SplashAndTitleScreenUI Instance { get; private set; }

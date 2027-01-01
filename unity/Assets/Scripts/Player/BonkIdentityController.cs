@@ -628,7 +628,7 @@ namespace RivalFirms
 
         public bool CanInteract(NetworkedPlayerController other)
         {
-            return CanRescue(other) || CanBeHanded(other) || CanBeGiven(other) || CanCheckId(other) || CanWhisperPoach(other) || CanBeDragged(other) || CanBeAsked(other);
+            return CanRescue(other) || CanBeHanded(other) || CanBeGiven(other) || CanCheckId(other) || CanWhisperPoach(other) || CanBeDragged(other) || CanBeAsked(other) || CanBeForgiven(other);
         }
 
         private const int Free = 1;
@@ -638,6 +638,14 @@ namespace RivalFirms
         private const int Drag = 5;
         public const int AskJob = 6;
         public const int AskSpy = 7;
+        private const int Mercy = 8;
+
+        /// <summary>The Boss can take one of their own Interns back.</summary>
+        private bool CanBeForgiven(NetworkedPlayerController boss)
+        {
+            EnsurePlayer();
+            return !isKnockedOut && IsMatchRunning() && boss != null && _player != null && boss != _player && boss.role == FirmRole.Boss && _player.role == FirmRole.Intern && boss.firmId == _player.firmId;
+        }
 
         /// <summary>This is a Boss, and the other one has something to ask them.</summary>
         private bool CanBeAsked(NetworkedPlayerController other)
@@ -673,6 +681,12 @@ namespace RivalFirms
                 choices.Add(new Choice(CheckId, other.role == FirmRole.Intern ? "Check their ID" : $"Check their ID (${WrongAccusationFee} if you're wrong)"));
             }
 
+            // After the ID check, so a quick tap never undoes a vote by accident.
+            if (CanBeForgiven(other))
+            {
+                choices.Add(new Choice(Mercy, "Give them their job back"));
+            }
+
             if (CanBeDragged(other))
             {
                 choices.Add(new Choice(Drag, "Drag them away"));
@@ -700,6 +714,10 @@ namespace RivalFirms
                 case AskJob when CanBeAsked(other):
                 case AskSpy when CanBeAsked(other):
                     DemotionPoachingManager.Instance?.ServerAskBoss(other, _player, id == AskSpy);
+                    break;
+                case Mercy when CanBeForgiven(other) && DemotionPoachingManager.Instance != null:
+                    bool back = DemotionPoachingManager.Instance.ServerReinstatePlayer(_player, "The Boss changed their mind", out string result);
+                    other.TargetTradeFeedback(other.connectionToClient, back, result);
                     break;
                 case Drag when CanBeDragged(other):
                     other.GetComponent<BonkIdentityController>().ServerToggleDrag();
@@ -833,7 +851,7 @@ namespace RivalFirms
 
             if (!CanCheckId(other))
             {
-                return CanBeDragged(other) ? "Drag them away" : $"Give them the {ItemMetadata.GetDisplayName(other.GetComponent<PlayerInventory>().visibleHandItem)}";
+                return CanBeDragged(other) ? "Drag them away" : CanBeForgiven(other) ? "Give them their job back" : $"Give them the {ItemMetadata.GetDisplayName(other.GetComponent<PlayerInventory>().visibleHandItem)}";
             }
 
             return other.role == FirmRole.Intern ? "Check ID (catch an intruder to get your job back)" : $"Ask for ID (${WrongAccusationFee} apology if they belong here)";

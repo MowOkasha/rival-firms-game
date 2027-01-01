@@ -1,6 +1,6 @@
 # 12 — The Whole Game on a Few Pages
 
-What the game does **today** (version 0.15.0), checked against the code. The last part, [Gaps to talk about](#gaps-to-talk-about), is opinion.
+What the game does **today** (version 0.16.0), checked against the code. The last part, [Gaps to talk about](#gaps-to-talk-about), is opinion.
 
 ---
 
@@ -76,7 +76,7 @@ Each firm has 3 to 6 people. Bots can fill empty seats.
 
 | Job | How many | Only they can | Can't |
 | :--- | :--- | :--- | :--- |
-| **Boss** | 1 | Place **calls and puts**, buy from the **tool closet** and the shop, hand tools over, slap, hire and fire, run the slides, buy out the rivals | **Buy or sell shares**, be fired by vote, or be the Double Agent |
+| **Boss** | 1 | Place **calls and puts**, buy from the **tool closet** and the shop, hand tools over, slap, hire Interns, give a fired colleague their job back, run the slides, buy out the rivals | **Buy or sell shares**, be fired by vote, or be the Double Agent |
 | **IT Hacker** | 1, or **2** in a firm of five or more | **Hack** the rivals and restart computers with a virus. Fixes the power in 4 seconds instead of 10. | Place calls and puts |
 | **Analyst** | 1 to 3 | Nothing is locked to them, but they have the time to trade the candles, read the emails and bring the Boss tips | Place calls and puts |
 | **Intern** | Anyone who was fired | Check IDs for free, and more often | Trade, or be Saboteur |
@@ -85,10 +85,10 @@ Each firm has 3 to 6 people. Bots can fill empty seats.
 
 | Extra role | Who | How |
 | :--- | :--- | :--- |
-| **Saboteur** | One per firm, each day | Voted for in the meeting, or picked by the Boss. Free, but the tools cost money. |
+| **Saboteur** | One per firm, each day | Voted for in the meeting, and only there. Free, but the tools cost money. |
 | **Double Agent** | One non-Boss per firm. Certain with 7 or more players, a 50% chance with 6 or fewer. | Picked in secret at the start. Has a burner phone and a **secret mission** each day, and wins if the **other** firm wins. |
 
-An Intern gets their job back by putting out a fire, fixing the power, freeing a knocked-out colleague, catching an intruder, or the Boss's mercy. Or they change firms.
+An Intern gets their job back by putting out a fire, fixing the power, freeing a knocked-out colleague, catching an intruder, or the Boss's mercy: the Boss walks up to them and presses **E**. Or they change firms.
 
 ### Changing firms
 1. **Get in.** The rivals' receptionist gives Interns a free visitor pass for 90 seconds: *"I'm here for a job interview."*
@@ -97,7 +97,7 @@ An Intern gets their job back by putting out a fire, fixing the power, freeing a
 4. **Go back to your old Boss,** if you like, and offer to be their Double Agent. They say yes or no too. Your old receptionist lets you in (*"I left my jacket here"*).
 5. **Deal.** You get a burner phone, and you win with your **old** firm again, unless the new one catches you.
 
-You can ask again after 25 seconds. A Boss can also send a job offer themselves, in the meeting or face to face in the lobby. Bot Interns and bot Bosses do all of this as well.
+You can ask again after 25 seconds. A Boss can also make the offer themselves, face to face in the lobby or café. Bot Interns and bot Bosses do all of this as well.
 
 ---
 
@@ -220,9 +220,8 @@ They fall out on their own when they wake up, or when the meeting starts. Being 
 | Firewall | \$4,000 | Rival hackers start further behind |
 | Back door alarm | \$3,000 | Warns you when your back door opens |
 | Espresso machine | \$2,000 | Breakroom coffee makes people 35% faster |
-| Staff files | Free | The day's numbers. The Boss can also hire, fire and pick a Saboteur. |
 
-The TV is only for the slides now.
+There's no staff panel. **Firing and choosing the Saboteur only happen by vote**, the day's numbers are on the slides, and photos go up with **P**.
 
 ---
 
@@ -312,6 +311,11 @@ Tap **E** for their offer, or hold it for the wheel: small talk, or whether any 
 - **Bottom middle:** what's in your hand and your pocket.
 - **Bottom right: the map.** The green arrow is you. Gold labels are your **Boss's office**, **meeting room** and **front door**, and they stay on the edge of the map when they're far away. The rivals' rooms are labelled in red. A fire in your office blinks. Other people are never on it.
 
+## Who hits whom
+- **Bots never hit their own colleagues.** They don't slap them, bonk them or throw at them, and things they throw fly past a colleague in the way.
+- On Slap Day and Dodgeball Day, bots head for the lobby to look for rivals.
+- **Real players can hit anybody**, their own side too.
+
 ## Controls
 
 | Key | Does |
@@ -364,6 +368,8 @@ Three small jobs a day, drawn from a shuffled deck for your role. One comes back
 | Nobody found the shop | A counter with a big sign, and it's on the map |
 | Easy to get lost in the maze | A map in the corner of the screen |
 | Moles started with the burner phone in their hand | It's in their pocket |
+| The Boss could fire people without the vote | Only the vote fires people |
+| Bots hit their own colleagues | They only hit rivals |
 | Messages only showed at a computer | One line above the item bar, wherever you are |
 
 **Still open**

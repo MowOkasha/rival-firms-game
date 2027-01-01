@@ -58,6 +58,8 @@ namespace RivalFirms.Editor
             BuildBigOffice();
             BuildChattyNpcs();
             SetPace();
+            FitDoors();
+            TurnCounterScreens();
             BuildTrims();
             BuildBossGlassFrames();
             BuildSigns();
@@ -324,8 +326,8 @@ namespace RivalFirms.Editor
                 // Firm name over the entrance, facing the lobby. Yaw is the direction the sign faces.
                 Sign(holder, jk ? "JK MORGAN" : "COLDMAN SNACKS", new Vector3(s * 6.80f, 2.80f, -2f), inward, 2.6f, 0.24f, brand, cream);
 
-                // And on the wall you meet when you step in.
-                Sign(holder, jk ? "JK MORGAN" : "COLDMAN SNACKS", new Vector3(s * 9.58f, 1.85f, -2f), jk ? 90f : 270f, 2.9f, 0.46f, brand, cream);
+                // And on the wall you meet when you step in, clear of the open door's edge.
+                Sign(holder, jk ? "JK MORGAN" : "COLDMAN SNACKS", new Vector3(s * 9.58f, 1.85f, -2f), jk ? 90f : 270f, 2.0f, 0.34f, brand, cream);
 
                 // Room signs above the doorways, facing the room you come from.
                 Sign(holder, "BREAKROOM", new Vector3(s * 10.5f, 2.80f, 3.84f), 180f, 1.35f, 0.19f, plate, cream);

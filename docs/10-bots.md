@@ -28,12 +28,16 @@ Twice a second each bot scores everything it could do and picks the highest. A n
 | Who | Action (points) |
 | :--- | :--- |
 | **Everyone** | Rescue (85), put out fires (80), run from danger (80), fix the power (75), throw at intruders (62), daily task (45), warn people (47), coffee (20), wander (14) |
-| **Boss** | Hostile takeover (always), slap an intruder (90), mega-bet on a scanned tip (75), trade on a tip (60), hand out the camera (55), trade (35), text the mole (34), motivate (30). In meetings: upgrades, photos, demote above 70 suspicion, poach |
+| **Boss** | Hostile takeover (always), slap an intruder (90), mega-bet on a scanned tip (75), trade on a tip (60), hand out the camera (55), trade (35), text the mole (34). In meetings: upgrades and photos. They fire and pick the Saboteur by voting, like everybody else |
 | **Analyst** | Trade on a tip (70), read email (50), trade (40), cook the books on a bad day (55) |
 | **IT** | Kick out a hacker (95), fix the power (90), scan emails (65), hack (60), cameras (40), trade (30) |
 | **Intern** | Fix power or fires (95), check IDs (55, or 85 if shady), patrol (40), answer poach offers |
 | **Saboteur** | Escape when seen (95), bonk someone alone (85), collect the kit (80), trade as the victim (80), cut power (75), frame the victim (74), plant an email (70), hunt (67), get in by bribe (65), fire (60), spike coffee (55) |
 | **Double Agent** | Act normal when suspected (90), turn the kit on its own firm, text the rival Boss (60), unlock the back door (57), bad trade (55), blame somebody (38, or 65 when hot). One move a minute at most |
+
+### Hitting people
+- Bots **never** slap, bonk or throw at their own colleagues, and what they throw flies past a colleague in the way.
+- On Slap Day and Dodgeball Day, everyone but the Boss goes to the lobby to **look for a fight** with the rivals.
 
 ## What they know
 Only what they have seen or heard, or what any player could look up.

@@ -669,10 +669,10 @@ namespace RivalFirms
             _ok = true;
         }
 
-        /// <summary>Only ever a rival or another bot. Nobody likes coffee in the face from their own team.</summary>
+        /// <summary>Only ever a rival. Nobody likes coffee in the face from their own team.</summary>
         private NetworkedPlayerController ThrowTarget()
         {
-            return Senses.Visible.Where(s => !s.Down && (s.Firm != Mine || s.Who.isBot)).OrderBy(s => s.Firm == Mine).Select(s => s.Who).FirstOrDefault();
+            return Senses.Visible.Where(s => IsFoe(s) && !s.Down).OrderBy(s => (s.Position - Body.Position).sqrMagnitude).Select(s => s.Who).FirstOrDefault();
         }
 
         private IEnumerator PlayfulThrow()

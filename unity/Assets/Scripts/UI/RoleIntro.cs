@@ -97,7 +97,7 @@ namespace RivalFirms
                     "Bet company money on calls and puts. Up to 5x back.",
                     "Slap lazy staff with F. They work faster.",
                     "Buy tools from the closet and hand them to your Saboteur.",
-                    "Run the daily meeting. Promote, demote and fire."
+                    "Run the daily meeting. Your vote counts twice."
                 }),
                 FirmRole.ITHacker => ("IT", new[]
                 {
