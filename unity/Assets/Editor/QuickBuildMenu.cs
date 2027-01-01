@@ -30,7 +30,7 @@ namespace RivalFirms.Editor
         {
             PlayerSettings.companyName = "OKSH studios";
             PlayerSettings.productName = GameName;
-            PlayerSettings.bundleVersion = "0.12.0";
+            PlayerSettings.bundleVersion = "0.15.0";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.okshstudios.stockandawe");
             PlayerSettings.defaultScreenWidth = 1600;
             PlayerSettings.defaultScreenHeight = 900;

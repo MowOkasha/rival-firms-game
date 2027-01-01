@@ -7,7 +7,8 @@ namespace RivalFirms
 {
     /// <summary>
     /// Server-authoritative manager for Demotion (with loyal severance penalty),
-    /// Redemption / Reinstatement, and Rival Poaching ("Defect for Real" vs. "Double-Double Agent").
+    /// Redemption / Reinstatement, and changing firms. A Boss can send an offer, or an Intern can walk up and ask. Going
+    /// back to spy for the old firm needs the old Boss to agree.
     /// </summary>
     public class DemotionPoachingManager : NetworkBehaviour
     {
@@ -61,6 +62,8 @@ namespace RivalFirms
 
             _pendingPoachOffers.Clear();
             _roleBeforeDemotion.Clear();
+            _asks.Clear();
+            _mayAskAt.Clear();
         }
 
         [Server]
@@ -157,7 +160,7 @@ namespace RivalFirms
                 target.TargetTradeFeedback(
                     target.connectionToClient,
                     false,
-                    "You were demoted to Intern! Put out fires, fix breakers, free bonked colleagues or catch intruders for redemption, or wait for a rival Poach offer.");
+                    "You were demoted to Intern! Put out fires, fix breakers, free bonked colleagues or catch intruders for redemption, or go and ask the rival Boss for a job.");
             }
 
             return wasLoyal;
@@ -336,72 +339,197 @@ namespace RivalFirms
                 return;
             }
 
-            if (choice != 1 && choice != 2)
-            {
-                return;
-            }
+            ServerHire(intern, offeringFirm);
+            ServerTeleportPlayerToFirmSpawn(intern, offeringFirm);
+        }
 
-            FirmId originalFirm = intern.firmId;
-            intern.firmId = offeringFirm;
+        /// <summary>A new firm, a real job, and no more secrets. Becoming a spy is a separate talk with the old Boss.</summary>
+        [Server]
+        private void ServerHire(NetworkedPlayerController intern, FirmId newFirm)
+        {
+            FirmId oldFirm = intern.firmId;
+            intern.firmId = newFirm;
+            intern.hiredFrom = oldFirm;
             intern.role = FirmRole.Analyst;
             _roleBeforeDemotion.Remove(intern.netId);
-
+            _pendingPoachOffers.Remove(intern.netId);
             if (intern.TryGetComponent(out PlayerInventory inventory))
             {
                 inventory.ServerConsumeVisibleHandItem(ItemType.Broom);
             }
 
-            if (choice == 1)
-            {
-                // Defect for Real: permanently switch allegiance to the offering firm.
-                if (SecretRoleManager.Instance != null)
-                {
-                    SecretRoleManager.Instance.ServerSetPlayerAllegiance(
-                        intern,
-                        isDoubleAgent: false,
-                        isDoubleDoubleAgent: false,
-                        trueFirm: offeringFirm,
-                        giveBurnerPhone: false);
-                }
+            SecretRoleManager.Instance?.ServerSetPlayerAllegiance(intern, isDoubleAgent: false, isDoubleDoubleAgent: false, trueFirm: newFirm, giveBurnerPhone: false);
+            MarketManager.Instance?.ServerRecordDailyStat("poach");
+            MarketManager.Instance?.ServerRecordDrama($"{NameOf(intern)} left {FormatFirm(oldFirm)} for {FormatFirm(newFirm)}.");
+            intern.TargetTradeFeedback(intern.connectionToClient, true, $"Hired! You're an Analyst at {FormatFirm(newFirm)} now. Your old Boss might pay for a spy. Go and ask.");
+        }
 
-                if (intern.connectionToClient != null)
+        // ------------------------------------------------------------------
+        // Asking a Boss, face to face
+        // ------------------------------------------------------------------
+
+        public const float AskSeconds = 20f;
+        private const double AskAgainAfter = 25d;
+
+        private struct Ask
+        {
+            public uint Asker;
+            public bool Deal;
+            public double Until;
+        }
+
+        // Host only: one question at a time per Boss, and when each person may ask again.
+        private readonly Dictionary<uint, Ask> _asks = new Dictionary<uint, Ask>();
+        private readonly Dictionary<uint, double> _mayAskAt = new Dictionary<uint, double>();
+
+        /// <summary>An Intern in front of the rival Boss.</summary>
+        public static bool CanAskForJob(NetworkedPlayerController asker, NetworkedPlayerController boss)
+        {
+            return asker != null && boss != null && boss.role == FirmRole.Boss && asker.role == FirmRole.Intern
+                && asker.firmId != FirmId.None && boss.firmId != FirmId.None && asker.firmId != boss.firmId;
+        }
+
+        /// <summary>Somebody who changed firms, in front of their old Boss.</summary>
+        public static bool CanOfferToSpy(NetworkedPlayerController asker, NetworkedPlayerController boss)
+        {
+            return asker != null && boss != null && boss.role == FirmRole.Boss && asker.role != FirmRole.Intern && asker.role != FirmRole.Boss
+                && asker.hiredFrom != FirmId.None && asker.hiredFrom == boss.firmId && asker.firmId != boss.firmId;
+        }
+
+        /// <summary>Whether this person is waiting for an answer.</summary>
+        [Server]
+        public bool ServerIsWaiting(NetworkedPlayerController asker)
+        {
+            foreach (Ask ask in _asks.Values)
+            {
+                if (ask.Asker == asker.netId)
                 {
-                    intern.TargetTradeFeedback(
-                        intern.connectionToClient,
-                        true,
-                        $"Defected to {FormatFirm(offeringFirm)} as an Analyst!");
+                    return true;
                 }
+            }
+
+            return false;
+        }
+
+        [Server]
+        public bool ServerAskBoss(NetworkedPlayerController asker, NetworkedPlayerController boss, bool deal)
+        {
+            string no = null;
+            if (deal ? !CanOfferToSpy(asker, boss) : !CanAskForJob(asker, boss))
+            {
+                no = "This isn't the right Boss for that.";
+            }
+            else if (deal && SecretRoleManager.Instance != null && !SecretRoleManager.Instance.ServerIsPlayerLoyalToCurrentFirm(asker))
+            {
+                no = "You already work for them in secret.";
+            }
+            else if (_asks.ContainsKey(boss.netId))
+            {
+                no = "The Boss is already thinking about something.";
+            }
+            else if (_mayAskAt.TryGetValue(asker.netId, out double when) && NetworkTime.time < when)
+            {
+                no = $"Give it {Mathf.CeilToInt((float)(when - NetworkTime.time))} seconds before you ask again.";
+            }
+
+            if (no != null)
+            {
+                asker.TargetTradeFeedback(asker.connectionToClient, false, no);
+                return false;
+            }
+
+            _asks[boss.netId] = new Ask { Asker = asker.netId, Deal = deal, Until = NetworkTime.time + AskSeconds };
+            _mayAskAt[asker.netId] = NetworkTime.time + AskAgainAfter;
+            asker.TargetTradeFeedback(asker.connectionToClient, true, deal ? "You offered to spy for them. Wait for an answer..." : "You asked for a job. Wait for an answer...");
+            if (boss.Bot != null)
+            {
+                StartCoroutine(BotBossThinks(boss, asker, deal));
             }
             else
             {
-                // Deep Cover ("Double-Double Agent"): join offering firm visibly, remain secretly loyal to originalFirm + receive Burner Phone.
-                if (SecretRoleManager.Instance != null)
-                {
-                    SecretRoleManager.Instance.ServerSetPlayerAllegiance(
-                        intern,
-                        isDoubleAgent: true,
-                        isDoubleDoubleAgent: true,
-                        trueFirm: originalFirm,
-                        giveBurnerPhone: true);
-                }
-
-                if (intern.connectionToClient != null)
-                {
-                    intern.TargetTradeFeedback(
-                        intern.connectionToClient,
-                        true,
-                        $"Joined {FormatFirm(offeringFirm)} as a DOUBLE-DOUBLE AGENT (secretly loyal to {FormatFirm(originalFirm)})! Press [B] for Burner Phone.");
-                }
+                TargetShowAsk(boss.connectionToClient, NameOf(asker), asker.firmId, deal);
             }
 
-            ServerTeleportPlayerToFirmSpawn(intern, offeringFirm);
+            return true;
+        }
 
-            if (MarketManager.Instance != null)
+        private System.Collections.IEnumerator BotBossThinks(NetworkedPlayerController boss, NetworkedPlayerController asker, bool deal)
+        {
+            yield return new WaitForSeconds(UnityEngine.Random.Range(1.2f, 2.5f));
+            if (boss == null || asker == null)
             {
-                MarketManager.Instance.ServerRecordDailyStat("poach");
-                MarketManager.Instance.ServerRecordDrama($"{NameOf(intern)} left {FormatFirm(originalFirm)} for {FormatFirm(offeringFirm)}.");
+                yield break;
+            }
+
+            bool yes = UnityEngine.Random.value < (deal ? 0.8f : 0.7f);
+            if (boss.TryGetComponent(out PlayerSpeech speech))
+            {
+                // Out loud, so nobody says the word "spy".
+                speech.ServerSay(deal ? yes ? "We never had this talk." : "No. Get out." : yes ? "You start today." : "We're not hiring.");
+            }
+
+            ServerAnswerAsk(boss, yes);
+        }
+
+        [Server]
+        public void ServerAnswerAsk(NetworkedPlayerController boss, bool yes)
+        {
+            if (boss == null || !_asks.TryGetValue(boss.netId, out Ask ask))
+            {
+                return;
+            }
+
+            _asks.Remove(boss.netId);
+            if (!TryFindPlayerByNetId(ask.Asker, out NetworkedPlayerController asker) || (ask.Deal ? !CanOfferToSpy(asker, boss) : !CanAskForJob(asker, boss)))
+            {
+                boss.TargetTradeFeedback(boss.connectionToClient, false, "Too late. Things have changed.");
+                return;
+            }
+
+            if (!yes)
+            {
+                asker.TargetTradeFeedback(asker.connectionToClient, false, ask.Deal ? "They don't want a spy." : "They said no. Ouch.");
+                boss.TargetTradeFeedback(boss.connectionToClient, true, $"You turned {NameOf(asker)} down.");
+                return;
+            }
+
+            if (!ask.Deal)
+            {
+                ServerHire(asker, boss.firmId);
+                boss.TargetTradeFeedback(boss.connectionToClient, true, $"{NameOf(asker)} works for you now. Keep an eye on them.");
+                return;
+            }
+
+            SecretRoleManager.Instance?.ServerSetPlayerAllegiance(asker, isDoubleAgent: true, isDoubleDoubleAgent: true, trueFirm: boss.firmId, giveBurnerPhone: true);
+            asker.TargetTradeFeedback(asker.connectionToClient, true, $"Deal. You secretly work for {FormatFirm(boss.firmId)} again. B is your burner phone. Don't get caught.");
+            boss.TargetTradeFeedback(boss.connectionToClient, true, $"{NameOf(asker)} is your spy at {FormatFirm(asker.firmId)}. Text them with B.");
+        }
+
+        private void Update()
+        {
+            if (!isServer || _asks.Count == 0)
+            {
+                return;
+            }
+
+            foreach (uint bossId in new List<uint>(_asks.Keys))
+            {
+                Ask ask = _asks[bossId];
+                if (NetworkTime.time < ask.Until)
+                {
+                    continue;
+                }
+
+                _asks.Remove(bossId);
+                if (TryFindPlayerByNetId(ask.Asker, out NetworkedPlayerController asker))
+                {
+                    asker.TargetTradeFeedback(asker.connectionToClient, false, "No answer. They looked straight through you.");
+                }
             }
         }
+
+        [TargetRpc]
+        private void TargetShowAsk(NetworkConnectionToClient target, string who, FirmId firm, bool deal) => AskCard.Show(who, firm, deal);
 
         [TargetRpc]
         private void TargetReceivePoachOffer(NetworkConnectionToClient target, FirmId offeringFirm, string bossName)

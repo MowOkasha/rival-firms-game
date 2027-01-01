@@ -232,7 +232,7 @@ namespace RivalFirms
             }
             else if (here.Count > wanted)
             {
-                ServerRemoveBot(here.OrderBy(b => b.Me.role == FirmRole.Boss ? 2 : b.Me.role == FirmRole.ITHacker ? 1 : 0).First());
+                ServerRemoveBot(here.OrderBy(b => b.Me.role == FirmRole.Boss ? 2 : b.Me.role == FirmRole.ITHacker ? 1 : 0).ThenBy(b => b.Me.hiredFrom != FirmId.None ? 1 : 0).First());
             }
         }
 

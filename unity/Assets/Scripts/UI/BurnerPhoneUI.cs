@@ -256,6 +256,7 @@ namespace RivalFirms
 
         private void OnGUI()
         {
+            GUI.depth = -500;
             if (!IsOpen)
             {
                 return;
@@ -280,12 +281,13 @@ namespace RivalFirms
             }
 
             UiTheme.ApplyDefaultSkinFont();
+            UiTheme.BeginZoom();
             EnsureStyles();
 
-            float phoneWidth = 340f;
-            float phoneHeight = Mathf.Clamp(Screen.height * 0.74f, 470f, 650f);
-            float phoneX = Screen.width - phoneWidth - 20f;
-            float phoneY = (Screen.height - phoneHeight) * 0.5f;
+            float phoneWidth = 400f;
+            float phoneHeight = Mathf.Min(UiTheme.H - 30f, 700f);
+            float phoneX = UiTheme.W - phoneWidth - 20f;
+            float phoneY = (UiTheme.H - phoneHeight) * 0.5f;
 
             Rect bezelRect = new Rect(phoneX, phoneY, phoneWidth, phoneHeight);
             GUI.Box(bezelRect, GUIContent.none, _bezelStyle);
@@ -482,7 +484,7 @@ namespace RivalFirms
 
             _titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 18,
+                fontSize = 23,
                 fontStyle = FontStyle.Normal,
                 alignment = TextAnchor.MiddleCenter
             };
@@ -491,7 +493,7 @@ namespace RivalFirms
 
             _allegianceStyle = new GUIStyle(GUI.skin.box)
             {
-                fontSize = 10,
+                fontSize = 12,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter,
                 wordWrap = true,
@@ -501,8 +503,8 @@ namespace RivalFirms
             _allegianceStyle.normal.textColor = new Color(0.98f, 0.84f, 0.42f, 1f);
             UiTheme.ApplyMonoFont(_allegianceStyle);
 
-            _vibrateBtnStyle = CreateButtonStyle(_vibrateOnTex, 11, FontStyle.Bold);
-            _silentBtnStyle = CreateButtonStyle(_silentOnTex, 11, FontStyle.Bold);
+            _vibrateBtnStyle = CreateButtonStyle(_vibrateOnTex, 13, FontStyle.Bold);
+            _silentBtnStyle = CreateButtonStyle(_silentOnTex, 13, FontStyle.Bold);
 
             _msgIncomingStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(8, 8, 5, 5) };
             _msgIncomingStyle.normal.background = _msgIncomingTex;
@@ -510,29 +512,29 @@ namespace RivalFirms
             _msgOutgoingStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(8, 8, 5, 5) };
             _msgOutgoingStyle.normal.background = _msgOutgoingTex;
 
-            _msgMetaStyle = new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Bold };
+            _msgMetaStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold };
             _msgMetaStyle.normal.textColor = new Color(0.68f, 0.82f, 0.86f, 1f);
             UiTheme.ApplyMonoFont(_msgMetaStyle);
 
-            _msgBodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true };
+            _msgBodyStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true };
             _msgBodyStyle.normal.textColor = Color.white;
 
             _hintStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 11,
+                fontSize = 13,
                 wordWrap = true,
                 alignment = TextAnchor.MiddleCenter,
                 padding = new RectOffset(8, 8, 16, 16)
             };
             _hintStyle.normal.textColor = new Color(0.62f, 0.70f, 0.74f, 1f);
 
-            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Normal };
+            _sectionStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Normal };
             _sectionStyle.normal.textColor = new Color(0.58f, 0.78f, 0.74f, 1f);
             UiTheme.ApplyDisplayFont(_sectionStyle);
 
-            _presetBtnStyle = CreateButtonStyle(_presetBtnTex, 11, FontStyle.Normal);
-            _sendBtnStyle = CreateButtonStyle(_sendBtnTex, 12, FontStyle.Bold);
-            _closeBtnStyle = CreateButtonStyle(_closeBtnTex, 11, FontStyle.Bold);
+            _presetBtnStyle = CreateButtonStyle(_presetBtnTex, 13, FontStyle.Normal);
+            _sendBtnStyle = CreateButtonStyle(_sendBtnTex, 14, FontStyle.Bold);
+            _closeBtnStyle = CreateButtonStyle(_closeBtnTex, 13, FontStyle.Bold);
 
             _inputStyle = new GUIStyle(GUI.skin.textField)
             {

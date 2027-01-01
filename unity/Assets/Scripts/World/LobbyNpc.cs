@@ -7,7 +7,7 @@ namespace RivalFirms
 {
     /// <summary>The regulars in the lobby. Each has one thing to offer, and only whoever asks hears the answer.</summary>
     [RequireComponent(typeof(AmbientOfficeNpc))]
-    public class LobbyNpc : NetworkBehaviour, IInteractable
+    public class LobbyNpc : NetworkBehaviour, IMultiInteractable
     {
         public enum Job : byte
         {
@@ -45,6 +45,57 @@ namespace RivalFirms
         private string Name => _npc != null ? _npc.npcName : "them";
 
         public bool CanInteract(NetworkedPlayerController player) => player != null && player.firmId != FirmId.None;
+
+        private const int Service = 1;
+        private const int Chat = 2;
+        private const int Point = 3;
+
+        public void AddChoices(NetworkedPlayerController player, List<Choice> choices)
+        {
+            choices.Add(new Choice(Service, job switch
+            {
+                Job.Barista => "Order a coffee",
+                Job.Snitch => $"Dirt on a colleague (${SnitchPrice})",
+                Job.Gossip => $"What are the rivals worth? (${GossipPrice})",
+                Job.FinanceBro => "Ask for a stock tip",
+                _ => "What's in the bag?"
+            }));
+            choices.Add(new Choice(Chat, "Small talk"));
+            choices.Add(new Choice(Point, "Seen any rivals?"));
+        }
+
+        [Server]
+        public void ServerChoose(NetworkedPlayerController player, int id)
+        {
+            if (id == Service)
+            {
+                ServerInteract(player);
+            }
+            else if (player.connectionToClient != null)
+            {
+                TargetSay(player.connectionToClient, id == Chat ? SmallTalk() : ServerWhoCameBy(player));
+            }
+        }
+
+        private string SmallTalk()
+        {
+            return job switch
+            {
+                Job.Barista => Pick("I have a degree in finance. I make foam.", "People say I'm bitter. That's the beans.", "Decaf is a personality test. You passed."),
+                Job.Snitch => Pick("My door is always open. I can hear everything.", "We're a family here. I have files on my family too.", "Smile. It's in your contract."),
+                Job.Gossip => Pick("I've been on this chair since 1998.", "You look tired. Everyone's saying it.", "Somebody stole my yogurt. I know who."),
+                Job.FinanceBro => Pick("I don't have a job. I have a mindset.", "Sleep is a bear market, bro.", "I lost everything twice. That's called experience."),
+                _ => Pick("I've been an intern for six years.", "Are you my new boss? Please be nice.", "I'm not paid. I'm exposed.")
+            };
+        }
+
+        /// <summary>Counts people from the other firm in the lobby. No names, because they can't tell either.</summary>
+        [Server]
+        private static string ServerWhoCameBy(NetworkedPlayerController player)
+        {
+            int count = BotManager.Everyone.Count(p => p != null && !p.isAway && p != player && p.firmId != player.firmId && OfficeZones.IsInNeutralZone(p.transform.position));
+            return count == 0 ? Pick("No suits but yours.", "Just you and me.") : count == 1 ? "One of them is here right now. Don't look." : $"{count} of them are in this room. Act normal.";
+        }
 
         public string GetInteractionPrompt(NetworkedPlayerController player)
         {

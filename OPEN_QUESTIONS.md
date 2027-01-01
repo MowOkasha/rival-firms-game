@@ -110,13 +110,13 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Owner Decision:**
 
 ### [Q-011] Which Side a Double Agent Wins With
-- **Status:** Open
+- **Status:** Answered
 - **Milestone / System:** Results stage (`VictoryStage`)
 - **Blocking:** No
 - **Question:** Does a Double Agent win with the firm they secretly worked for?
 - **Context / Doc Reference:** `docs/03-roles-and-abilities.md` (their objective is helping the other firm win).
 - **Proposed Default:** Yes. They stand on that firm's side, still in their cover firm's clothes.
-- **Owner Decision:**
+- **Owner Decision:** Yes, if they were never caught. A mole who ends the match as an Intern stays with the firm that caught them. Uncaught moles have their name in red, everybody else in blue (1 January 2027).
 
 ### [Q-012] How Risky Calls & Puts Should Be
 - **Status:** Open
@@ -134,4 +134,13 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Question:** Should the spy camera also go only to the Saboteur?
 - **Context / Doc Reference:** `docs/12-game-summary.md`.
 - **Proposed Default:** Sabotage tools go to the Saboteur only. The camera can go to anyone, because it is for guarding your own office.
+- **Owner Decision:**
+
+### [Q-014] What "Remove the Electricity Cut Game" Covers
+- **Status:** Open
+- **Milestone / System:** Daily events (`DayEventManager`), power room (`BreakerPanelInteractable`)
+- **Blocking:** No
+- **Question:** Does it mean only the day when both offices lose power by themselves, or cutting the rivals' power as well?
+- **Context / Doc Reference:** `docs/12-game-summary.md`. The owner called it "more of a hassle than a nice day", and had asked for the shared power room one version earlier.
+- **Proposed Default:** Only the daily event is gone. Saboteurs can still cut the power.
 - **Owner Decision:**

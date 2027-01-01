@@ -92,6 +92,36 @@ namespace RivalFirms
             GUI.DrawTexture(Px(r), texture, ScaleMode.StretchToFill, true, 0f, Tint(Color.white), 0f, radius * _scale);
         }
 
+        /// <summary>A white shape, coloured in.</summary>
+        public static void Stamp(Rect r, Texture shape, Color color)
+        {
+            GUI.DrawTexture(Px(r), shape, ScaleMode.StretchToFill, true, 0f, Tint(color), 0f, 0f);
+        }
+
+        private static Material _photoPaper;
+
+        /// <summary>
+        /// A picture taken by a camera, in its true colours. The normal way of drawing textures here makes them pale.
+        /// Only call while repainting.
+        /// </summary>
+        public static void Photo(Rect r, Texture texture) => Photo(r, texture, new Rect(0f, 0f, 1f, 1f));
+
+        /// <summary>Part of a picture. <paramref name="part"/> is in 0 to 1, from the bottom left.</summary>
+        public static void Photo(Rect r, Texture texture, Rect part)
+        {
+            if (Event.current.type != EventType.Repaint || texture == null)
+            {
+                return;
+            }
+
+            if (_photoPaper == null)
+            {
+                _photoPaper = new Material(Shader.Find("UI/Default")) { hideFlags = HideFlags.HideAndDontSave };
+            }
+
+            Graphics.DrawTexture(Px(r), texture, part, 0, 0, 0, 0, Color.white, _photoPaper);
+        }
+
         /// <summary>Dark on the left, clear on the right, so menu text reads over the 3D scene.</summary>
         public static void ShadeLeft(Rect r, Color color)
         {

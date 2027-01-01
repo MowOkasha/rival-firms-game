@@ -141,6 +141,10 @@ namespace RivalFirms
 
             _tasks.Clear();
             _doneMask = 0;
+            if (DayEventManager.InBattle)
+            {
+                return; // One job today, and everybody has it.
+            }
 
             // One that belongs to the job, the rest anything.
             List<TaskId> today = new List<TaskId> { Draw(JobTasks(player.role), _jobDeck) };

@@ -49,7 +49,7 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
 - **How it works:** At the start of a day (or mid-day from the Boss's office), the Boss spends company cash to assign one Analyst as the firm's **Saboteur**, granting access to the **Saboteur Kit**:
   - **Wire Cutters:** Cut the rivals' power in the shared power room (kills lights, PCs and cameras until somebody repairs it).
   - **Fake-Email USB:** Plug into a rival PC or mail terminal to inject a bogus market tip into their inbox.
-  - **Lighter / Rigged Toaster:** Start a comedic fire in the rival's Breakroom or Printer Corner (triggers alarms and forces chaos).
+  - **Lighter:** Burn a bin, the kitchen or the printer. It smokes, the alarm rings, and after 30 seconds the sprinklers ruin every computer (\$6,000).
   - **Bonk Mallet (Identity Theft):** Bonk an isolated rival employee on the head to knock them out for **60 seconds** (dizzy in their undershirt) and steal their **suit, nametag, and office keycard**.
     - *Inside the Rival Office:* While disguised as the victim, the Saboteur can pass through ID-locked front doors, place **bad trades (up to \$5k)** on the rival's Analyst Desk PCs, **Cook the Books** at their Printer *framed under the victim's name*, and run regular sabotage in plain sight.
     - *Option A Recovery & Exposure:* After 60s, the victim wakes up on their own (in their undershirt, able to warn teammates), while the Saboteur **keeps the disguise** until slapped by the rival Boss. However, if a **colleague finds and frees (`[E]`) the bonked victim before they wake up**, the victim is freed immediately, the Saboteur's disguise is blown, and the Saboteur's firm pays a **\$6,000 Bailout / HR Settlement Fine**!
@@ -60,7 +60,7 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
 ## Things Everyone Can Do
 
 ### Hand Signs & Pointing
-Hold **T** for the hand sign wheel. There are **14 signs**, and everyone nearby sees them:
+Hold **T** for the hand sign wheel. The signing hand is the character's own: it sits on the end of their arm in their own skin colour, both for you and for everyone watching. There are **14 signs**, and everyone nearby sees them:
 
 | Sign | Use |
 | :--- | :--- |
@@ -72,11 +72,31 @@ Hold **T** for the hand sign wheel. There are **14 signs**, and everyone nearby 
 | **The Bird** | Censored, of course |
 | **Cheer, Clap, Dance, Cry, Facepalm** | Whole-body signs with a matching face. Made for the results stage, but they work anywhere. |
 
+### The Choice Wheel
+Hold **E** on anything with more than one use and pick with the mouse. A quick tap does the first thing on it.
+
+| What | Choices |
+| :--- | :--- |
+| **A colleague** | Give them what you hold, check their ID, wake them up, drag them |
+| **A rival** | Check their ID, whisper a job offer (Interns, in the lobby), drag them |
+| **The rival Boss** | Ask for a job (Interns), or offer to spy for them (if you used to work there) |
+| **Printer** | Print a fake trade, burn it, jam it, fix it |
+| **Kitchen, coffee machine** | Drink or pour, burn, spike |
+| **Bin** | Set it on fire, throw away what you hold |
+| **Lobby people** | Their offer, small talk, whether rivals are around |
+
+Only things you can really do right now are shown.
+
+### Seeing and Hiding
+- **Night vision goggles:** the whole world in green, only on your own screen. Others see them on your face, and your hands stay free. Light ruins them: in a lit room, or near a flashlight, everything drowns in bright green.
+- **Flashlight:** everyone sees the beam, bots included.
+- **Extinguisher smoke:** blocks the view for 5 seconds.
+
 ### Intern ID Checks
 Inside their own office, an Intern can press **E** on anyone to check their ID (8 second cooldown). A rival in disguise, or one openly holding sabotage gear, drops it, loses the disguise and is sent home, and the Intern gets their job back. The prompt looks the same for everyone, so it never gives a disguise away.
 
 ### Knocked-Out Players
-A bonked player lies on the floor in their undershirt, where colleagues can see and rescue them.
+The mallet goes back over the shoulder and comes down, and it only counts when it lands. A bonked player falls over backwards, with stars going round their head. They lie on the floor in their undershirt, where colleagues can see and rescue them.
 
 ### Throwing
 **Right click** throws whatever you're holding, at anyone, including your own team.

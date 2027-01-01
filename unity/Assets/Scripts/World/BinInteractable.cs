@@ -4,9 +4,13 @@ using UnityEngine;
 
 namespace RivalFirms
 {
-    /// <summary>An office bin. A lighter sets it on fire, and if nobody puts it out the fire reaches the desks.</summary>
-    public class BinInteractable : NetworkBehaviour, IHoldInteractable
+    /// <summary>
+    /// A bin. Throw things away in it for good, or set it on fire with a lighter. If nobody puts it out, the sprinklers do.
+    /// </summary>
+    public class BinInteractable : NetworkBehaviour, IHoldInteractable, IMultiInteractable, IBurnable
     {
+        private const int Burn = 1;
+        private const int Throw = 2;
         private static readonly List<BinInteractable> Bins = new List<BinInteractable>();
 
         [SerializeField] public FirmId ownerFirm = FirmId.None;
@@ -18,15 +22,29 @@ namespace RivalFirms
 
         public static IReadOnlyList<BinInteractable> All => Bins;
 
+        public bool IsBurning => isOnFire;
+
+        public FirmId BurnFirm => ownerFirm;
+
+        public Vector3 FirePoint => transform.position + Vector3.up * 0.5f;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             Bins.Clear();
         }
 
-        private void OnEnable() => Bins.Add(this);
+        private void OnEnable()
+        {
+            Bins.Add(this);
+            Burnables.Add(this);
+        }
 
-        private void OnDisable() => Bins.Remove(this);
+        private void OnDisable()
+        {
+            Bins.Remove(this);
+            Burnables.Remove(this);
+        }
 
         public override void OnStartClient()
         {
@@ -47,12 +65,36 @@ namespace RivalFirms
             }
         }
 
-        public bool CanInteract(NetworkedPlayerController player) => isOnFire || FireVisual.Holds(player, ItemType.Lighter);
+        private static ItemType HandOf(NetworkedPlayerController player)
+        {
+            return player != null && player.TryGetComponent(out PlayerInventory bag) ? bag.visibleHandItem : ItemType.None;
+        }
+
+        public void AddChoices(NetworkedPlayerController player, List<Choice> choices)
+        {
+            if (isOnFire)
+            {
+                return;
+            }
+
+            if (FireVisual.HasLighter(player))
+            {
+                choices.Add(new Choice(Burn, "Set it on fire"));
+            }
+
+            ItemType hand = HandOf(player);
+            if (hand != ItemType.None)
+            {
+                choices.Add(new Choice(Throw, $"Throw away the {ItemMetadata.GetDisplayName(hand).ToLowerInvariant()}"));
+            }
+        }
+
+        public bool CanInteract(NetworkedPlayerController player) => isOnFire || FireVisual.HasLighter(player) || HandOf(player) != ItemType.None;
 
         public string GetInteractionPrompt(NetworkedPlayerController player)
         {
-            return !isOnFire ? "Set the bin on fire"
-                : FireVisual.Holds(player, ItemType.FireExtinguisher) ? "Hold: put out the fire" : "On fire! (Need a fire extinguisher)";
+            return !isOnFire ? FireVisual.HasLighter(player) ? "Set the bin on fire" : "Throw it away"
+                : FireVisual.Holds(player, ItemType.FireExtinguisher) ? "Hold: put out the fire (or spray it)" : "On fire! (Need a fire extinguisher)";
         }
 
         public float HoldSeconds(NetworkedPlayerController player)
@@ -63,31 +105,55 @@ namespace RivalFirms
         [Server]
         public void ServerInteract(NetworkedPlayerController player)
         {
-            if (!isOnFire)
+            if (isOnFire)
             {
-                if (!FireVisual.Holds(player, ItemType.Lighter))
+                if (FireVisual.Holds(player, ItemType.FireExtinguisher))
                 {
-                    return;
+                    ServerPutOut(player);
                 }
 
-                isOnFire = true;
-                BotWitness.Saw(player, Deed.StartedFire);
-                MarketManager.Instance?.ServerRecordDailyStat("fire");
-                if (ownerFirm != FirmId.None)
-                {
-                    MeetingManager.RecordFail(ownerFirm, "A bin was on fire. We all walked past it.");
-                }
-
-                GameplaySfxManager.Instance?.RpcPlayFireAlarm(transform.position);
-                player.TargetTradeFeedback(player.connectionToClient, true, "The bin is on fire. Walk away slowly.");
                 return;
             }
 
-            if (!FireVisual.Holds(player, ItemType.FireExtinguisher))
+            ServerChoose(player, FireVisual.HasLighter(player) ? Burn : Throw);
+        }
+
+        [Server]
+        public void ServerChoose(NetworkedPlayerController player, int id)
+        {
+            if (id == Throw)
+            {
+                ItemType gone = player.GetComponent<PlayerInventory>().ServerTakeHandItem();
+                if (gone != ItemType.None)
+                {
+                    player.TargetTradeFeedback(player.connectionToClient, true, $"{ItemMetadata.GetDisplayName(gone)} binned. Nobody will ever find it.");
+                }
+
+                return;
+            }
+
+            if (isOnFire || !FireVisual.HasLighter(player))
             {
                 return;
             }
 
+            isOnFire = true;
+            BotWitness.Saw(player, Deed.StartedFire);
+            MarketManager.Instance?.ServerRecordDailyStat("fire");
+            if (ownerFirm != FirmId.None)
+            {
+                MeetingManager.RecordFail(ownerFirm, "A bin was on fire. We all walked past it.");
+            }
+
+            player.TargetTradeFeedback(player.connectionToClient, true, "The bin is on fire. Walk away slowly.");
+        }
+
+        [Server]
+        public void ServerDouse() => isOnFire = false;
+
+        [Server]
+        public void ServerPutOut(NetworkedPlayerController player)
+        {
             isOnFire = false;
             PlayerTasks.Done(player, TaskId.FixSomething);
             player.TargetTradeFeedback(player.connectionToClient, true, "Fire out!");

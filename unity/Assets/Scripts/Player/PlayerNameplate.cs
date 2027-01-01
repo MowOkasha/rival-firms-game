@@ -41,9 +41,8 @@ namespace RivalFirms
 
             bool waiting = MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.Lobby;
             _tag.Set(_player.isBot && waiting ? shownName + " (bot)" : shownName, NameColor);
-            _tag.SetSize(VictoryStage.IsShowing ? 0.72f : 1f);
             _tag.SetHeight((_player.isSeatedAtDesk ? SeatedHeight : StandingHeight) + (DayEventManager.Is(DayEvent.BigHeads) ? 0.72f : 0f) - (DayEventManager.Is(DayEvent.TinyBosses) && _player.role == FirmRole.Boss && !_player.isSeatedAtDesk ? 0.9f : 0f));
-            _tag.SetHidden(!_player.IsSeenFromOutside || (_bonk != null && _bonk.isKnockedOut));
+            _tag.SetHidden(VictoryStage.IsShowing || !_player.IsSeenFromOutside || (_bonk != null && _bonk.isKnockedOut));
         }
     }
 }

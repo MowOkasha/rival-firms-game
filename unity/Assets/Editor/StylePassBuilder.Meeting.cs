@@ -53,6 +53,7 @@ namespace RivalFirms.Editor
                 spot.SetPositionAndRotation(podium + Quaternion.Euler(0f, facing, 0f) * new Vector3(0f, 0.1f, -0.72f), Quaternion.Euler(0f, facing, 0f));
 
                 BuildMeetingTv(room, firm, x);
+                BuildShop(room, firm, x);
                 Place(room, "Shared/STA_WaterCooler", new Vector3(x + 5.45f, 0f, -10.55f), 180f);
                 PlaceUpright(room, "JKMorgan/JMK_PottedPlant", new Vector3(x + 5.35f, 0f, -17.2f), 0f);
                 Place(room, "Shared/STA_WallClock", new Vector3(x - 3.2f, 2.45f, -10.13f), 180f);
@@ -81,13 +82,13 @@ namespace RivalFirms.Editor
             tv.ownerFirm = firm;
             tv.glass = glass;
 
-            // Press E on the speaker strip, so the prompt never covers the slides.
+            // The staff files lie on the shop counter. The TV itself is only for looking at.
             Transform panel = FindRootChild("StepAConferenceRooms", $"{firm}_ConferenceRoom").Find("BoardroomStrategyScreen_" + firm);
             if (panel.TryGetComponent(out BoxCollider touch))
             {
-                touch.center = panel.InverseTransformPoint(new Vector3(x, 0.72f, -17.75f));
+                touch.center = panel.InverseTransformPoint(ShopSpot(x, 3) + Vector3.up * 0.32f);
                 Vector3 scale = panel.lossyScale;
-                touch.size = new Vector3(3.9f / scale.x, 0.62f / scale.y, 0.5f / scale.z);
+                touch.size = new Vector3(0.56f / scale.x, 0.66f / scale.y, 0.66f / scale.z);
                 EditorUtility.SetDirty(touch);
             }
 

@@ -43,6 +43,8 @@ namespace RivalFirms
         private float _nextThink;
         private bool _ok;
         private bool _inMeeting;
+        private bool _inBattle;
+        private float _startWorkAt;
         private SkillInfo _skill;
         private MatchPhase _phase = MatchPhase.Lobby;
 
@@ -148,6 +150,30 @@ namespace RivalFirms
             {
                 Drop(false);
                 return;
+            }
+
+            if (DayEventManager.InBattle)
+            {
+                if (!_inBattle)
+                {
+                    Drop(false);
+                    _inBattle = true;
+                    Begin(Battle());
+                }
+
+                Step();
+                return;
+            }
+
+            if (_inBattle)
+            {
+                _inBattle = false;
+                Drop(false);
+            }
+
+            if (_phase == MatchPhase.Workday && Now < _startWorkAt)
+            {
+                return; // People are still reading who they are.
             }
 
             if (_phase == MatchPhase.MatchOver)

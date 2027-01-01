@@ -36,6 +36,8 @@ namespace RivalFirms.Editor
             BuildCharacterPrefab();
             BuildItemPrefabs();
             BuildCigarettesPrefab();
+            BuildGadgetPrefabs();
+            BuildEffectMaterials();
             UpdatePlayerPrefab();
 
             Scene scene = SceneManager.GetActiveScene();
@@ -64,6 +66,7 @@ namespace RivalFirms.Editor
             BuildProps();
             TuneLights();
             SoftenGlass();
+            DrawFloorPlan();
             BuildMenuStage();
             BuildVictoryStage();
             TunePostProcessing();
@@ -806,7 +809,7 @@ namespace RivalFirms.Editor
             animator.FindProperty("handAnchor").objectReferenceValue = player.transform.Find("Head/HandAnchor");
             animator.ApplyModifiedPropertiesWithoutUndo();
 
-            foreach (System.Type part in new[] { typeof(ThrowController), typeof(PlayerTasks), typeof(PlayerSpeech) })
+            foreach (System.Type part in new[] { typeof(ThrowController), typeof(PlayerTasks), typeof(PlayerSpeech), typeof(PlayerGadgets) })
             {
                 if (player.GetComponent(part) == null)
                 {

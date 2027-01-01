@@ -77,7 +77,7 @@ namespace RivalFirms
             foreach (Sighting seen in _seen.Values)
             {
                 // Whoever it was chasing melts into the dark.
-                if (seen.Noticed && IsDark(seen.Position))
+                if (seen.Noticed && seen.Who != null && IsDark(seen.Position) && IsHiddenByDark(seen.Who))
                 {
                     seen.InView = false;
                     seen.Noticed = false;
@@ -179,9 +179,15 @@ namespace RivalFirms
             return room != FirmId.None && FirmSystemsManager.Instance != null && FirmSystemsManager.Instance.IsPowerCut(room);
         }
 
+        /// <summary>In the dark and not carrying a light. A lit lighter or a flashlight gives anybody away.</summary>
+        private static bool IsHiddenByDark(NetworkedPlayerController other)
+        {
+            return IsDark(other.transform.position) && !(other.TryGetComponent(out PlayerGadgets gadgets) && gadgets.IsGlowing);
+        }
+
         public bool CanSee(NetworkedPlayerController other, float range)
         {
-            if (IsDark(other.transform.position))
+            if (IsHiddenByDark(other))
             {
                 return false;
             }
@@ -205,6 +211,11 @@ namespace RivalFirms
         /// <summary>Nothing solid between two points. People don't count.</summary>
         public bool HasLine(Vector3 from, Vector3 to)
         {
+            if (SmokeScreen.Blocks(from, to))
+            {
+                return false;
+            }
+
             Vector3 way = to - from;
             int count = Physics.RaycastNonAlloc(from, way.normalized, _hits, way.magnitude, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)

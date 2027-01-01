@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,7 +17,7 @@ namespace RivalFirms
     /// </summary>
     [RequireComponent(typeof(NetworkedPlayerController))]
     [RequireComponent(typeof(PlayerInventory))]
-    public class BonkIdentityController : NetworkBehaviour, IInteractable
+    public class BonkIdentityController : NetworkBehaviour, IMultiInteractable
     {
         public const float KnockoutDuration = 60f;
         public const float BailoutFineAmount = 6000f;
@@ -336,7 +338,7 @@ namespace RivalFirms
                 return;
             }
 
-            if (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame)
+            if (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame && !DayEventManager.InBattle)
             {
                 CmdToggleDrag();
             }
@@ -353,12 +355,23 @@ namespace RivalFirms
             if (bonkPressed && Time.unscaledTime >= _localNextBonkTime)
             {
                 _localNextBonkTime = Time.unscaledTime + Cooldown;
-                if (_proceduralAnimator != null)
-                {
-                    _proceduralAnimator.TriggerActionSwing();
-                }
-                CmdAttemptBonk();
+                StartCoroutine(SwingThenHit());
             }
+        }
+
+        /// <summary>From the start of the swing until the mallet lands.</summary>
+        public const float SwingSeconds = 0.20f;
+
+        private IEnumerator SwingThenHit()
+        {
+            _proceduralAnimator?.Bonk();
+            if (TryGetComponent(out PlayerGadgets gadgets))
+            {
+                gadgets.CmdShowSwing();
+            }
+
+            yield return new WaitForSeconds(SwingSeconds);
+            CmdAttemptBonk();
         }
 
         [Server]
@@ -439,9 +452,9 @@ namespace RivalFirms
         // Bonk Command & Feedback RPCs
         // ------------------------------------------------------------------
 
-        private static bool Foam => DayEventManager.Is(DayEvent.BonkDay);
+        private static bool Foam => DayEventManager.InBattle;
 
-        private static float Cooldown => Foam ? 0.8f : BonkCooldown;
+        private static float Cooldown => Foam ? 0.75f : BonkCooldown;
 
         [Command]
         private void CmdAttemptBonk()
@@ -452,7 +465,7 @@ namespace RivalFirms
         [Server]
         public void ServerAttemptBonk()
         {
-            if (_player == null || _inventory == null || isKnockedOut)
+            if (_player == null || _inventory == null || isKnockedOut || (Foam && !DayEventManager.BattleIsOn))
             {
                 return;
             }
@@ -497,7 +510,7 @@ namespace RivalFirms
                 }
 
                 // Only opposing-firm employees can be bonked.
-                if (!Foam && (candidate.firmId == FirmId.None || _player.firmId == FirmId.None || candidate.firmId == _player.firmId))
+                if ((candidate.firmId == FirmId.None || _player.firmId == FirmId.None || candidate.firmId == _player.firmId))
                 {
                     continue;
                 }
@@ -524,7 +537,7 @@ namespace RivalFirms
             {
                 Vector3 push = closestTarget.transform.position - transform.position;
                 push.y = 0f;
-                DayEventManager.Instance.ServerFoamBonk(closestTarget, push.normalized);
+                DayEventManager.Instance.ServerKnockOutOfBattle(_player, closestTarget, push.normalized);
                 return;
             }
 
@@ -601,11 +614,6 @@ namespace RivalFirms
         [ClientRpc]
         private void RpcPlayBonkEffect(Vector3 bonkPosition)
         {
-            if (!isLocalPlayer && _proceduralAnimator != null)
-            {
-                _proceduralAnimator.TriggerActionSwing();
-            }
-
             PlayProceduralBonkSound(bonkPosition);
         }
 
@@ -620,7 +628,98 @@ namespace RivalFirms
 
         public bool CanInteract(NetworkedPlayerController other)
         {
-            return CanRescue(other) || CanBeHanded(other) || CanCheckId(other) || CanWhisperPoach(other);
+            return CanRescue(other) || CanBeHanded(other) || CanBeGiven(other) || CanCheckId(other) || CanWhisperPoach(other) || CanBeDragged(other) || CanBeAsked(other);
+        }
+
+        private const int Free = 1;
+        private const int Give = 2;
+        private const int Offer = 3;
+        private const int CheckId = 4;
+        private const int Drag = 5;
+        public const int AskJob = 6;
+        public const int AskSpy = 7;
+
+        /// <summary>This is a Boss, and the other one has something to ask them.</summary>
+        private bool CanBeAsked(NetworkedPlayerController other)
+        {
+            EnsurePlayer();
+            return !isKnockedOut && IsMatchRunning() && (DemotionPoachingManager.CanAskForJob(other, _player) || DemotionPoachingManager.CanOfferToSpy(other, _player));
+        }
+
+        public void AddChoices(NetworkedPlayerController other, List<Choice> choices)
+        {
+            if (CanRescue(other))
+            {
+                choices.Add(new Choice(Free, "Wake them up"));
+            }
+
+            if (CanBeAsked(other))
+            {
+                choices.Add(other.role == FirmRole.Intern ? new Choice(AskJob, "Ask for a job") : new Choice(AskSpy, "Offer to be their Double Agent"));
+            }
+
+            if (CanBeHanded(other) || CanBeGiven(other))
+            {
+                choices.Add(new Choice(Give, $"Give them the {ItemMetadata.GetDisplayName(other.GetComponent<PlayerInventory>().visibleHandItem).ToLowerInvariant()}"));
+            }
+
+            if (CanWhisperPoach(other))
+            {
+                choices.Add(new Choice(Offer, "Whisper a job offer"));
+            }
+
+            if (CanCheckId(other))
+            {
+                choices.Add(new Choice(CheckId, other.role == FirmRole.Intern ? "Check their ID" : $"Check their ID (${WrongAccusationFee} if you're wrong)"));
+            }
+
+            if (CanBeDragged(other))
+            {
+                choices.Add(new Choice(Drag, "Drag them away"));
+            }
+        }
+
+        [Server]
+        public void ServerChoose(NetworkedPlayerController other, int id)
+        {
+            switch (id)
+            {
+                case Free when CanRescue(other):
+                    ServerRescue(other);
+                    break;
+                case Give when CanBeHanded(other) || CanBeGiven(other):
+                    ServerHandOver(other);
+                    break;
+                case Offer when CanWhisperPoach(other) && DemotionPoachingManager.Instance != null:
+                    bool sent = DemotionPoachingManager.Instance.ServerSendPoachOffer(other, netId, out string feedback);
+                    other.TargetTradeFeedback(other.connectionToClient, sent, feedback);
+                    break;
+                case CheckId when CanCheckId(other):
+                    other.GetComponent<BonkIdentityController>().ServerCheckIdOf(this);
+                    break;
+                case AskJob when CanBeAsked(other):
+                case AskSpy when CanBeAsked(other):
+                    DemotionPoachingManager.Instance?.ServerAskBoss(other, _player, id == AskSpy);
+                    break;
+                case Drag when CanBeDragged(other):
+                    other.GetComponent<BonkIdentityController>().ServerToggleDrag();
+                    break;
+            }
+        }
+
+        private bool CanBeDragged(NetworkedPlayerController other)
+        {
+            return isKnockedOut && !IsHidden && draggedByNetId == 0u && other != null && other.netId != netId
+                && other.TryGetComponent(out BonkIdentityController arms) && arms._draggingNetId == 0u;
+        }
+
+        /// <summary>Colleagues can hand each other anything harmless.</summary>
+        private bool CanBeGiven(NetworkedPlayerController giver)
+        {
+            EnsurePlayer();
+            return !isKnockedOut && giver != null && _player != null && giver != _player && giver.firmId == _player.firmId && giver.firmId != FirmId.None
+                && _inventory.visibleHandItem == ItemType.None
+                && giver.TryGetComponent(out PlayerInventory bag) && bag.visibleHandItem != ItemType.None && !ItemMetadata.IsSabotageTool(bag.visibleHandItem);
         }
 
         private bool CanRescue(NetworkedPlayerController rescuer)
@@ -681,7 +780,7 @@ namespace RivalFirms
             boss.TargetTradeFeedback(boss.connectionToClient, true, $"Gave {_player.displayName} the {label}.");
             if (_player.connectionToClient != null)
             {
-                _player.TargetTradeFeedback(_player.connectionToClient, true, $"The Boss gave you: {label}. Make us proud.");
+                _player.TargetTradeFeedback(_player.connectionToClient, true, boss.role == FirmRole.Boss ? $"The Boss gave you: {label}. Make us proud." : $"{boss.displayName} gave you: {label}.");
             }
         }
 
@@ -719,7 +818,7 @@ namespace RivalFirms
         {
             if (CanRescue(other))
             {
-                return "Free Bonked Colleague (Blows Saboteur Cover & Fines Rival $6k!)";
+                return "Wake them up (fines the rivals $6k if it was a Saboteur)";
             }
 
             if (CanBeHanded(other))
@@ -730,6 +829,11 @@ namespace RivalFirms
             if (CanWhisperPoach(other))
             {
                 return "Whisper a job offer";
+            }
+
+            if (!CanCheckId(other))
+            {
+                return CanBeDragged(other) ? "Drag them away" : $"Give them the {ItemMetadata.GetDisplayName(other.GetComponent<PlayerInventory>().visibleHandItem)}";
             }
 
             return other.role == FirmRole.Intern ? "Check ID (catch an intruder to get your job back)" : $"Ask for ID (${WrongAccusationFee} apology if they belong here)";
@@ -757,6 +861,14 @@ namespace RivalFirms
             else if (CanCheckId(other) && other.TryGetComponent(out BonkIdentityController checker))
             {
                 checker.ServerCheckIdOf(this);
+            }
+            else if (CanBeGiven(other))
+            {
+                ServerHandOver(other);
+            }
+            else if (CanBeDragged(other) && !other.isBot)
+            {
+                other.GetComponent<BonkIdentityController>().ServerToggleDrag();
             }
         }
 
@@ -1046,31 +1158,32 @@ namespace RivalFirms
             }
 
             EnsureGuiResources();
+            UiTheme.BeginZoom();
 
             Color prevColor = GUI.color;
 
-            if (isKnockedOut)
+            if (isKnockedOut && !DayEventManager.BattleIsOver && !DayEventManager.RoundIsOver)
             {
                 // Semi-transparent dizzy vignette backdrop.
                 float pulse = 0.04f * Mathf.Sin(Time.unscaledTime * 2.5f);
                 GUI.color = new Color(0.06f, 0.04f, 0.10f, 0.56f + pulse);
-                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _overlayTexture);
+                GUI.DrawTexture(new Rect(0f, 0f, UiTheme.W, UiTheme.H), _overlayTexture);
 
                 // Subtle warm-amber inner border accent.
                 float border = 14f;
                 GUI.color = new Color(0.88f, 0.58f, 0.16f, 0.28f);
-                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, border), _overlayTexture);
-                GUI.DrawTexture(new Rect(0f, Screen.height - border, Screen.width, border), _overlayTexture);
-                GUI.DrawTexture(new Rect(0f, border, border, Screen.height - border * 2f), _overlayTexture);
-                GUI.DrawTexture(new Rect(Screen.width - border, border, border, Screen.height - border * 2f), _overlayTexture);
+                GUI.DrawTexture(new Rect(0f, 0f, UiTheme.W, border), _overlayTexture);
+                GUI.DrawTexture(new Rect(0f, UiTheme.H - border, UiTheme.W, border), _overlayTexture);
+                GUI.DrawTexture(new Rect(0f, border, border, UiTheme.H - border * 2f), _overlayTexture);
+                GUI.DrawTexture(new Rect(UiTheme.W - border, border, border, UiTheme.H - border * 2f), _overlayTexture);
 
                 GUI.color = Color.white;
 
-                float bannerWidth = Mathf.Min(700f, Screen.width - 48f);
+                float bannerWidth = Mathf.Min(700f, UiTheme.W - 48f);
                 float bannerHeight = 136f;
                 Rect bannerRect = new Rect(
-                    (Screen.width - bannerWidth) * 0.5f,
-                    (Screen.height - bannerHeight) * 0.5f,
+                    (UiTheme.W - bannerWidth) * 0.5f,
+                    (UiTheme.H - bannerHeight) * 0.5f,
                     bannerWidth,
                     bannerHeight);
 
@@ -1080,10 +1193,13 @@ namespace RivalFirms
                 Rect titleRect = new Rect(bannerRect.x + 20f, bannerRect.y + 16f, bannerRect.width - 40f, 34f);
                 Rect bodyRect = new Rect(bannerRect.x + 20f, bannerRect.y + 54f, bannerRect.width - 40f, 68f);
 
-                GUI.Label(titleRect, "BONKED!", _bannerTitleStyle);
+                bool battle = DayEventManager.InBattle;
+                GUI.Label(titleRect, battle ? "YOU'RE OUT!" : hasSuitStolen ? "BONKED!" : "DOWN YOU GO", _bannerTitleStyle);
                 GUI.Label(
                     bodyRect,
-                    $"BONKED! Your suit & keycard were stolen! Waking up in {secondsLeft}s (or wait for a colleague to press [E] to free you & fine the rival firm $6k)",
+                    battle ? "Enjoy the floor. Your team fights on without you."
+                        : hasSuitStolen ? $"Somebody took your suit and keycard. You wake up in {secondsLeft} seconds, or sooner if a colleague helps you."
+                        : $"Back on your feet in {secondsLeft}.",
                     _bannerBodyStyle);
             }
 
@@ -1093,7 +1209,7 @@ namespace RivalFirms
                 float t = _blackoutFlashTimer / BlackoutFlashDuration;
                 float alpha = t * t * 0.72f;
                 GUI.color = new Color(0.02f, 0.01f, 0.04f, alpha);
-                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _overlayTexture);
+                GUI.DrawTexture(new Rect(0f, 0f, UiTheme.W, UiTheme.H), _overlayTexture);
             }
 
             GUI.color = prevColor;

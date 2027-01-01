@@ -12,7 +12,7 @@ namespace RivalFirms.Editor
         private static readonly (ItemType item, int price)[] ClosetStock =
         {
             (ItemType.SpyCamera, 1500), (ItemType.FakeEmailUsb, 1500), (ItemType.CoffeeSpiker, 500),
-            (ItemType.WireCutters, 2000), (ItemType.BonkMallet, 2500), (ItemType.Lighter, 300)
+            (ItemType.NightVision, 1200), (ItemType.WireCutters, 2000), (ItemType.BonkMallet, 2500), (ItemType.Lighter, 300), (ItemType.Flashlight, 200)
         };
 
         private static readonly (ItemType item, int price)[] VendingStock =
@@ -34,7 +34,12 @@ namespace RivalFirms.Editor
                 FirmId firm = s < 0 ? FirmId.FirmA : FirmId.FirmB;
                 BuildCloset(Child(holder, "ToolCloset_" + firm), firm, new Vector3(s * (22.3f + Grow), 0f, -2.14f));
                 BuildVending(Child(holder, "Vending_" + firm), new Vector3(s * 6.46f, 0f, 6.1f), s < 0 ? 90f : 270f);
-                foreach (Vector3 at in new[] { new Vector3(7.45f, 0f, 3.45f), new Vector3(33.45f, 0f, -1.4f), new Vector3(24.5f, 0f, 1.35f), new Vector3(27.5f, 0f, 9.6f), new Vector3(7.5f, 0f, 7.7f), new Vector3(16.7f, 0f, -9.5f) })
+                // Only ever in the corner of a room: trading floor twice, Research, Accounts, breakroom, Archive, Lounge, Boss, printer.
+                foreach (Vector3 at in new[]
+                {
+                    new Vector3(7.40f, 0f, -9.60f), new Vector3(18.60f, 0f, -9.60f), new Vector3(19.40f, 0f, -3.40f), new Vector3(24.60f, 0f, 1.40f), new Vector3(13.60f, 0f, 9.60f),
+                    new Vector3(30.60f, 0f, 3.60f), new Vector3(27.40f, 0f, 9.60f), new Vector3(40.60f, 0f, -9.60f), new Vector3(40.60f, 0f, 3.60f)
+                })
                 {
                     BuildBin(holder, firm, new Vector3(at.x * s, 0f, at.z));
                 }
@@ -46,7 +51,10 @@ namespace RivalFirms.Editor
                 BuildCupboard(holder, firm, new Vector3(s * 35f, 0f, 9.45f), 180f);
             }
 
-            BuildBin(holder, FirmId.None, new Vector3(4.95f, 0f, 7.0f));
+            foreach (Vector3 at in new[] { new Vector3(6.60f, 0f, -9.60f), new Vector3(-6.60f, 0f, -9.60f), new Vector3(6.60f, 0f, 9.60f) })
+            {
+                BuildBin(holder, FirmId.None, at);
+            }
         }
 
         /// <summary>A tall open closet against the back wall of the Boss's office. Faces south.</summary>
@@ -71,7 +79,9 @@ namespace RivalFirms.Editor
             }
 
             Cube(closet, "Shelf", new Vector3(0f, 1.36f, depth * 0.5f), new Vector3(width, 0.05f, depth - 0.06f), wood);
-            foreach (float x in new[] { -width / 6f, width / 6f })
+            int columns = ClosetStock.Length / 2;
+            float wide = width / columns;
+            for (float x = -width * 0.5f + wide; x < width * 0.5f - 0.1f; x += wide)
             {
                 Cube(closet, "Divider", new Vector3(x, 1.40f, depth * 0.45f), new Vector3(0.035f, 1.44f, depth - 0.14f), wood);
                 Cube(closet, "DoorGap", new Vector3(x, 0.34f, depth + 0.002f), new Vector3(0.02f, 0.58f, 0.01f), trim);
@@ -80,9 +90,9 @@ namespace RivalFirms.Editor
             for (int i = 0; i < ClosetStock.Length; i++)
             {
                 // Left to right as you look at it.
-                float x = (1 - i % 3) * (width / 3f);
-                float floor = i < 3 ? 1.385f : 0.68f;
-                Shelf(closet, firm, ClosetStock[i].item, ClosetStock[i].price, 1, new Vector3(x, floor, depth * 0.52f), new Vector3(width / 3f - 0.08f, 0.62f, depth * 0.75f), 2.3f, new Vector3(0f, -0.005f, depth * 0.5f));
+                float x = width * 0.5f - wide * (i % columns + 0.5f);
+                float floor = i < columns ? 1.385f : 0.68f;
+                Shelf(closet, firm, ClosetStock[i].item, ClosetStock[i].price, 1, new Vector3(x, floor, depth * 0.52f), new Vector3(wide - 0.08f, 0.62f, depth * 0.75f), 2.3f, new Vector3(0f, -0.005f, depth * 0.5f));
             }
 
             Sign(closet.parent, "TOOL CLOSET", new Vector3(at.x, 2.46f, at.z - 0.02f), 180f, 1.3f, 0.19f, Mat(jk ? "STY_SignNavy" : "STY_SignWine", jk ? 0x1D2F5E : 0x6E1F28, 0.25f), StylePalette.Rgb(0xF2EAD6));
@@ -196,6 +206,121 @@ namespace RivalFirms.Editor
             MeetingTv tv = glass.AddComponent<MeetingTv>();
             tv.ownerFirm = firm;
             tv.glass = renderer;
+        }
+
+        private static void SaveItem(GameObject root, ItemType item)
+        {
+            PrefabUtility.SaveAsPrefabAsset(root, $"Assets/Resources/Items/{item}.prefab");
+            Object.DestroyImmediate(root);
+        }
+
+        private static GameObject Tube(Transform parent, string name, Vector3 at, float radius, float length, Material material)
+        {
+            GameObject tube = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            tube.name = name;
+            Object.DestroyImmediate(tube.GetComponent<Collider>());
+            tube.transform.SetParent(parent, false);
+            tube.transform.localPosition = at;
+            tube.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            tube.transform.localScale = new Vector3(radius * 2f, length * 0.5f, radius * 2f);
+            tube.GetComponent<Renderer>().sharedMaterial = material;
+            return tube;
+        }
+
+        /// <summary>Goggles and a flashlight. Both point along +Z.</summary>
+        private static void BuildGadgetPrefabs()
+        {
+            Material black = Mat("STY_GadgetBlack", 0x1F2226, 0.35f);
+            Material grey = Mat("STY_GadgetGrey", 0x4B5157, 0.30f);
+            Material strap = Mat("STY_GadgetStrap", 0x56603A, 0.05f);
+            Material green = Mat("STY_GadgetGreen", 0x6BE07A, 0.60f, 0x46F060, 1.6f);
+            Material glass = Mat("STY_GadgetGlass", 0xFFF1C2, 0.60f, 0xFFE9A8, 0.9f);
+
+            GameObject goggles = new GameObject("NightVision");
+            Transform g = Child(goggles.transform, "Model");
+            Cube(g, "Bridge", new Vector3(0f, 0f, 0f), new Vector3(0.155f, 0.055f, 0.045f), black);
+            Cube(g, "Battery", new Vector3(0f, 0.042f, -0.002f), new Vector3(0.060f, 0.034f, 0.040f), grey);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Tube(g, "Barrel", new Vector3(side * 0.043f, -0.004f, 0.050f), 0.031f, 0.085f, grey);
+                Tube(g, "Ring", new Vector3(side * 0.043f, -0.004f, 0.088f), 0.035f, 0.014f, black);
+                Tube(g, "Lens", new Vector3(side * 0.043f, -0.004f, 0.096f), 0.026f, 0.006f, green);
+                Cube(g, "Strap", new Vector3(side * 0.088f, 0.004f, -0.020f), new Vector3(0.022f, 0.030f, 0.070f), strap);
+            }
+
+            SaveItem(goggles, ItemType.NightVision);
+
+            GameObject torch = new GameObject("Flashlight");
+            Transform t = Child(torch.transform, "Model");
+            Tube(t, "Body", new Vector3(0f, 0f, -0.020f), 0.019f, 0.150f, black);
+            Tube(t, "Grip", new Vector3(0f, 0f, -0.045f), 0.021f, 0.060f, grey);
+            Tube(t, "Head", new Vector3(0f, 0f, 0.075f), 0.030f, 0.050f, black);
+            Tube(t, "Glass", new Vector3(0f, 0f, 0.101f), 0.026f, 0.004f, glass);
+            Cube(t, "Button", new Vector3(0f, 0.022f, 0.015f), new Vector3(0.012f, 0.008f, 0.022f), Mat("STY_CigPack", 0xB3262C, 0.15f));
+            SaveItem(torch, ItemType.Flashlight);
+        }
+
+        /// <summary>See-through materials for smoke and water, kept in Resources so a build doesn't leave them out.</summary>
+        private static void BuildEffectMaterials()
+        {
+            const string folder = "Assets/Resources/FX";
+            System.IO.Directory.CreateDirectory(folder);
+            const string picture = folder + "/Puff.png";
+            if (!System.IO.File.Exists(picture))
+            {
+                const int size = 128;
+                Texture2D puff = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = (x - 63.5f) / 63.5f;
+                        float dy = (y - 63.5f) / 63.5f;
+                        float lumps = Mathf.PerlinNoise(x * 0.055f + 3f, y * 0.055f + 9f) * 0.6f + Mathf.PerlinNoise(x * 0.13f, y * 0.13f) * 0.4f;
+                        float alpha = Mathf.Clamp01(1.15f - Mathf.Sqrt(dx * dx + dy * dy) * (1.55f - lumps * 0.7f));
+                        float shade = 0.80f + 0.20f * Mathf.Clamp01(lumps + dy * 0.35f);
+                        puff.SetPixel(x, y, new Color(shade, shade, shade, alpha * alpha * (3f - 2f * alpha)));
+                    }
+                }
+
+                System.IO.File.WriteAllBytes(picture, puff.EncodeToPNG());
+                Object.DestroyImmediate(puff);
+                AssetDatabase.ImportAsset(picture);
+                TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(picture);
+                importer.alphaIsTransparency = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.SaveAndReimport();
+            }
+
+            Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(picture);
+            SeeThrough(folder + "/Smoke.mat", "Universal Render Pipeline/Particles/Simple Lit", texture);
+            SeeThrough(folder + "/Water.mat", "Universal Render Pipeline/Particles/Unlit", null);
+        }
+
+        private static void SeeThrough(string path, string shader, Texture2D texture)
+        {
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find(shader));
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = Shader.Find(shader);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", 5f);
+            material.SetFloat("_DstBlend", 10f);
+            material.SetFloat("_SrcBlendAlpha", 1f);
+            material.SetFloat("_DstBlendAlpha", 10f);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_Cull", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = 3000;
+            material.SetTexture("_BaseMap", texture);
+            material.SetColor("_BaseColor", Color.white);
+            EditorUtility.SetDirty(material);
         }
 
         private static void BuildCigarettesPrefab()

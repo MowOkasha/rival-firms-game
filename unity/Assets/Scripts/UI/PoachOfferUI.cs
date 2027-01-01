@@ -147,13 +147,14 @@ namespace RivalFirms
             }
 
             UiTheme.ApplyDefaultSkinFont();
+            UiTheme.BeginZoom();
             EnsureStyles();
 
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
+            GUI.DrawTexture(new Rect(0f, 0f, UiTheme.W, UiTheme.H), _backdropTex);
 
             const float width = 540f;
-            const float height = 400f;
-            Rect windowRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+            const float height = 310f;
+            Rect windowRect = new Rect((UiTheme.W - width) * 0.5f, (UiTheme.H - height) * 0.5f, width, height);
 
             GUI.Box(windowRect, GUIContent.none, _windowStyle);
 
@@ -170,9 +171,9 @@ namespace RivalFirms
 
             // Option 1: Defect for Real
             GUILayout.BeginVertical(_cardStyle);
-            GUILayout.Label("Switch teams permanently to the rival firm and start fresh as an Analyst.", _bodyStyle);
+            GUILayout.Label("Change firms and start fresh as an Analyst. Want to spy for your old firm instead? Go and ask your old Boss afterwards.", _bodyStyle);
             GUILayout.Space(6f);
-            if (GUILayout.Button("Defect for Real", _defectBtnStyle, GUILayout.Height(34f)))
+            if (GUILayout.Button("Take the job", _defectBtnStyle, GUILayout.Height(34f)))
             {
                 _pendingChoice = 1;
             }
@@ -180,19 +181,7 @@ namespace RivalFirms
 
             GUILayout.Space(8f);
 
-            // Option 2: Deep Cover (Double-Double Agent)
-            GUILayout.BeginVertical(_cardStyle);
-            GUILayout.Label("Join the rival firm visibly, stay secretly loyal to your old firm + receive a Burner Phone!", _bodyStyle);
-            GUILayout.Space(6f);
-            if (GUILayout.Button("Deep Cover (Double-Double Agent)", _covertBtnStyle, GUILayout.Height(34f)))
-            {
-                _pendingChoice = 2;
-            }
-            GUILayout.EndVertical();
-
-            GUILayout.Space(8f);
-
-            // Option 3: Decline
+            // Option 2: Decline
             GUILayout.BeginVertical(_cardStyle);
             GUILayout.Label("Stay an Intern at your current firm and earn reinstatement through office heroics.", _bodyStyle);
             GUILayout.Space(6f);

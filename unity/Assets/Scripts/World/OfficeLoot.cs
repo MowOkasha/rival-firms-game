@@ -54,7 +54,7 @@ namespace RivalFirms
             {
                 Scatter(
                     OfficeSpots.Select(p => new Vector3(p.x * side, p.y, p.z)),
-                    Trouble[Random.Range(0, Trouble.Length)], ItemType.Lighter, ItemType.Cigarettes);
+                    Trouble[Random.Range(0, Trouble.Length)], ItemType.Lighter, ItemType.Cigarettes, ItemType.Flashlight);
             }
 
             if (DayEventManager.Is(DayEvent.Dodgeball))

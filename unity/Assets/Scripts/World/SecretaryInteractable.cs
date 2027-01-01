@@ -9,7 +9,7 @@ namespace RivalFirms
     /// Own-firm employees get a friendly greeting; opposing-firm players can pay a $2,000 bribe
     /// from firm liquid cash for a 60-second Visitor Pass into the guarded firm's office.
     /// </summary>
-    public class SecretaryInteractable : NetworkBehaviour, IInteractable
+    public class SecretaryInteractable : NetworkBehaviour, IMultiInteractable
     {
         public const float BribeCost = 2000f;
         public const float VisitorPassDuration = 60f;
@@ -41,6 +41,60 @@ namespace RivalFirms
             if (TryGetComponent(out AmbientOfficeNpc npc))
             {
                 npc.Say(line);
+            }
+        }
+
+        private const int Main = 1;
+        private const int Chat = 2;
+        public const int VisitBoss = 3;
+        private const float InterviewPassSeconds = 90f;
+
+        /// <summary>Interns looking for a job, and people who used to work here, get in free.</summary>
+        private bool MayVisitBoss(NetworkedPlayerController player)
+        {
+            return guardedFirm != FirmId.None && player.firmId != guardedFirm && (player.role == FirmRole.Intern || (player.hiredFrom == guardedFirm && player.role != FirmRole.Boss));
+        }
+
+        public void AddChoices(NetworkedPlayerController player, List<Choice> choices)
+        {
+            if (MayVisitBoss(player))
+            {
+                choices.Add(new Choice(VisitBoss, player.role == FirmRole.Intern ? "I'm here for a job interview" : "I left my jacket here"));
+            }
+
+            choices.Add(new Choice(Main, player.firmId == guardedFirm ? "Who came by today?" : $"Bribe for a visitor pass (${BribeCost:N0})"));
+            choices.Add(new Choice(Chat, "Small talk"));
+        }
+
+        [Server]
+        public void ServerChoose(NetworkedPlayerController player, int id)
+        {
+            if (id == Main)
+            {
+                ServerInteract(player);
+                return;
+            }
+
+            if (id == VisitBoss && MayVisitBoss(player))
+            {
+                player.GetComponent<PlayerInventory>().ServerGrantVisitorPass(guardedFirm, InterviewPassSeconds);
+                player.TargetTradeFeedback(player.connectionToClient, true, $"Visitor pass for {InterviewPassSeconds:0} seconds. The Boss's office is at the far end.");
+                if (player.connectionToClient != null)
+                {
+                    TargetSay(player.connectionToClient, player.role == FirmRole.Intern ? "Another one? Far end. Don't touch anything." : "Sure, your 'jacket'. Be quick.");
+                }
+
+                return;
+            }
+
+            if (player.firmId == guardedFirm)
+            {
+                PlayerTasks.Done(player, TaskId.GreetReception);
+            }
+
+            if (player.connectionToClient != null)
+            {
+                TargetSay(player.connectionToClient, new[] { "I've read all your mail. Nice mail.", "The phone rang once. I was scared.", "You have a lovely face for a visitor badge.", "I get paid the same either way, darling." }[Random.Range(0, 4)]);
             }
         }
 

@@ -214,12 +214,62 @@ namespace RivalFirms
             int answer = Persona switch
             {
                 Persona.Steady => mood < 0.7f ? 0 : 1,
-                Persona.Sneaky => mood < 0.2f ? 0 : mood < 0.5f ? 1 : 2,
+                Persona.Sneaky => mood < 0.2f ? 0 : 1,
                 Persona.Hothead => mood < 0.15f ? 0 : 1,
                 _ => mood < 0.45f ? 0 : 1
             };
             DemotionPoachingManager.Instance.ServerRespondToPoachOffer(Me, answer);
             StartCoroutine(Later(1f, () => Say(answer == 0 ? "I'm loyal. For now." : "New firm, new me.")));
+        }
+
+        private float _nextAsk;
+
+        /// <summary>On the way to the other Boss with a question, and allowed to be there.</summary>
+        private bool Visiting => _doing != null && (_doing.Name == "Ask the rivals for a job" || _doing.Name == "Offer to spy");
+
+        /// <summary>Through the other firm's reception, if they'd let this bot in, and up to their Boss.</summary>
+        private IEnumerator VisitRivalBoss(int question)
+        {
+            _nextAsk = Now + 70f;
+            SecretaryInteractable desk = ReceptionOf(Theirs);
+            NetworkedPlayerController boss = BossOf(Theirs);
+            if (desk == null || boss == null)
+            {
+                yield break;
+            }
+
+            if (!_bag.HasValidVisitorPassFor(Theirs))
+            {
+                yield return Body.GoTo(BotNav.StandPoint(desk), 0.5f);
+                yield return Body.Face(desk.transform.position);
+                if (!Me.ServerChoose(desk.netIdentity, SecretaryInteractable.VisitBoss))
+                {
+                    yield break;
+                }
+
+                yield return 0.8f;
+            }
+
+            FirmId before = Mine;
+            yield return Body.GoTo(() => boss != null ? boss.transform.position : (Vector3?)null, 1.7f, giveUp: 45f);
+            if (!Body.Arrived || boss == null)
+            {
+                yield break;
+            }
+
+            yield return Body.Face(boss.transform.position);
+            if (!Me.ServerChoose(boss.netIdentity, question))
+            {
+                yield break;
+            }
+
+            Say(question == BonkIdentityController.AskJob ? "Are you hiring? I can sweep AND trade." : "Can we talk? Quietly?");
+            while (DemotionPoachingManager.Instance.ServerIsWaiting(Me))
+            {
+                yield return 0.3f;
+            }
+
+            _ok = question == BonkIdentityController.AskJob ? Mine != before : IsMole;
         }
 
         private static IEnumerator Later(float seconds, System.Action then)

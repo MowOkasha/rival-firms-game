@@ -444,15 +444,17 @@ namespace RivalFirms
             {
                 _promptStyle = new GUIStyle(GUI.skin.label)
                 {
-                    fontSize = 14,
+                    fontSize = 16,
                     fontStyle = FontStyle.Bold,
                     alignment = TextAnchor.MiddleCenter
                 };
                 UiTheme.ApplyBodyFont(_promptStyle);
             }
 
-            float cx = Screen.width * 0.5f;
-            float cy = Screen.height * 0.5f;
+            Matrix4x4 unscaled = GUI.matrix;
+            UiTheme.BeginZoom();
+            float cx = UiTheme.W * 0.5f;
+            float cy = UiTheme.H * 0.5f;
             if (_crosshairTex == null)
             {
                 _crosshairTex = CreateCrosshair();
@@ -465,6 +467,7 @@ namespace RivalFirms
             GUI.color = previousColor;
             if (!hasTarget)
             {
+                GUI.matrix = unscaled;
                 return;
             }
 
@@ -485,6 +488,7 @@ namespace RivalFirms
             _promptStyle.normal.textColor = Color.white;
             GUI.Label(text, local.HoveredPrompt, _promptStyle);
             GUI.color = previousColor;
+            GUI.matrix = unscaled;
         }
     }
 }

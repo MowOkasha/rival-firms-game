@@ -7,15 +7,15 @@ namespace RivalFirms
 {
     /// <summary>
     /// Networked 3D stylized articulated hand rig and emote controller for NYSE open-outcry hand signs
-    /// and comedic office gestures. Visible in both first-person and third-person, attached to the left side
-    /// of <see cref="NetworkedPlayerController.HeadTransform"/> so it never collides with right-hand held items.
+    /// and comedic office gestures. The detailed hand takes the place of the body's own left hand for as long as the
+    /// sign lasts: <see cref="FitToArm"/> puts it on the end of the arm, in the same skin colour.
     /// </summary>
     [RequireComponent(typeof(NetworkedPlayerController))]
     public class HandEmoteController : NetworkBehaviour
     {
         public const string RigObjectName = "EmoteHandRig";
 
-        private static readonly Vector3 RigRestLocalPosition = new Vector3(-0.34f, -0.22f, 0.56f);
+        private static readonly Vector3 RigRestLocalPosition = new Vector3(-0.25f, -0.17f, 0.42f);
         private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
         private static readonly int LegacyColorPropertyId = Shader.PropertyToID("_Color");
         private static readonly int SmoothnessPropertyId = Shader.PropertyToID("_Smoothness");
@@ -48,12 +48,49 @@ namespace RivalFirms
         /// <summary>World position this player is pointing at, smoothed for remote viewers.</summary>
         public Vector3 SmoothedPointTarget => _smoothedPointTarget;
 
-        /// <summary>Where the detailed sign hand needs the arm to end, while a sign other than pointing is showing.</summary>
-        public bool TryGetSignWrist(out Vector3 wrist)
+        /// <summary>Palm centre to wrist joint.</summary>
+        private const float WristDrop = 0.060f;
+        private const float MostBend = 72f;
+
+        private Vector3 _poseOffset;
+        private Quaternion _poseRotation = Quaternion.identity;
+
+        /// <summary>
+        /// Where the arm should bring its wrist while a one-handed sign is showing, and how far it has got (0 to 1).
+        /// Pointing counts only in your own view: everybody else sees the whole arm point.
+        /// </summary>
+        public bool TryGetSignWrist(out Vector3 wrist, out float weight)
         {
-            bool showing = _rigBuilt && _popProgress > 0.25f && _displayedEmote != HandEmoteType.None && _displayedEmote != HandEmoteType.Point && !HandEmoteMetadata.IsWholeBody(_displayedEmote);
-            wrist = showing ? _forearmCuff.position : default;
+            bool showing = _rigBuilt && _popProgress > 0f && _displayedEmote != HandEmoteType.None && !HandEmoteMetadata.IsWholeBody(_displayedEmote)
+                && (_displayedEmote != HandEmoteType.Point || !_player.IsSeenFromOutside);
+            wrist = showing ? _rigRoot.transform.TransformPoint(_poseOffset + _poseRotation * (Vector3.down * WristDrop)) : default;
+            weight = Mathf.SmoothStep(0f, 1f, _popProgress);
             return showing;
+        }
+
+        /// <summary>Called once the arm is in place. Swaps the plain hand for the detailed one, joined at the wrist.</summary>
+        public void FitToArm(CharacterVisual body, float weight)
+        {
+            Vector3 along = -body.armLowerL.up;
+            Quaternion wanted = _rigRoot.transform.rotation * _poseRotation;
+            Quaternion relaxed = Quaternion.FromToRotation(wanted * Vector3.up, along) * wanted;
+            Quaternion turned = Quaternion.Slerp(relaxed, wanted, weight);
+            Vector3 up = turned * Vector3.up;
+            if (Vector3.Angle(along, up) > MostBend)
+            {
+                // Wrists only go so far.
+                turned = Quaternion.FromToRotation(up, Vector3.RotateTowards(along, up, MostBend * Mathf.Deg2Rad, 0f)) * turned;
+            }
+
+            float scale = body.transform.lossyScale.y;
+            _handRoot.localScale = Vector3.one * scale;
+            _handRoot.SetPositionAndRotation(body.handL.position + turned * (Vector3.up * (WristDrop * scale)), turned);
+            if (_skinMaterial != null)
+            {
+                _skinMaterial.SetColor(BaseColorPropertyId, body.SkinColor);
+            }
+
+            body.SetHandVisible(true, false);
         }
 
         /// <summary>The sign on show, how long it has run and how far it has eased in (0 to 1).</summary>
@@ -89,7 +126,6 @@ namespace RivalFirms
         // Procedural rig references
         private GameObject _rigRoot;
         private Transform _handRoot;
-        private Transform _forearmCuff;
         private Transform _palm;
         private Transform _thumbPivot;
         private Transform _indexPivot;
@@ -107,8 +143,6 @@ namespace RivalFirms
 
         // Runtime materials (cleaned up in OnDestroy)
         private Material _skinMaterial;
-        private Material _cuffMaterial;
-        private Material _sleeveMaterial;
         private Material _censorMaterial;
         private Material _calloutMaterial;
 
@@ -153,8 +187,6 @@ namespace RivalFirms
         private void OnDestroy()
         {
             DestroyMaterial(ref _skinMaterial);
-            DestroyMaterial(ref _cuffMaterial);
-            DestroyMaterial(ref _sleeveMaterial);
             DestroyMaterial(ref _censorMaterial);
             DestroyMaterial(ref _calloutMaterial);
         }
@@ -372,11 +404,11 @@ namespace RivalFirms
 
             if (_handRoot != null)
             {
-                // Other players see the whole arm point, so the floating hand is only for your own view.
+                // The arm and its own hand act these out.
                 bool outside = _player.IsSeenFromOutside;
-                bool armShowsIt = outside && (_displayedEmote == HandEmoteType.Point || HandEmoteMetadata.IsWholeBody(_displayedEmote));
+                bool armShowsIt = (outside && _displayedEmote == HandEmoteType.Point) || HandEmoteMetadata.IsWholeBody(_displayedEmote);
                 _rigRoot.transform.localPosition = outside ? RigOutsideLocalPosition : RigRestLocalPosition;
-                _handRoot.localScale = Vector3.one * (armShowsIt ? 0.0001f : easedScale);
+                _handRoot.localScale = Vector3.one * (armShowsIt ? 0.0001f : 1f);
                 ApplyAnimatedPose(_displayedEmote, _emoteElapsed, dt);
             }
 
@@ -494,8 +526,10 @@ namespace RivalFirms
             HandPose pose = EvaluatePose(emote, t);
             float blend = 1f - Mathf.Exp(-PoseBlendSpeed * dt);
 
-            _handRoot.localPosition = Vector3.Lerp(_handRoot.localPosition, pose.HandOffset, blend);
-            _handRoot.localRotation = Quaternion.Slerp(_handRoot.localRotation, Quaternion.Euler(pose.HandEuler), blend);
+            _poseOffset = Vector3.Lerp(_poseOffset, pose.HandOffset, blend);
+            _poseRotation = Quaternion.Slerp(_poseRotation, Quaternion.Euler(pose.HandEuler), blend);
+            _handRoot.localPosition = _poseOffset;
+            _handRoot.localRotation = _poseRotation;
 
             _thumbPivot.localRotation = Quaternion.Slerp(_thumbPivot.localRotation, Quaternion.Euler(pose.ThumbEuler), blend);
             _indexPivot.localRotation = Quaternion.Slerp(_indexPivot.localRotation, Quaternion.Euler(pose.IndexEuler), blend);
@@ -721,7 +755,7 @@ namespace RivalFirms
             _calloutRenderer.enabled = true;
 
             float bob = Mathf.Sin(_emoteElapsed * 5.5f) * 0.015f;
-            Vector3 anchorLocal = _handRoot != null ? _handRoot.localPosition : Vector3.zero;
+            Vector3 anchorLocal = _poseOffset;
             _calloutTransform.localPosition = anchorLocal + new Vector3(0f, 0.30f + bob, 0f);
             _calloutTransform.localScale = Vector3.one * easedScale;
 
@@ -795,28 +829,6 @@ namespace RivalFirms
             handRootObj.transform.SetParent(_rigRoot.transform, false);
             _handRoot = handRootObj.transform;
 
-            // ForearmCuff: crisp white shirt cuff + dark suit sleeve base
-            GameObject cuffPivot = new GameObject("ForearmCuff");
-            cuffPivot.transform.SetParent(_handRoot, false);
-            cuffPivot.transform.localPosition = new Vector3(0f, -0.095f, 0f);
-            _forearmCuff = cuffPivot.transform;
-
-            CreatePart(
-                "CuffWhite",
-                PrimitiveType.Cube,
-                _forearmCuff,
-                new Vector3(0f, 0.015f, 0f),
-                new Vector3(0.082f, 0.055f, 0.044f),
-                _cuffMaterial);
-
-            CreatePart(
-                "SleeveDark",
-                PrimitiveType.Cube,
-                _forearmCuff,
-                new Vector3(0f, -0.048f, 0f),
-                new Vector3(0.092f, 0.082f, 0.052f),
-                _sleeveMaterial);
-
             // Palm: stylized hand palm + wrist bridge
             _palm = CreatePart(
                 "Palm",
@@ -830,8 +842,8 @@ namespace RivalFirms
                 "Wrist",
                 PrimitiveType.Capsule,
                 _handRoot,
-                new Vector3(0f, -0.052f, 0f),
-                new Vector3(0.062f, 0.028f, 0.030f),
+                new Vector3(0f, -0.056f, 0f),
+                new Vector3(0.068f, 0.034f, 0.046f),
                 _skinMaterial);
 
             // Fingers on left hand: Thumb on +X (inner side), Index -> Pinky from +X to -X
@@ -980,16 +992,6 @@ namespace RivalFirms
             if (_skinMaterial == null)
             {
                 _skinMaterial = CreateLitMaterial(litShader, new Color(0.89f, 0.75f, 0.56f, 1f), 0.15f);
-            }
-
-            if (_cuffMaterial == null)
-            {
-                _cuffMaterial = CreateLitMaterial(litShader, new Color(0.95f, 0.96f, 0.98f, 1f), 0.15f);
-            }
-
-            if (_sleeveMaterial == null)
-            {
-                _sleeveMaterial = CreateLitMaterial(litShader, new Color(0.14f, 0.16f, 0.21f, 1f), 0.18f);
             }
 
             if (_censorMaterial == null)

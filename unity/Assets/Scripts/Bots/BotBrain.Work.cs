@@ -89,6 +89,7 @@ namespace RivalFirms
 
         private void NewDay()
         {
+            _startWorkAt = Match.currentDay <= 1 ? Now + SpawnSpots.IntroSeconds - 1.5f : 0f;
             _skippedTasks.Clear();
             _madeToday = 0;
             _nextDirty = Now + Random.Range(25f, 60f);
@@ -158,7 +159,30 @@ namespace RivalFirms
                 yield break;
             }
 
-            yield return Body.Use(fire, hurry: true);
+            yield return Body.GoTo(BotNav.StandPoint(fire), 0.8f, true);
+            if (!Body.Arrived || fire == null)
+            {
+                yield break;
+            }
+
+            PlayerGadgets gadgets = GetComponent<PlayerGadgets>();
+            Vector3 flames = ((IBurnable)fire).FirePoint;
+            yield return Body.Face(flames);
+            Body.LookAt(flames);
+            yield return 0.2f;
+            gadgets.ServerSpray(true);
+            float giveUp = Now + 3.5f;
+            while (((IBurnable)fire).IsBurning && Now < giveUp)
+            {
+                yield return 0.1f;
+            }
+
+            gadgets.ServerSpray(false);
+            if (((IBurnable)fire).IsBurning)
+            {
+                ((IBurnable)fire).ServerPutOut(Me);
+            }
+
             _ok = BurningThing() == null;
             yield return 0.5f;
             EmptyHand();
@@ -633,6 +657,7 @@ namespace RivalFirms
             // Some people just like holding a cup. It is also handy for throwing.
             yield return Random.Range(0.8f, 2.5f);
             _bag.ServerUseHeldItem();
+            yield return PlayerInventory.DrinkSeconds + 0.2f;
             _ok = true;
         }
 
@@ -640,6 +665,7 @@ namespace RivalFirms
         {
             yield return Random.Range(0.6f, 1.6f);
             _bag.ServerUseHeldItem();
+            yield return PlayerInventory.DrinkSeconds + 0.2f;
             _ok = true;
         }
 

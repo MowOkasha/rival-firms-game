@@ -33,6 +33,21 @@ namespace RivalFirms
             _bodyStyle = null;
         }
 
+        // ------------------------------------------------------------------
+        // Size. The older panels were drawn in raw pixels, which made them tiny on sharp screens.
+        // ------------------------------------------------------------------
+
+        /// <summary>How much bigger than their original pixels those panels are on this screen.</summary>
+        public static float Zoom => Mathf.Clamp(Mathf.Min(Screen.height / 1080f * 1.45f, Screen.width / 1280f), 0.8f, 6f);
+
+        /// <summary>Size of the screen in the units those panels use.</summary>
+        public static float W => Screen.width / Zoom;
+
+        public static float H => Screen.height / Zoom;
+
+        /// <summary>Call at the start of OnGUI, and lay out with <see cref="W"/> and <see cref="H"/>.</summary>
+        public static void BeginZoom() => GUI.matrix = Matrix4x4.Scale(new Vector3(Zoom, Zoom, 1f));
+
         /// <summary>Clean font for text placed in the 3D world. Safe to use outside OnGUI.</summary>
         public static Font WorldFont
         {

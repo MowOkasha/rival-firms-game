@@ -105,7 +105,7 @@ namespace RivalFirms
             winReason = WinReason.None;
             currentDay = 1;
             currentPhase = MatchPhase.Workday;
-            phaseTimeRemaining = workdayDuration;
+            phaseTimeRemaining = workdayDuration + SpawnSpots.IntroSeconds;
 
             if (MarketManager.Instance != null)
             {
@@ -141,6 +141,7 @@ namespace RivalFirms
             }
 
             CaseFile.ServerNewDay();
+            SpawnSpots.ServerPlaceEveryone();
             DayEventManager.Instance?.ServerNewDay();
             OfficeLoot.ServerNewDay();
             PlayerTasks.ServerAssignAll();
@@ -249,6 +250,8 @@ namespace RivalFirms
 
                 player.careerEarnings = MarketManager.StartingPay;
                 player.matchResult = MatchResult.None;
+                player.uncaughtMole = false;
+                player.hiredFrom = FirmId.None;
                 player.speedMultiplier = 1f;
                 if (player.connectionToClient != null)
                 {
@@ -284,6 +287,7 @@ namespace RivalFirms
                     break;
 
                 case MatchPhase.Workday:
+                    DayEventManager.Instance?.ServerDayIsOver();
                     if (MarketManager.Instance != null)
                     {
                         MarketManager.Instance.ServerCloseAllOptions();
@@ -316,8 +320,9 @@ namespace RivalFirms
                     phaseTimeRemaining = workdayDuration;
                     ServerStandEveryoneUp();
                     CaseFile.ServerNewDay();
-            DayEventManager.Instance?.ServerNewDay();
-            OfficeLoot.ServerNewDay();
+                    SpawnSpots.ServerPlaceEveryone();
+                    DayEventManager.Instance?.ServerNewDay();
+                    OfficeLoot.ServerNewDay();
                     PlayerTasks.ServerAssignAll();
                     break;
 
@@ -339,6 +344,7 @@ namespace RivalFirms
                 SecretRoleManager.Instance.ServerPopulatePostMatchReveal();
             }
 
+            DayEventManager.Instance?.ServerDayIsOver();
             winningFirm = winner;
             winReason = reason;
             phaseTimeRemaining = 0f;

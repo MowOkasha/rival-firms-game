@@ -226,7 +226,8 @@ namespace RivalFirms
             float dyUp = mousePos.y - Screen.height * 0.5f;
             float distSq = dx * dx + dyUp * dyUp;
 
-            if (distSq < CenterDeadzonePx * CenterDeadzonePx)
+            float dead = CenterDeadzonePx * UiTheme.Zoom;
+            if (distSq < dead * dead)
             {
                 HoveredSliceIndex = -1;
                 HoveredEmote = HandEmoteType.None;
@@ -309,6 +310,7 @@ namespace RivalFirms
             }
 
             UiTheme.ApplyDefaultSkinFont();
+            UiTheme.BeginZoom();
             EnsureTextures();
             EnsureStyles();
 
@@ -319,14 +321,14 @@ namespace RivalFirms
             }
 
             int count = Mathf.Min(SliceCount, wheelOrder.Count);
-            float centerX = Screen.width * 0.5f;
-            float centerY = Screen.height * 0.5f;
-            float wheelSize = Mathf.Clamp(Mathf.Min(Screen.width, Screen.height) * 0.80f, 560f, 780f);
+            float centerX = UiTheme.W * 0.5f;
+            float centerY = UiTheme.H * 0.5f;
+            float wheelSize = Mathf.Clamp(Mathf.Min(UiTheme.W, UiTheme.H) * 0.90f, 480f, 780f);
             float wheelRadius = wheelSize * 0.5f;
             Rect wheelRect = new Rect(centerX - wheelRadius, centerY - wheelRadius, wheelSize, wheelSize);
 
             // Subtle dark screen vignette so the radial wheel pops cleanly
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
+            GUI.DrawTexture(new Rect(0f, 0f, UiTheme.W, UiTheme.H), _backdropTex);
 
             // 1. Base circular radial ring disc with dividers
             GUI.DrawTexture(wheelRect, _wheelBaseTex);

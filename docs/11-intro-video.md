@@ -28,6 +28,8 @@ A "How to play" video of a little over two minutes, filmed inside the real game 
 
 Each character first gets a portrait with a list of what they can do.
 
+**Out of date since 0.12.0:** it shows the smaller office and the old Bonk Day.
+
 ## Filming it again
 Do this whenever the look or the controls change:
 1. Open the project in Unity.

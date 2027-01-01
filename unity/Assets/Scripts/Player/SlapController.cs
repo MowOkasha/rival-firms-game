@@ -123,9 +123,10 @@ namespace RivalFirms
                 return;
             }
 
+            bool click = _inventory == null || !ItemMetadata.HasClickAction(_inventory.visibleHandItem);
             bool slapPressed =
                 (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame) ||
-                (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+                (click && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
 
             if (slapPressed && Time.unscaledTime >= _localNextSlapTime)
             {
@@ -163,7 +164,7 @@ namespace RivalFirms
             GUI.color = prevColor;
         }
 
-        private bool MaySlap => _playerController.role == FirmRole.Boss || DayEventManager.Is(DayEvent.SlapDay);
+        private bool MaySlap => !DayEventManager.InBattle && (_playerController.role == FirmRole.Boss || DayEventManager.Is(DayEvent.SlapDay));
 
         [Command]
         private void CmdAttemptSlap()

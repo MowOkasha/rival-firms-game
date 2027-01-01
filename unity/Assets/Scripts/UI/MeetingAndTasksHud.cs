@@ -83,7 +83,7 @@ namespace RivalFirms
 
             MenuGui.Begin();
             DrawHoldBar(local.HoldProgress);
-            if (match.currentPhase == MatchPhase.Workday)
+            if (match.currentPhase == MatchPhase.Workday && !DayEventManager.InBattle)
             {
                 DrawDragHint(local);
             }
@@ -116,7 +116,7 @@ namespace RivalFirms
 
         private void DrawTasks(PlayerTasks tasks)
         {
-            const float width = 292f;
+            const float width = 348f;
             const float row = 44f;
             float x = 26f;
             float y = MenuGui.Height * 0.30f;

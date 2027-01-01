@@ -23,7 +23,7 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 13 | **Intern ID checks** | Interns can catch intruders to earn their job back | [03](03-roles-and-abilities.md) |
 | 14 | **Café poaching** | Bosses can recruit rival Interns in the lobby café | [06](06-economy-and-rules.md) |
 | 15 | **New look** | New characters, two-tone doors, wall signs, name tags, a tug-of-war score bar and film-style lighting effects | [Art Bible](ART_BIBLE.md) |
-| 16 | **Handheld item models** | All 13 items have their own 3D model, in the hand and on the floor | [Art Bible](ART_BIBLE.md) |
+| 16 | **Handheld item models** | All 17 items have their own 3D model, in the hand and on the floor | [Art Bible](ART_BIBLE.md) |
 | 17 | **Steam friends & dev mode** | Host, invite, friends list, short join codes, a waiting room, and testing tools that disappear from the public release | [09](09-steam-and-testing.md) |
 | 18 | **Rejoining** | Automatic reconnecting after a dropped connection, a Rejoin button, and the host keeps your seat until the match ends | [09](09-steam-and-testing.md) |
 | 19 | **The daily meeting** | Real tables, a podium, a TV with a silly slide deck, a photo of the best employee and a vote on the Saboteur | [02](02-core-loop.md) |
@@ -38,9 +38,9 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 28 | **Tips, links and news** | Secrets go to one firm. Fake links give a virus that IT has to clear. | [12](12-game-summary.md) |
 | 29 | **Hidden rival worth & the IT duel** | The rivals' money is only sent to players who spied or hacked for it | [12](12-game-summary.md) |
 | 30 | **Tool closet, vending & daily loot** | Tools on shelves with prices, personal money to spend, and loose items in new places every day | [12](12-game-summary.md) |
-| 31 | **Repairs & spreading fire** | Hold E to fix. Fires reach the desks. | [12](12-game-summary.md) |
+| 31 | **Repairs & fire** | Hold E to fix. Fires smoke, ring an alarm and set off the sprinklers. | [12](12-game-summary.md) |
 | 32 | **Mole vote & ID checks for all** | Fire a suspect in the meeting. Anyone can challenge a stranger. | [12](12-game-summary.md) |
-| 33 | **Daily events** | 14 silly events, one per day | [12](12-game-summary.md) |
+| 33 | **Daily events** | 13 silly events, one per day | [12](12-game-summary.md) |
 | 34 | **Evidence, missions & coups** | Clues on the vote, a secret mission for the mole, and staff can replace the Boss | [12](12-game-summary.md) |
 | 35 | **Typed talking** | Press Enter. Only people nearby receive it. | [12](12-game-summary.md) |
 | 36 | **Photos in the meeting** | Press P to put your photo on the TV. Everybody at the table sees the real picture. | [12](12-game-summary.md) |
@@ -48,6 +48,17 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 38 | **Bigger, maze-like offices** | 14 m longer, six new rooms, computers spread out, and a shared power room | [04](04-office-layout.md) |
 | 39 | **Talking to the lobby** | Coffee, gossip, tips and junk from the café regulars | [12](12-game-summary.md) |
 | 40 | **The dark hides you** | Bots can't see anybody in an office without power | [12](12-game-summary.md) |
+| 41 | **"You are..." screen** | Your job, what you can do and your own character, right before you start | [12](12-game-summary.md) |
+| 42 | **Bonk Day battle** | Two teams in the lobby, first to two rounds | [12](12-game-summary.md) |
+| 43 | **Choice wheel** | Hold E when there's more than one thing to do | [03](03-roles-and-abilities.md) |
+| 44 | **Night vision, flashlight, smoke** | See in the dark, or hide in a cloud of foam | [03](03-roles-and-abilities.md) |
+| 45 | **Your own arms** | You see your own arms hold, drink, swing and sign | [03](03-roles-and-abilities.md) |
+| 46 | **Camera screen** | Look through your firm's photos on the back of the camera | [12](12-game-summary.md) |
+| 47 | **Asking for a job** | Interns walk up to the rival Boss, who hires or refuses. Then they can offer their old Boss to spy. | [12](12-game-summary.md) |
+| 48 | **Moles on the results stage** | Uncaught moles stand with their real firm, in red | [12](12-game-summary.md) |
+| 49 | **Map** | Drawn from the real walls each time the office is rebuilt, so it is never out of date | [12](12-game-summary.md) |
+| 50 | **Live portrait** | Your own face, name and job, reacting to what happens to you | [12](12-game-summary.md) |
+| 51 | **Company shop** | Upgrades on a counter in the meeting room instead of a menu on the TV | [12](12-game-summary.md) |
 
 ---
 
@@ -65,4 +76,4 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | **Spending personal pay** *(optional)* | Pay is a score only | A decision on [Q-004](../OPEN_QUESTIONS.md) |
 
 ### Decisions Still Open
-[OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md) has thirteen. Each has a working default, so none of them blocks playing.
+[OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md) has fourteen. Each has a working default, so none of them blocks playing.

@@ -202,6 +202,7 @@ namespace RivalFirms
             }
 
             UiTheme.ApplyDefaultSkinFont();
+            UiTheme.BeginZoom();
             EnsureStyles();
 
             // The monitor fills the view while seated, and its taskbar already shows the day and timer.
@@ -213,8 +214,15 @@ namespace RivalFirms
 
             DrawScandalHeadlineBanner();
             DrawHackAlarm();
-            DrawBurnerPhoneBadge();
-            DrawControlsHint();
+            if (BurnerPhoneUI.Instance == null || !BurnerPhoneUI.Instance.IsOpen)
+            {
+                DrawBurnerPhoneBadge();
+                if (!MiniMap.IsShowing)
+                {
+                    DrawControlsHint();
+                }
+            }
+
             DrawWaitingHint(match);
 
             bool terminalOpen = (DeskTerminalUI.Instance != null && DeskTerminalUI.Instance.IsOpen)
@@ -248,7 +256,7 @@ namespace RivalFirms
             bool live = market != null && market.RivalLive;
 
             // Leaves room for the phone badge in the corner of small windows.
-            float barWidth = Mathf.Min(860f, Screen.width - 640f);
+            float barWidth = Mathf.Min(860f, UiTheme.W - 640f);
             float barHeight = 74f;
             bool canTakeover = knowA && knowB && CanExecuteHostileTakeover(match, market, local, worthA, worthB);
             if (canTakeover)
@@ -256,7 +264,7 @@ namespace RivalFirms
                 barHeight += 38f;
             }
 
-            Rect barRect = new Rect((Screen.width - barWidth) * 0.5f, 10f, barWidth, barHeight);
+            Rect barRect = new Rect((UiTheme.W - barWidth) * 0.5f, 10f, barWidth, barHeight);
 
             // Net worth tug-of-war. Without a spy, the rivals' half is just a question mark.
             float total = Mathf.Max(1f, Mathf.Max(0f, worthA) + Mathf.Max(0f, worthB));
@@ -311,8 +319,8 @@ namespace RivalFirms
 
             string text = NetworkServer.active ? "Press Esc to invite friends and start the match" : "Waiting for the host to start. Press Esc for the menu";
             float width = _roleStyle.CalcSize(new GUIContent(text)).x + 36f;
-            DrawSolid(new Rect((Screen.width - width) * 0.5f, 82f, width, 30f), new Color(0.06f, 0.06f, 0.07f, 0.84f));
-            ShadowLabel(new Rect(0f, 82f, Screen.width, 30f), text, _roleStyle, TextAnchor.MiddleCenter);
+            DrawSolid(new Rect((UiTheme.W - width) * 0.5f, 82f, width, 30f), new Color(0.06f, 0.06f, 0.07f, 0.84f));
+            ShadowLabel(new Rect(0f, 82f, UiTheme.W, 30f), text, _roleStyle, TextAnchor.MiddleCenter);
         }
 
         private static void DrawSolid(Rect rect, Color color)
@@ -343,8 +351,8 @@ namespace RivalFirms
                 return;
             }
 
-            float width = Mathf.Clamp(Screen.width * 0.72f, 560f, 880f);
-            Rect bannerRect = new Rect((Screen.width - width) * 0.5f, 102f, width, 38f);
+            float width = Mathf.Clamp(UiTheme.W * 0.72f, 560f, 880f);
+            Rect bannerRect = new Rect((UiTheme.W - width) * 0.5f, 106f, width, 38f);
             GUI.Box(bannerRect, market.LastScandalHeadline, _scandalBannerStyle);
         }
 
@@ -359,7 +367,7 @@ namespace RivalFirms
 
             bool mine = HackSessionController.CanHelpIT(local);
             string text = mine ? "WE'RE BEING HACKED! Get to the server room and DEFEND!" : "WE'RE BEING HACKED! Find IT!";
-            Rect rect = new Rect(Screen.width * 0.5f - 320f, 146f, 640f, 40f);
+            Rect rect = new Rect(UiTheme.W * 0.5f - 320f, 146f, 640f, 40f);
             DrawSolid(rect, Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f ? new Color(0.72f, 0.08f, 0.10f, 0.95f) : new Color(0.42f, 0.04f, 0.06f, 0.95f));
             ShadowLabel(rect, text, _phaseStyle, TextAnchor.MiddleCenter);
         }
@@ -377,7 +385,7 @@ namespace RivalFirms
 
             const float width = 270f;
             const float height = 28f;
-            Rect badgeRect = new Rect(Screen.width - width - 14f, 12f, width, height);
+            Rect badgeRect = new Rect(UiTheme.W - width - 14f, 12f, width, height);
             GUI.Box(badgeRect, badgeText, _burnerBadgeStyle);
         }
 
@@ -385,22 +393,22 @@ namespace RivalFirms
         {
             const float width = 136f;
             const float height = 26f;
-            Rect hintRect = new Rect(Screen.width - width - 14f, Screen.height - height - 14f, width, height);
+            Rect hintRect = new Rect(UiTheme.W - width - 14f, UiTheme.H - height - 14f, width, height);
             GUI.Box(hintRect, "[Tab] Controls", _controlsHintStyle);
         }
 
         private void DrawBoardroomStandUpBanner()
         {
-            float width = Mathf.Clamp(Screen.width * 0.78f, 640f, 940f);
+            float width = Mathf.Clamp(UiTheme.W * 0.78f, 640f, 940f);
             float height = 38f;
             float y = 100f;
-            Rect bannerRect = new Rect((Screen.width - width) * 0.5f, y, width, height);
+            Rect bannerRect = new Rect((UiTheme.W - width) * 0.5f, y, width, height);
 
             GUI.Box(bannerRect, GUIContent.none, _standupBannerStyle);
             GUILayout.BeginArea(new Rect(bannerRect.x + 12f, bannerRect.y + 6f, bannerRect.width - 24f, bannerRect.height - 12f));
             GUILayout.BeginHorizontal();
             GUILayout.Label(
-                "DAILY MEETING. Press E at the TV for the shop and staff.",
+                "DAILY MEETING. Shop and staff files are on the counter by the podium.",
                 _bodyStyle);
             GUILayout.Space(8f);
             string toggleLabel = IsBoardroomPanelOpen ? "Close Panel" : "Open Panel";
@@ -415,16 +423,16 @@ namespace RivalFirms
         private void DrawBoardroomOverlay(MatchLoopManager match)
         {
             MarketManager market = MarketManager.Instance;
-            float width = Mathf.Clamp(Screen.width * 0.70f, 620f, 840f);
-            float height = Mathf.Clamp(Screen.height - 160f, 440f, 640f);
-            Rect panelRect = new Rect((Screen.width - width) * 0.5f, 146f, width, height);
+            float width = Mathf.Clamp(UiTheme.W * 0.70f, 620f, 840f);
+            float height = Mathf.Clamp(UiTheme.H - 160f, 440f, 640f);
+            Rect panelRect = new Rect((UiTheme.W - width) * 0.5f, 146f, width, height);
 
             GUI.Box(panelRect, GUIContent.none, _panelStyle);
             GUILayout.BeginArea(new Rect(panelRect.x + 18f, panelRect.y + 14f, panelRect.width - 36f, panelRect.height - 28f));
 
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
-            GUILayout.Label(match.currentPhase == MatchPhase.Boardroom ? $"DAY {match.currentDay}: CLOSING SUMMARY" : $"DAY {match.currentDay}: SHOP AND STAFF", _overlayTitleStyle);
+            GUILayout.Label(match.currentPhase == MatchPhase.Boardroom ? $"DAY {match.currentDay}: CLOSING SUMMARY" : $"DAY {match.currentDay}: STAFF AND SUMMARY", _overlayTitleStyle);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Close", _dangerBtnStyle, GUILayout.Width(72f), GUILayout.Height(26f)))
             {
@@ -467,9 +475,6 @@ namespace RivalFirms
                 }
             }
             GUILayout.EndVertical();
-
-            GUILayout.Space(10f);
-            DrawBoardroomShopSection();
 
             GUILayout.Space(10f);
             DrawBoardroomEvidencePhotosSection();
@@ -714,59 +719,6 @@ namespace RivalFirms
             }
 
             GUILayout.EndVertical();
-        }
-
-        private void DrawBoardroomShopSection()
-        {
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            FirmSystemsManager systems = FirmSystemsManager.Instance;
-            FirmId myFirm = local != null ? local.firmId : FirmId.None;
-            bool isBoss = local != null && local.role == FirmRole.Boss && (myFirm == FirmId.FirmA || myFirm == FirmId.FirmB);
-
-            GUILayout.Label("BOARDROOM SHOP UPGRADES", _sectionHeaderStyle);
-            GUILayout.BeginVertical(_cardStyle);
-
-            bool hasFirewall = systems != null && systems.HasFirewall(myFirm);
-            bool hasBackdoor = systems != null && systems.HasBackdoorAlarm(myFirm);
-            bool hasEspresso = systems != null && systems.HasEspresso(myFirm);
-
-            GUILayout.BeginHorizontal();
-            DrawShopUpgradeButton(local, isBoss, "firewall", "Firewall Upgrade", "$4k", hasFirewall);
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(6f);
-
-            GUILayout.BeginHorizontal();
-            DrawShopUpgradeButton(local, isBoss, "backdoor_alarm", "Backdoor Alarm", "$3k", hasBackdoor);
-            GUILayout.Space(6f);
-            DrawShopUpgradeButton(local, isBoss, "espresso", "Premium Espresso", "$2k", hasEspresso);
-            GUILayout.EndHorizontal();
-
-            if (!isBoss)
-            {
-                GUILayout.Space(4f);
-                GUILayout.Label("Only the Firm Boss can purchase Boardroom Shop upgrades.", _noteStyle);
-            }
-
-            GUILayout.EndVertical();
-        }
-
-        private void DrawShopUpgradeButton(
-            NetworkedPlayerController local,
-            bool isBoss,
-            string upgradeId,
-            string title,
-            string priceTag,
-            bool owned)
-        {
-            string label = owned ? $"{title} [OWNED]" : $"{title} ({priceTag})";
-            bool prevEnabled = GUI.enabled;
-            GUI.enabled = isBoss && !owned;
-            if (GUILayout.Button(label, _hostBtnStyle, GUILayout.Height(30f)))
-            {
-                local.CmdPurchaseUpgrade(upgradeId);
-            }
-            GUI.enabled = prevEnabled;
         }
 
         private void DrawFirmDaySummaryCard(string title, FirmFinanceState finance, Color accentColor)

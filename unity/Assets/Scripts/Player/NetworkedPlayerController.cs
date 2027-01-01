@@ -61,6 +61,14 @@ namespace RivalFirms
         [SyncVar]
         public MatchResult matchResult;
 
+        /// <summary>A Double Agent nobody caught. Set only on the results stage.</summary>
+        [SyncVar]
+        public bool uncaughtMole;
+
+        /// <summary>The firm this person left for the one they're at now, or None. Everybody heard about it.</summary>
+        [SyncVar]
+        public FirmId hiredFrom = FirmId.None;
+
         /// <summary>True for everyone else's body, and for your own while you watch it on the results stage.</summary>
         public bool IsSeenFromOutside => !isLocalPlayer || VictoryStage.IsShowing || FilmCamera != null;
 
@@ -261,6 +269,7 @@ namespace RivalFirms
             !IsSeatedLocally &&
             !_isReturningFromSeat &&
             !IsAnyUiModalOpen &&
+            !RoleIntro.IsShowing &&
             (_bonkController == null || !_bonkController.isKnockedOut) &&
             (MatchHud.Instance == null || !MatchHud.Instance.IsBoardroomPanelOpen) &&
             (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen) &&
@@ -1097,7 +1106,7 @@ namespace RivalFirms
 
         private void HandleMovement()
         {
-            Vector2 moveInput = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+            Vector2 moveInput = _moveAction != null && !DayEventManager.FeetAreFrozen ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             bool isCrouching = _crouchAction != null && _crouchAction.IsPressed();
             bool isSprinting = !isCrouching && _sprintAction != null && _sprintAction.IsPressed();
             if (_sittingInMeeting && (moveInput.sqrMagnitude > 0.1f || MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.Boardroom))
@@ -1137,7 +1146,7 @@ namespace RivalFirms
             _verticalVelocity += gravity * Time.deltaTime;
 
             // On a wet floor you go where you were going, not where you want to.
-            _glide = DayEventManager.Is(DayEvent.WetFloor) ? Vector3.Lerp(_glide, moveDir * speed * 1.25f, 1f - Mathf.Exp(-1.5f * Time.deltaTime)) : moveDir * speed;
+            _glide = DayEventManager.Is(DayEvent.WetFloor) || FirmSystemsManager.IsWet(transform.position) ? Vector3.Lerp(_glide, moveDir * speed * 1.25f, 1f - Mathf.Exp(-1.5f * Time.deltaTime)) : moveDir * speed;
             Vector3 velocity = _glide + _externalVelocity;
             velocity.y = _verticalVelocity;
             _characterController.Move(velocity * Time.deltaTime);
@@ -1248,6 +1257,11 @@ namespace RivalFirms
         {
             HoveredInteractable = null;
             HoveredPrompt = string.Empty;
+            _choices.Clear();
+            if (DayEventManager.InBattle)
+            {
+                return;
+            }
 
             Transform origin = HeadTransform;
             Ray ray = new Ray(origin.position, origin.forward);
@@ -1264,6 +1278,85 @@ namespace RivalFirms
 
             HoveredInteractable = interactable;
             HoveredPrompt = interactable.GetInteractionPrompt(this);
+            if (interactable is IMultiInteractable multi)
+            {
+                multi.AddChoices(this, _choices);
+                if (_choices.Count > 0)
+                {
+                    HoveredPrompt = _choices.Count > 1 ? $"{_choices[0].Label}   (hold for more)" : _choices[0].Label;
+                }
+            }
+        }
+
+        /// <summary>How long E has to be held before the wheel opens. A shorter press does the first thing on it.</summary>
+        private const float WheelAfter = 0.18f;
+
+        private readonly List<Choice> _choices = new List<Choice>();
+        private NetworkIdentity _choosing;
+        private float _pressedAt;
+
+        /// <summary>True when what you look at is used with the wheel instead of the plain way.</summary>
+        private bool HandleChoices(NetworkIdentity target)
+        {
+            if (_choices.Count == 0)
+            {
+                _choosing = null;
+                return false;
+            }
+
+            if (_interactAction.WasPressedThisFrame())
+            {
+                if (_choices.Count == 1)
+                {
+                    CmdChoose(target, _choices[0].Id);
+                    return true;
+                }
+
+                _choosing = target;
+                _pressedAt = Time.unscaledTime;
+            }
+
+            if (_choosing != target)
+            {
+                _choosing = null;
+                return true;
+            }
+
+            if (!_interactAction.IsPressed())
+            {
+                CmdChoose(target, _choices[0].Id);
+                _choosing = null;
+            }
+            else if (Time.unscaledTime - _pressedAt >= WheelAfter)
+            {
+                InteractWheel.Open(target, _choices);
+                _choosing = null;
+            }
+
+            return true;
+        }
+
+        [Command]
+        public void CmdChoose(NetworkIdentity target, int id) => ServerChoose(target, id);
+
+        /// <summary>Only what the wheel would really offer this player right now.</summary>
+        [Server]
+        public bool ServerChoose(NetworkIdentity target, int id)
+        {
+            if (!ServerCanReach(target, out IInteractable thing) || !(thing is IMultiInteractable multi))
+            {
+                return false;
+            }
+
+            List<Choice> offered = new List<Choice>();
+            multi.AddChoices(this, offered);
+            if (!offered.Exists(c => c.Id == id))
+            {
+                return false;
+            }
+
+            multi.ServerChoose(this, id);
+            return true;
         }
 
         /// <summary>0 to 1 while the local player is holding E on something slow.</summary>
@@ -1278,6 +1371,12 @@ namespace RivalFirms
         {
             NetworkIdentity target = HoveredInteractable is Component component ? component.GetComponentInParent<NetworkIdentity>() : null;
             if (_interactAction == null || target == null)
+            {
+                StopHolding();
+                return;
+            }
+
+            if (HandleChoices(target))
             {
                 StopHolding();
                 return;
@@ -1343,9 +1442,19 @@ namespace RivalFirms
         [Server]
         public void ServerTryInteract(NetworkIdentity targetNetId)
         {
-            if (targetNetId == null)
+            if (ServerCanReach(targetNetId, out IInteractable interactable))
             {
-                return;
+                interactable.ServerInteract(this);
+            }
+        }
+
+        [Server]
+        private bool ServerCanReach(NetworkIdentity targetNetId, out IInteractable interactable)
+        {
+            interactable = null;
+            if (targetNetId == null || DayEventManager.InBattle || (_bonkController != null && _bonkController.isKnockedOut))
+            {
+                return false;
             }
 
             Vector3 playerPos = HeadTransform.position;
@@ -1361,17 +1470,12 @@ namespace RivalFirms
             float distance = Vector3.Distance(playerPos, targetPos);
             if (distance > serverMaxInteractDistance)
             {
-                return;
+                return false;
             }
 
-            IInteractable interactable = targetNetId.GetComponent<IInteractable>()
+            interactable = targetNetId.GetComponent<IInteractable>()
                 ?? targetNetId.GetComponentInChildren<IInteractable>();
-            if (interactable == null || !interactable.CanInteract(this))
-            {
-                return;
-            }
-
-            interactable.ServerInteract(this);
+            return interactable != null && interactable.CanInteract(this);
         }
 
         [Command]
@@ -1610,6 +1714,13 @@ namespace RivalFirms
             TargetTradeFeedback(connectionToClient, ok, feedback);
         }
 
+        /// <summary>The Boss's yes or no to somebody asking for a job or a deal.</summary>
+        [Command]
+        public void CmdAnswerAsk(bool yes)
+        {
+            DemotionPoachingManager.Instance?.ServerAnswerAsk(this, yes);
+        }
+
         [Command]
         public void CmdRespondToPoachOffer(int choice)
         {
@@ -1696,8 +1807,9 @@ namespace RivalFirms
 
         /// <summary>Gets up from whatever this player was doing and stands them on the results stage.</summary>
         [Server]
-        public void ServerGoOnStage(Vector3 pos, Quaternion rot, MatchResult result)
+        public void ServerGoOnStage(Vector3 pos, Quaternion rot, MatchResult result, bool mole)
         {
+            uncaughtMole = mole;
             matchResult = result;
             isSeatedAtDesk = false;
             if (Bot != null)

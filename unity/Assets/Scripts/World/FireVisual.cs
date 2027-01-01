@@ -22,7 +22,13 @@ namespace RivalFirms
             return player != null && player.TryGetComponent(out PlayerInventory inventory) && inventory.visibleHandItem == item;
         }
 
-        public static FireVisual Create(Transform parent, Vector3 at, float size)
+        /// <summary>A lighter in the hand or the pocket.</summary>
+        public static bool HasLighter(NetworkedPlayerController player)
+        {
+            return player != null && player.TryGetComponent(out PlayerInventory inventory) && inventory.Has(ItemType.Lighter);
+        }
+
+        public static FireVisual Create(Transform parent, Vector3 at, float size, bool smoke = true)
         {
             GameObject root = new GameObject("Fire");
             root.transform.SetParent(parent, false);
@@ -30,7 +36,21 @@ namespace RivalFirms
             root.transform.localScale = Vector3.one * size;
             FireVisual fire = root.AddComponent<FireVisual>();
             fire.Build();
+            if (smoke)
+            {
+                Effects.FireSmoke(root.transform, size);
+            }
+
             return fire;
+        }
+
+        private float _strength = 2.4f;
+
+        /// <summary>How far the light reaches and how bright it is.</summary>
+        public void SetGlow(float range, float strength)
+        {
+            _light.range = range;
+            _strength = strength;
         }
 
         private void Build()
@@ -79,7 +99,7 @@ namespace RivalFirms
                 _flames[i].Rotate(Vector3.up, (50f + i * 22f) * Time.deltaTime, Space.Self);
             }
 
-            _light.intensity = 2.4f + Mathf.Sin(Time.time * 12f) * 0.5f;
+            _light.intensity = _strength * (1f + Mathf.Sin(Time.time * 12f) * 0.2f);
         }
     }
 }

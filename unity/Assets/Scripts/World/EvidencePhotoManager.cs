@@ -373,6 +373,14 @@ namespace RivalFirms
             }
         }
 
+        /// <summary>The picture itself, for anybody at the firm that owns it.</summary>
+        [Server]
+        public byte[] ServerPictureFor(NetworkedPlayerController viewer, int photoId)
+        {
+            int index = Photos.FindIndex(p => p.photoId == photoId);
+            return viewer != null && index >= 0 && Photos[index].ownerFirm == viewer.firmId && _pictures.TryGetValue(photoId, out byte[] jpg) ? jpg : null;
+        }
+
         /// <summary>A photo this person could show now: their own, or any of the firm's if they're the Boss.</summary>
         public static bool MayShow(EvidencePhoto photo, NetworkedPlayerController player)
         {

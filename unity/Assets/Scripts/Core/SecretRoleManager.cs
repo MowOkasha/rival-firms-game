@@ -339,6 +339,17 @@ namespace RivalFirms
             return _serverAllegiances.TryGetValue(playerNetId, out allegiance);
         }
 
+        /// <summary>Secretly works for the other firm, and hasn't been turned into an Intern for it.</summary>
+        [Server]
+        public bool ServerIsUncaughtMole(NetworkedPlayerController player, out FirmId realFirm)
+        {
+            realFirm = _serverAllegiances.TryGetValue(player.netId, out SecretAllegiance secret) ? secret.trueAllegianceFirm : FirmId.None;
+            return realFirm != FirmId.None && realFirm != player.firmId && player.role != FirmRole.Intern;
+        }
+
+        /// <summary>Starts a reveal line that is good news for a mole. Drawn in red.</summary>
+        public const char GotAwayMark = '!';
+
         /// <summary>
         /// Populates <see cref="PostMatchRevealLines"/> at MatchOver so all players see
         /// who the covert agents and book-cookers were during the Fiscal Quarter.
@@ -369,16 +380,12 @@ namespace RivalFirms
                 string firmLabel = FormatFirmName(player.firmId);
                 string trueFirmLabel = FormatFirmName(allegiance.trueAllegianceFirm);
 
-                if (allegiance.isDoubleDoubleAgent)
+                if (allegiance.trueAllegianceFirm != FirmId.None && allegiance.trueAllegianceFirm != player.firmId)
                 {
-                    PostMatchRevealLines.Add(
-                        $"{playerName} ({firmLabel}) — DOUBLE-DOUBLE AGENT (Secretly loyal to {trueFirmLabel}!)");
-                    anyCovertAgent = true;
-                }
-                else if (allegiance.isDoubleAgent)
-                {
-                    PostMatchRevealLines.Add(
-                        $"{playerName} ({firmLabel}) — DOUBLE AGENT (Working for {trueFirmLabel}!)");
+                    string spy = allegiance.isDoubleDoubleAgent ? "a Double-Double Agent" : "the Double Agent";
+                    PostMatchRevealLines.Add(player.role == FirmRole.Intern
+                        ? $"{playerName} at {firmLabel} was {spy} for {trueFirmLabel}. Caught, and holding a broom."
+                        : $"{GotAwayMark}{playerName} at {firmLabel} was {spy} for {trueFirmLabel}, and got away with it.");
                     anyCovertAgent = true;
                 }
             }
@@ -676,7 +683,8 @@ namespace RivalFirms
                 return;
             }
 
-            inventory.ServerGiveItem(ItemType.BurnerPhone);
+            // Never straight into the hand, where the whole office would see it.
+            inventory.ServerSlipInPocket(ItemType.BurnerPhone);
         }
 
         [Server]

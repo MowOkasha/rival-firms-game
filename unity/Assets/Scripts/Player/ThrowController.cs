@@ -88,6 +88,7 @@ namespace RivalFirms
         {
             ItemType item = _inventory.visibleHandItem;
             if (item == ItemType.None
+                || DayEventManager.InBattle
                 || _bonk.isKnockedOut
                 || (_player.isSeatedAtDesk && !MeetingInProgress)
                 || NetworkTime.time < _serverNextThrow

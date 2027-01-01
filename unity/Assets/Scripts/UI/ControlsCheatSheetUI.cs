@@ -26,48 +26,25 @@ namespace RivalFirms
             IsOpen = true;
         }
 
-        private bool _stylesInitialized;
-        private Texture2D _backdropTex;
-        private Texture2D _panelBgTex;
-        private Texture2D _cardBgTex;
-        private Texture2D _secretCardBgTex;
-        private Texture2D _closeBtnTex;
-
-        private GUIStyle _panelStyle;
-        private GUIStyle _cardStyle;
-        private GUIStyle _secretCardStyle;
-        private GUIStyle _titleStyle;
-        private GUIStyle _subtitleStyle;
-        private GUIStyle _sectionHeaderStyle;
-        private GUIStyle _secretHeaderStyle;
-        private GUIStyle _roleTitleStyle;
-        private GUIStyle _bodyStyle;
-        private GUIStyle _keyBadgeStyle;
-        private GUIStyle _closeBtnStyle;
-        private GUIStyle _footerStyle;
-
-        private static readonly (string key, string desc)[] ControlsList =
+        private static readonly (string title, (string key, string what)[] keys)[] Sheets =
         {
-            ("WASD", "Move"),
-            ("Shift", "Sprint"),
-            ("C / Ctrl", "Crouch"),
-            ("E", "Use things and people. Hold it to fix power, fires and computers"),
-            ("Q", "Swap Hand / Hidden Pocket"),
-            ("G", "Drop Held Item"),
-            ("Right Click", "Throw Held Item (heavy = knockout, coffee = splat)"),
-            ("R", "Use Held Item (Drink / Smoke / Disguise / Photo)"),
-            ("F / LMB", "Boss Slap / Bonk Mallet / Spy Camera Snap"),
-            ("B", "Burner Phone (Double Agent / Boss)"),
-            ("Hold Middle Mouse", "Point at Something"),
-            ("Hold T", "Hand Signs Wheel (Point, NYSE Buy/Sell/Hold, Comedy Gestures)"),
-            ("Space / X", "Next / Previous Slide (Boss at the Podium)"),
-            ("Enter", "Talk (typed, people nearby see it)"),
-            ("O", "Call for a New Boss (in the Meeting)"),
-            ("V", "Drag Somebody Who Is Knocked Out"),
-            ("P", "Show a Photo on the TV (in the Meeting)"),
-            ("M", "Mute / Unmute 3D Voice"),
-            ("Esc", "Unlock / Lock Cursor"),
-            ("Tab / F1", "Toggle Controls & Role Guide")
+            ("GETTING AROUND", new[]
+            {
+                ("W A S D", "Walk"), ("Shift", "Run"), ("C", "Crouch"), ("E", "Use it. Hold for the wheel, or to fix things"), ("Esc", "Menu"), ("Tab", "This page")
+            }),
+            ("YOUR HANDS", new[]
+            {
+                ("Q", "Swap hand and hidden pocket"), ("G", "Drop it"), ("Right click", "Throw it"), ("Left click", "Use it: bonk, spray, light, photo"), ("R", "Drink, smoke, disguise, see photos"),
+                ("N", "Night vision goggles on or off"), ("V", "Drag somebody who is knocked out")
+            }),
+            ("PEOPLE", new[]
+            {
+                ("Enter", "Say something. People nearby read it"), ("Hold T", "Hand signs and dancing"), ("Middle mouse", "Point at something"), ("M", "Microphone on or off"), ("B", "Burner phone"), ("F", "Slap (Boss)"), ("Y / U", "Yes or no, when somebody asks you (Boss)")
+            }),
+            ("IN THE MEETING", new[]
+            {
+                ("Space / X", "Next or previous slide (Boss)"), ("P", "Show a photo on the TV"), ("O", "Call for a new Boss")
+            })
         };
 
         private void Awake()
@@ -86,12 +63,6 @@ namespace RivalFirms
             {
                 Instance = null;
             }
-
-            DestroyTexture(ref _backdropTex);
-            DestroyTexture(ref _panelBgTex);
-            DestroyTexture(ref _cardBgTex);
-            DestroyTexture(ref _secretCardBgTex);
-            DestroyTexture(ref _closeBtnTex);
         }
 
         private void Update()
@@ -117,113 +88,61 @@ namespace RivalFirms
 
         private void OnGUI()
         {
-            if (!IsOpen)
+            GUI.depth = -900;
+            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
+            if (!IsOpen || local == null)
             {
                 return;
             }
 
-            bool isConnected = NetworkClient.isConnected || NetworkServer.active;
-            if (!isConnected)
-            {
-                IsOpen = false;
-                return;
-            }
-
-            UiTheme.ApplyDefaultSkinFont();
-            EnsureStyles();
-
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _backdropTex);
+            MenuGui.Begin();
+            float w = Mathf.Min(1560f, MenuGui.Width - 60f);
+            const float h = 990f;
+            Rect page = new Rect((MenuGui.Width - w) * 0.5f, (MenuGui.Height - h) * 0.5f, w, h);
+            MenuGui.Fill(new Rect(0f, 0f, MenuGui.Width, MenuGui.Height), new Color(0.02f, 0.03f, 0.05f, 0.66f));
+            MenuGui.Sheet(page, "CONTROLS AND YOUR JOB", local.firmId == FirmId.FirmB ? MenuGui.Wine : MenuGui.Navy);
+            MenuGui.Text(new Rect(page.xMax - 330f, page.y + 6f, 300f, 62f), "Tab to close", 26, MenuGui.Cream, anchor: TextAnchor.MiddleRight);
 
             SecretRoleManager secret = SecretRoleManager.Instance;
-            bool hasSecretRole = secret != null && (secret.LocalIsDoubleAgent || secret.LocalIsDoubleDoubleAgent);
-
-            float width = Mathf.Clamp(Screen.width * 0.62f, 560f, 740f);
-            float height = hasSecretRole ? 624f : 524f;
-            height = Mathf.Min(height, Screen.height - 40f);
-
-            Rect panelRect = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-            GUI.Box(panelRect, GUIContent.none, _panelStyle);
-
-            GUILayout.BeginArea(new Rect(panelRect.x + 20f, panelRect.y + 16f, panelRect.width - 40f, panelRect.height - 32f));
-
-            // Header
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("STOCK & AWE — ROLE & CONTROLS GUIDE", _titleStyle);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Close [Tab]", _closeBtnStyle, GUILayout.Width(96f), GUILayout.Height(26f)))
+            bool mole = secret != null && (secret.LocalIsDoubleAgent || secret.LocalIsDoubleDoubleAgent);
+            float x = page.x + 34f;
+            float inner = w - 68f;
+            Rect job = new Rect(x, page.y + 98f, inner, mole ? 218f : 138f);
+            MenuGui.Fill(job, MenuGui.PaperShade, 10f);
+            string firm = local.firmId == FirmId.None ? "No firm yet" : FirmNames.Get(local.firmId);
+            MenuGui.Text(new Rect(job.x + 22f, job.y + 10f, job.width, 44f), $"{FormatRoleName(local.role)} at {firm}", 34, MenuGui.Ink, MenuGui.Face.Display, TextAnchor.MiddleLeft);
+            MenuGui.Text(new Rect(job.x + 22f, job.y + 54f, job.width - 44f, 80f), GetRoleObjective(local.role), 22, MenuGui.Ink, wrap: true);
+            if (mole)
             {
-                IsOpen = false;
+                Rect card = new Rect(job.x + 14f, job.y + 138f, job.width - 28f, 68f);
+                MenuGui.Fill(card, MenuGui.Wine, 8f);
+                MenuGui.Text(new Rect(card.x + 18f, card.y, card.width - 36f, card.height), $"SECRET: you really work for {FirmNames.Get(secret.LocalTrueAllegianceFirm)}. Lose money, leak, sabotage. B texts your real Boss, but the buzz can be heard.", 22, MenuGui.Cream, anchor: TextAnchor.MiddleLeft, wrap: true);
             }
-            GUILayout.EndHorizontal();
 
-            GUILayout.Space(8f);
-
-            // Current Role & Objective Card
-            NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
-            FirmRole role = local != null ? local.role : FirmRole.Unassigned;
-            FirmId firm = local != null ? local.firmId : FirmId.None;
-
-            GUILayout.Label("YOUR CURRENT ROLE & OBJECTIVE", _sectionHeaderStyle);
-            GUILayout.BeginVertical(_cardStyle);
-
-            string firmLabel = firm == FirmId.None ? "Unassigned" : FirmNames.Get(firm);
-            GUILayout.Label($"{FormatRoleName(role)}  ·  {firmLabel}", _roleTitleStyle);
-            GUILayout.Space(2f);
-            GUILayout.Label(GetRoleObjective(role), _bodyStyle);
-            GUILayout.EndVertical();
-
-            // Private Secret Role Section (Red / Gold)
-            if (hasSecretRole)
+            float top = job.yMax + 20f;
+            float column = (inner - 30f) * 0.5f;
+            float row = mole ? 41f : 46f;
+            for (int c = 0; c < 2; c++)
             {
-                GUILayout.Space(8f);
-                GUILayout.BeginVertical(_secretCardStyle);
-
-                string trueFirmLabel = secret.LocalTrueAllegianceFirm == FirmId.None
-                    ? "YOUR TRUE FIRM"
-                    : FirmNames.GetUpper(secret.LocalTrueAllegianceFirm);
-
-                if (secret.LocalIsDoubleDoubleAgent)
+                float y = top;
+                float left = x + c * (column + 30f);
+                foreach (int i in c == 0 ? new[] { 0, 2 } : new[] { 1, 3 })
                 {
-                    GUILayout.Label($"SECRET ALLEGIANCE: DOUBLE-DOUBLE AGENT ({trueFirmLabel})", _secretHeaderStyle);
-                    GUILayout.Label(
-                        $"You accepted a rival poach offer as deep cover! You are STILL secretly loyal to {trueFirmLabel}. " +
-                        "Sabotage your new employer from the inside and coordinate with your true Boss via [B] Burner Phone.",
-                        _bodyStyle);
+                    MenuGui.Text(new Rect(left, y, column, 36f), Sheets[i].title, 30, MenuGui.Wine, MenuGui.Face.Display, TextAnchor.MiddleLeft);
+                    y += 38f;
+                    foreach ((string key, string what) in Sheets[i].keys)
+                    {
+                        Rect cap = new Rect(left, y + 2f, 168f, row - 8f);
+                        MenuGui.Fill(new Rect(cap.x, cap.y + 3f, cap.width, cap.height), MenuGui.Hex(0x8F8877), 7f);
+                        MenuGui.Fill(cap, Color.white, 7f);
+                        MenuGui.Text(cap, key, 22, MenuGui.Ink, anchor: TextAnchor.MiddleCenter);
+                        MenuGui.Text(new Rect(left + 186f, y, column - 186f, row - 4f), what, 23, MenuGui.Ink, anchor: TextAnchor.MiddleLeft);
+                        y += row;
+                    }
+
+                    y += 14f;
                 }
-                else
-                {
-                    GUILayout.Label($"SECRET ALLEGIANCE: DOUBLE AGENT (LOYAL TO {trueFirmLabel})", _secretHeaderStyle);
-                    GUILayout.Label(
-                        $"You secretly work for {trueFirmLabel}! Drain your current firm with bad trades, leak intel, " +
-                        "or sabotage operations — and coordinate with your handler via [B] Burner Phone (watch for vibration audio tells!).",
-                        _bodyStyle);
-                }
-
-                GUILayout.EndVertical();
             }
-
-            GUILayout.Space(10f);
-
-            // Complete Controls Reference
-            GUILayout.Label("CONTROLS REFERENCE", _sectionHeaderStyle);
-            GUILayout.BeginVertical(_cardStyle);
-
-            for (int i = 0; i < ControlsList.Length; i++)
-            {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(ControlsList[i].key, _keyBadgeStyle, GUILayout.Width(110f));
-                GUILayout.Space(8f);
-                GUILayout.Label(ControlsList[i].desc, _bodyStyle);
-                GUILayout.EndHorizontal();
-                GUILayout.Space(2f);
-            }
-
-            GUILayout.EndVertical();
-
-            GUILayout.FlexibleSpace();
-            GUILayout.Label("Press [Tab] or [F1] anytime to toggle this guide.", _footerStyle);
-
-            GUILayout.EndArea();
         }
 
         private static string FormatRoleName(FirmRole role)
@@ -253,131 +172,10 @@ namespace RivalFirms
                     "and links can be viruses, so check the address. Tell the Boss what you know.",
                 FirmRole.Intern =>
                     "You can't trade. Earn your job back by putting out a fire, fixing the power, checking an intruder's ID [E] or rescuing a colleague, " +
-                    "or wait for the rival Boss to offer you one.",
+                    "or go and ask the rival Boss for one. Their receptionist lets Interns in.",
                 _ =>
                     $"Join {FirmNames.Get(FirmId.FirmA)} or {FirmNames.Get(FirmId.FirmB)} in the Lobby and help your firm outperform the competition across the 4-day Fiscal Quarter."
             };
-        }
-
-        private void EnsureStyles()
-        {
-            if (_stylesInitialized)
-            {
-                return;
-            }
-
-            _backdropTex = MakeSolidTexture(new Color(0.02f, 0.03f, 0.05f, 0.72f));
-            _panelBgTex = MakeSolidTexture(new Color(0.08f, 0.10f, 0.14f, 0.96f));
-            _cardBgTex = MakeSolidTexture(new Color(0.13f, 0.16f, 0.22f, 1f));
-            _secretCardBgTex = MakeSolidTexture(new Color(0.32f, 0.09f, 0.10f, 0.98f));
-            _closeBtnTex = MakeSolidTexture(new Color(0.24f, 0.30f, 0.40f, 1f));
-
-            _panelStyle = new GUIStyle(GUI.skin.box);
-            _panelStyle.normal.background = _panelBgTex;
-
-            _cardStyle = new GUIStyle(GUI.skin.box)
-            {
-                padding = new RectOffset(12, 12, 8, 8)
-            };
-            _cardStyle.normal.background = _cardBgTex;
-
-            _secretCardStyle = new GUIStyle(GUI.skin.box)
-            {
-                padding = new RectOffset(12, 12, 8, 8)
-            };
-            _secretCardStyle.normal.background = _secretCardBgTex;
-
-            _titleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 22,
-                fontStyle = FontStyle.Normal
-            };
-            _titleStyle.normal.textColor = Color.white;
-            UiTheme.ApplyDisplayFont(_titleStyle);
-
-            _subtitleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 12
-            };
-            _subtitleStyle.normal.textColor = new Color(0.76f, 0.82f, 0.90f, 1f);
-
-            _sectionHeaderStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 14,
-                fontStyle = FontStyle.Normal
-            };
-            _sectionHeaderStyle.normal.textColor = new Color(0.64f, 0.80f, 0.98f, 1f);
-            UiTheme.ApplyDisplayFont(_sectionHeaderStyle);
-
-            _secretHeaderStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 15,
-                fontStyle = FontStyle.Normal
-            };
-            _secretHeaderStyle.normal.textColor = new Color(1f, 0.84f, 0.32f, 1f);
-            UiTheme.ApplyDisplayFont(_secretHeaderStyle);
-
-            _roleTitleStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 14,
-                fontStyle = FontStyle.Bold
-            };
-            _roleTitleStyle.normal.textColor = new Color(0.98f, 0.92f, 0.56f, 1f);
-
-            _bodyStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 12,
-                wordWrap = true
-            };
-            _bodyStyle.normal.textColor = new Color(0.92f, 0.94f, 0.97f, 1f);
-
-            _keyBadgeStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 12,
-                fontStyle = FontStyle.Bold
-            };
-            _keyBadgeStyle.normal.textColor = new Color(0.98f, 0.86f, 0.38f, 1f);
-            UiTheme.ApplyMonoFont(_keyBadgeStyle);
-
-            _closeBtnStyle = new GUIStyle(GUI.skin.button)
-            {
-                fontSize = 12,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _closeBtnStyle.normal.background = _closeBtnTex;
-            _closeBtnStyle.hover.background = _closeBtnTex;
-            _closeBtnStyle.active.background = _closeBtnTex;
-            _closeBtnStyle.normal.textColor = Color.white;
-            _closeBtnStyle.hover.textColor = Color.white;
-            _closeBtnStyle.active.textColor = new Color(0.85f, 0.85f, 0.85f, 1f);
-
-            _footerStyle = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 11,
-                fontStyle = FontStyle.Italic,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _footerStyle.normal.textColor = new Color(0.70f, 0.76f, 0.84f, 1f);
-
-            _stylesInitialized = true;
-        }
-
-        private static Texture2D MakeSolidTexture(Color color)
-        {
-            Texture2D tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            tex.SetPixel(0, 0, color);
-            tex.Apply();
-            return tex;
-        }
-
-        private static void DestroyTexture(ref Texture2D tex)
-        {
-            if (tex != null)
-            {
-                Destroy(tex);
-                tex = null;
-            }
         }
     }
 }

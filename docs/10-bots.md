@@ -37,7 +37,7 @@ Twice a second each bot scores everything it could do and picks the highest. A n
 
 ## What they know
 Only what they have seen or heard, or what any player could look up.
-- **Sight:** 15 m, in front of them, not through walls. 7 m in a power cut.
+- **Sight:** 15 m, in front of them, not through walls. 7 m in a power cut. Never through extinguisher smoke, and nobody in an unpowered office unless they carry a light.
 - **Faces:** they remember the face they saw. A stolen suit gets the wrong person blamed, until they see two people with one name.
 - **Suspicion:** 0 to 100 per colleague. It rises from what they witness and from accusations, and fades over time. Accusations from somebody they distrust count less.
 

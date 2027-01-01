@@ -14,7 +14,10 @@ namespace RivalFirms
         public const float BackdoorAlarmCost = 3000f;
         public const float EspressoCost = 2000f;
         public const float AlertAutoClearSeconds = 12f;
-        public const float FireSpreadSeconds = 25f;
+        /// <summary>How long something burns before the sprinklers come on, how long they run, and what they ruin.</summary>
+        public const float FireSpreadSeconds = 30f;
+        public const float SprinklerSeconds = 9f;
+        public const float SprinklerDamage = 6000f;
         public const int MaxBadgeLogEntries = 12;
 
         public static FirmSystemsManager Instance { get; private set; }
@@ -120,43 +123,35 @@ namespace RivalFirms
         // ------------------------------------------------------------------
 
         private readonly Dictionary<FirmId, float> _burningFor = new Dictionary<FirmId, float>();
-        private BreakroomFireInteractable[] _kitchens;
-        private PrinterInteractable[] _printers;
+        private static readonly FirmId[] Areas = { FirmId.FirmA, FirmId.FirmB, FirmId.None };
         private float _nextFireCheck;
 
+        [SyncVar] private double _wetUntilA;
+        [SyncVar] private double _wetUntilB;
+        [SyncVar] private double _wetUntilLobby;
+
         /// <summary>Where something is burning in this firm's office, if anything is.</summary>
-        public Component FireIn(FirmId firm)
+        public Component FireIn(FirmId firm) => Burnables.FireIn(firm) as Component;
+
+        public float SprinklersLeft(FirmId area)
         {
-            _kitchens ??= FindObjectsByType<BreakroomFireInteractable>();
-            _printers ??= FindObjectsByType<PrinterInteractable>();
-            foreach (BreakroomFireInteractable kitchen in _kitchens)
-            {
-                if (kitchen != null && kitchen.ownerFirm == firm && kitchen.isOnFire)
-                {
-                    return kitchen;
-                }
-            }
-
-            foreach (PrinterInteractable printer in _printers)
-            {
-                if (printer != null && printer.ownerFirm == firm && printer.isOnFire)
-                {
-                    return printer;
-                }
-            }
-
-            foreach (BinInteractable bin in BinInteractable.All)
-            {
-                if (bin.ownerFirm == firm && bin.isOnFire)
-                {
-                    return bin;
-                }
-            }
-
-            return null;
+            double until = area == FirmId.FirmA ? _wetUntilA : area == FirmId.FirmB ? _wetUntilB : _wetUntilLobby;
+            return Mathf.Max(0f, (float)(until - NetworkTime.time));
         }
 
-        /// <summary>Every so often a fire nobody puts out takes the nearest computer with it.</summary>
+        /// <summary>Under running sprinklers, where the floor is slippery.</summary>
+        public static bool IsWet(Vector3 position)
+        {
+            if (Instance == null)
+            {
+                return false;
+            }
+
+            FirmId room = OfficeZones.IsInsideOffice(FirmId.FirmA, position) ? FirmId.FirmA : OfficeZones.IsInsideOffice(FirmId.FirmB, position) ? FirmId.FirmB : FirmId.None;
+            return (room != FirmId.None || OfficeZones.IsInNeutralZone(position)) && Instance.SprinklersLeft(room) > 0f;
+        }
+
+        /// <summary>A fire nobody puts out sets off the sprinklers. They work, and they work on computers too.</summary>
         [Server]
         private void ServerSpreadFires()
         {
@@ -167,40 +162,66 @@ namespace RivalFirms
 
             _nextFireCheck = Time.time + 1f;
             bool working = MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.Workday;
-            foreach (FirmId firm in new[] { FirmId.FirmA, FirmId.FirmB })
+            foreach (FirmId area in Areas)
             {
-                Component fire = working ? FireIn(firm) : null;
-                if (fire == null)
+                if (!working || FireIn(area) == null)
                 {
-                    _burningFor[firm] = 0f;
+                    _burningFor[area] = 0f;
                     continue;
                 }
 
-                _burningFor.TryGetValue(firm, out float seconds);
-                _burningFor[firm] = seconds + 1f;
-                if (seconds + 1f < FireSpreadSeconds)
+                _burningFor.TryGetValue(area, out float seconds);
+                _burningFor[area] = seconds + 1f;
+                if (seconds + 1f >= FireSpreadSeconds)
                 {
-                    continue;
-                }
-
-                _burningFor[firm] = 0f;
-                DeskTerminalInteractable nearest = null;
-                foreach (DeskTerminalInteractable desk in DeskTerminalInteractable.All)
-                {
-                    if (desk.ownerFirm == firm && !desk.isBossTerminal && desk.trouble != DeskTrouble.Burnt
-                        && (nearest == null || (desk.transform.position - fire.transform.position).sqrMagnitude < (nearest.transform.position - fire.transform.position).sqrMagnitude))
-                    {
-                        nearest = desk;
-                    }
-                }
-
-                if (nearest != null)
-                {
-                    nearest.ServerBreak(DeskTrouble.Burnt);
-                    MeetingManager.RecordFail(firm, "The fire spread to a desk. A computer is now a toaster.");
-                    GameplaySfxManager.Instance?.RpcPlayFireAlarm(nearest.transform.position);
+                    _burningFor[area] = 0f;
+                    ServerStartSprinklers(area);
                 }
             }
+        }
+
+        [Server]
+        public void ServerStartSprinklers(FirmId area)
+        {
+            double until = NetworkTime.time + SprinklerSeconds;
+            if (area == FirmId.FirmA) _wetUntilA = until;
+            else if (area == FirmId.FirmB) _wetUntilB = until;
+            else _wetUntilLobby = until;
+
+            foreach (IBurnable thing in Burnables.All)
+            {
+                if (thing.IsBurning && thing.BurnFirm == area)
+                {
+                    thing.ServerDouse();
+                }
+            }
+
+            if (area == FirmId.None)
+            {
+                return; // The building pays for the lobby.
+            }
+
+            foreach (DeskTerminalInteractable desk in DeskTerminalInteractable.All)
+            {
+                if (desk.ownerFirm == area)
+                {
+                    // The new ones come clean.
+                    desk.trouble = DeskTrouble.None;
+                }
+            }
+
+            foreach (NetworkedPlayerController player in BotManager.Everyone)
+            {
+                if (player != null && player.isSeatedAtDesk && DeskTerminalInteractable.DeskOf(player) is DeskTerminalInteractable seat && seat.ownerFirm == area)
+                {
+                    DayEventManager.ServerEject(player, Vector3.zero);
+                }
+            }
+
+            MeetingManager.RecordFail(area, $"The sprinklers drowned every computer. New ones cost ${SprinklerDamage:N0}.");
+            MarketManager.Instance?.ServerRecordDrama($"The sprinklers went off at {FirmNames.Get(area)}. Every computer had to be replaced.");
+            MarketManager.Instance?.ServerAnnounceHeadline($"SPRINKLERS AT {FirmNames.GetUpper(area)}! ${SprinklerDamage:N0} FOR NEW COMPUTERS");
+            MarketManager.Instance?.ServerChargeRepair(area, SprinklerDamage);
         }
 
         public bool IsPowerCut(FirmId firm)
@@ -606,6 +627,7 @@ namespace RivalFirms
             firmBHasEspresso = false;
             ServerDismissSaboteurs();
             _burningFor.Clear();
+            _wetUntilA = _wetUntilB = _wetUntilLobby = 0d;
             foreach (DeskTerminalInteractable desk in DeskTerminalInteractable.All)
             {
                 desk.trouble = DeskTrouble.None;

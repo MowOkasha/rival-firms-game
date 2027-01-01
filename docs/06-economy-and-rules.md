@@ -8,10 +8,10 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
 
 - **Demoted State:** Loses trading terminal access and salary; carries a broom/flashlight.
 - **Path A — Earn Back Trust (Redemption):** Patrol the office, catch a rival Saboteur, extinguish a fire, repair a cut breaker, or **rescue a bonked colleague** to earn **Reinstatement**.
-- **Path B — Poaching & "Double-Double Agents":** During the Boardroom phase (or secretly at STARDOLLARS COFFEE in the lobby), the **Rival Boss** can offer to **Poach** a demoted player onto their firm.
-  - When a loyal Firm A player gets demoted and accepts Firm B's poach offer, they secretly choose their allegiance when signing:
-    - **Defect for Real:** Switch teams to Firm B out of revenge against their old Boss.
-    - **Deep Cover ("Double-Double Agent"):** Move into Firm B's office pretending to defect, while staying loyal to Firm A to sabotage Firm B from the inside.
+- **Path B — Poaching & "Double-Double Agents":** During the Boardroom phase (or secretly at STARDOLLARS COFFEE in the lobby), the **Rival Boss** can offer to **Poach** a demoted player onto their firm. The Intern can also walk up to the rival Boss and **ask**, and the Boss hires or refuses.
+  - Somebody who changes firms works for the new one. Going back to spy for the old firm is a second talk, with the **old Boss**, who can agree or refuse:
+    - **Defect for Real:** Stay with Firm B, out of revenge against their old Boss.
+    - **Deep Cover ("Double-Double Agent"):** With the old Boss's yes, stay in Firm B's office pretending to defect, while staying loyal to Firm A to sabotage Firm B from the inside.
   - If Firm A demotes **Firm B's actual Double Agent**, Firm B can poach their spy back home—or leave them in Firm A to try to earn reinstatement.
 
 ---
@@ -33,6 +33,8 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
   - Each firm's top reported trader is **Employee of the Day** and gets **\$1,500** more. Forged receipts count until they are exposed.
   - Corporate pays, so it does not change the firm's Net Worth. It can't be spent yet ([Q-004](../OPEN_QUESTIONS.md)).
 - **Daily tasks:** \$250 each, plus \$500 for finishing all of them. Personal pay only.
+- **Sprinklers:** **\$6,000** for new computers when a fire in your office burns for 30 seconds.
+- **Bonk Day:** **\$10,000** for the firm that wins two rounds.
 - **Evidence photo fine:** **\$7,500** when a Boss proves a rival's sabotage with a Spy Camera photo.
 
 ---

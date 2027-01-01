@@ -16,6 +16,9 @@ namespace RivalFirms
         public FirmId firm;
         public FirmRole role;
         public bool undershirt;
+
+        /// <summary>Team colours instead of office clothes, for Bonk Day.</summary>
+        public bool team;
     }
 
     /// <summary>
@@ -125,6 +128,12 @@ namespace RivalFirms
                 : seed / 17 % 2 == 0 ? Hex(0xD3DCE8) : Hex(0xE9E7E0);
             Color coat = boss ? Hex(0x23252C) : Hex(0x2F3B52);
             Color skin = Skins[seed % Skins.Length];
+            if (look.team)
+            {
+                Color kit = look.firm == FirmId.FirmB ? Hex(0xC22F2F) : Hex(0x2A62C4);
+                Dress(skin, HairFor(seed), seed / 53 % 3, kit, kit, Hex(0x2A2C33), kit, kit, false, false, false);
+                return;
+            }
 
             Dress(
                 skin,
@@ -159,11 +168,15 @@ namespace RivalFirms
                 wearsVest);
         }
 
+        /// <summary>What was last put on, for anything that has to match.</summary>
+        public Color SkinColor { get; private set; } = Hex(0xE3C08F);
+
         private void Dress(
             Color skin, Color hair, int hairStyle, Color shirt, Color sleeve, Color pants, Color tieColor, Color coat,
             bool wearsTie, bool wearsJacket, bool wearsVest)
         {
             EnsureReady();
+            SkinColor = skin;
             tie.SetActive(wearsTie);
             jacket.SetActive(wearsJacket);
             vest.SetActive(wearsVest);

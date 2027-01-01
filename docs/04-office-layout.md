@@ -40,7 +40,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
    - Printers can also be jammed or overheated for slapstick sabotage.
 
 5. **Breakroom**
-   - Coffee machine, microwave, toaster, and watercooler.
+   - Coffee machine, microwave, toaster, and watercooler. Interns start their day here.
    - Prime target for comedic sabotage (starting a fire, spiking coffee to make workers dizzy/slow) and a natural spot for hushed proximity-chat accusations.
 
 6. **Power Room & Back Rooms**
@@ -51,6 +51,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 7. **Meeting Room**
    - Off the south side of each trading floor. JK Morgan has a mahogany table with blue swivel chairs, Coldman Snacks a white one with mesh chairs.
    - Six chairs, a podium with a microphone for the Boss, and a big wall TV for the slide deck.
+   - The **company shop**: a counter by the podium with the upgrades and the staff files on it, under a hanging **SHOP** sign.
 
 ---
 
@@ -80,6 +81,13 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 - **Café poaching:** A Boss can quietly offer a rival Intern a job here, not only in the Boardroom.
 - **Elevators:** Two recessed stainless steel elevators on the south lobby wall.
 - **Café regulars and staff:** 7 animated characters. All of them can be talked to with E. Their name tags end in `(npc)`, so nobody mistakes them for players.
+
+### Bins and Sprinklers
+- Nine bins in each office and three in the lobby, always in the corner of a room. All of them burn.
+- Each office and the lobby have their own sprinklers, set off after a fire has burned for 30 seconds.
+
+### Starting Places
+Everybody starts each day at their own spot: the Boss in their office, IT in the server room, Analysts by the computers, Interns in the breakroom. On Bonk Day both firms line up on their own side of the lobby instead.
 
 ### Doors
 - Doors swing **away from whoever opens them**, from either side, and can be closed again by aiming at the open door.

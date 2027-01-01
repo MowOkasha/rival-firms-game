@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
@@ -8,7 +9,7 @@ namespace RivalFirms
     /// Pours physical CoffeeCup items into the player's Visible Hand (press [R] to drink)
     /// and allows Saboteurs / infiltrators to spike the machine.
     /// </summary>
-    public class CoffeeMachineInteractable : NetworkBehaviour, IInteractable
+    public class CoffeeMachineInteractable : NetworkBehaviour, IMultiInteractable
     {
         [Header("Coffee Machine Configuration")]
         [Tooltip("FirmA or FirmB for a firm breakroom machine, or FirmId.None for the Shared Neutral Skyline Café.")]
@@ -17,6 +18,31 @@ namespace RivalFirms
         [Header("Synced State")]
         [SyncVar]
         public bool isSpiked;
+
+        private const int Pour = 1;
+        private const int Spike = 2;
+
+        public void AddChoices(NetworkedPlayerController player, List<Choice> choices)
+        {
+            choices.Add(new Choice(Pour, ownerFirm == FirmId.None ? "Pour a café coffee" : "Pour a coffee"));
+            if (!isSpiked && player != null && (player.GetComponent<PlayerInventory>().Has(ItemType.CoffeeSpiker) || ShouldSpike(player)))
+            {
+                choices.Add(new Choice(Spike, "Spike it"));
+            }
+        }
+
+        [Server]
+        public void ServerChoose(NetworkedPlayerController player, int id)
+        {
+            if (id == Spike)
+            {
+                ServerSpike(player);
+            }
+            else
+            {
+                ServerPour(player);
+            }
+        }
 
         public bool CanInteract(NetworkedPlayerController interactor)
         {
@@ -47,27 +73,29 @@ namespace RivalFirms
                 return;
             }
 
-            PlayerInventory inv = interactor.GetComponent<PlayerInventory>();
-
             if (ShouldSpike(interactor))
             {
-                isSpiked = true;
-                BotWitness.Saw(interactor, Deed.SpikedCoffee);
-                if (inv != null && inv.visibleHandItem == ItemType.CoffeeSpiker)
-                {
-                    inv.ServerConsumeVisibleHandItem(ItemType.CoffeeSpiker);
-                }
-
-                if (interactor.connectionToClient != null)
-                {
-                    interactor.TargetTradeFeedback(
-                        interactor.connectionToClient,
-                        true,
-                        "Spiked the coffee machine! Next drinker will regret it.");
-                }
-                return;
+                ServerSpike(interactor);
             }
+            else
+            {
+                ServerPour(interactor);
+            }
+        }
 
+        [Server]
+        private void ServerSpike(NetworkedPlayerController interactor)
+        {
+            isSpiked = true;
+            BotWitness.Saw(interactor, Deed.SpikedCoffee);
+            interactor.GetComponent<PlayerInventory>().ServerConsume(ItemType.CoffeeSpiker);
+            interactor.TargetTradeFeedback(interactor.connectionToClient, true, "Coffee spiked. The next person will regret it.");
+        }
+
+        [Server]
+        private void ServerPour(NetworkedPlayerController interactor)
+        {
+            PlayerInventory inv = interactor.GetComponent<PlayerInventory>();
             if (inv == null)
             {
                 return;

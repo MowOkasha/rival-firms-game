@@ -81,9 +81,13 @@ namespace RivalFirms
                 () => Plotting && Has(ItemType.BonkMallet) && !DressedAsRival && LonelyRival() is Sighting alone ? 85f - (BotManager.WasBonkedToday(alone.Who) ? 60f : 0f) : 0f,
                 Bonk, 6f, () => LonelyRival()?.Position);
 
-            Add("Bonk for fun", ActionKind.Fight,
-                () => DuringWork && DayEventManager.Is(DayEvent.BonkDay) && Hand == ItemType.BonkMallet && CloseVictim() != null ? 57f : 0f,
-                FoamBonk, 7f, () => CloseVictim()?.Position);
+            Add("Ask the rivals for a job", ActionKind.Social,
+                () => DuringWork && Job == FirmRole.Intern && !IsMole && (Visiting || (Persona != Persona.Steady && Now > _nextAsk)) && BossOf(Theirs) != null && (Visiting || Match.phaseTimeRemaining > 60f) ? Visiting ? 84f : 58f : 0f,
+                () => VisitRivalBoss(BonkIdentityController.AskJob), 70f);
+
+            Add("Offer to spy", ActionKind.Social,
+                () => DuringWork && Me.hiredFrom == Theirs && Me.hiredFrom != FirmId.None && !IsMole && Job != FirmRole.Intern && Job != FirmRole.Boss && (Visiting || (Persona == Persona.Sneaky && Now > _nextAsk)) && BossOf(Theirs) != null && (Visiting || Match.phaseTimeRemaining > 60f) ? Visiting ? 84f : 62f : 0f,
+                () => VisitRivalBoss(BonkIdentityController.AskSpy), 90f);
 
             Add("Slap for fun", ActionKind.Fight,
                 () => DuringWork && DayEventManager.Is(DayEvent.SlapDay) && Job != FirmRole.Boss && Hand != ItemType.BonkMallet && CloseVictim() != null ? 55f : 0f,
@@ -98,7 +102,7 @@ namespace RivalFirms
                 GrabWeapon, 9f, () => NearestPickup(i => i == ItemType.Wrench, Mine)?.transform.position);
 
             Add("Hide the body", ActionKind.Crime,
-                () => DuringWork && !DayEventManager.Is(DayEvent.BonkDay) && (_bonk.DraggingNetId != 0u || _hideVictim) && MyVictim() != null && FreeCupboard() != null ? 88f : 0f,
+                () => DuringWork && (_bonk.DraggingNetId != 0u || _hideVictim) && MyVictim() != null && FreeCupboard() != null ? 88f : 0f,
                 HideBody, 20f);
 
             Add("Go hunting", ActionKind.Crime,
@@ -114,7 +118,7 @@ namespace RivalFirms
                 () => CookAt(StationOf<PrinterInteractable>(Theirs)), 45f, () => StationOf<PrinterInteractable>(Theirs).transform.position, () => Theirs);
 
             Add("Escape", ActionKind.Flee,
-                () => DuringWork && InRivalOffice ? (Hot ? 95f : _gearSpent || Match.phaseTimeRemaining < 12f || Now - _enteredAt > 55f ? 66f : 0f) : 0f,
+                () => DuringWork && InRivalOffice && !(Visiting && _bag.HasValidVisitorPassFor(Theirs)) ? (Hot ? 95f : _gearSpent || Match.phaseTimeRemaining < 12f || Now - _enteredAt > 55f ? 66f : 0f) : 0f,
                 Escape, 2f);
 
             Add("Cook the books", ActionKind.Crime,
@@ -453,21 +457,55 @@ namespace RivalFirms
             return Senses.Visible.Where(s => !s.Down && (s.Position - Body.Position).sqrMagnitude < 50f).OrderBy(s => (s.Position - Body.Position).sqrMagnitude).FirstOrDefault();
         }
 
-        private IEnumerator FoamBonk()
+        /// <summary>Bonk Day: run at the nearest rival, swing, back off, again. Good ones hesitate less and miss less.</summary>
+        private IEnumerator Battle()
         {
-            NetworkedPlayerController who = CloseVictim()?.Who;
-            yield return Body.GoTo(() => who != null && !BotSenses.IsDark(who.transform.position) ? who.transform.position : (Vector3?)null, 1.5f, hurry: true, giveUp: 6f);
-            if (!Body.Arrived || who == null)
+            PlayerGadgets gadgets = GetComponent<PlayerGadgets>();
+            float nerve = Random.Range(0.25f, 0.70f);
+            yield return Random.Range(0f, 1.2f);
+            while (DayEventManager.InBattle)
             {
-                yield break;
-            }
+                if (!DayEventManager.BattleIsOn)
+                {
+                    Body.Stop();
+                    yield return 0.1f;
+                    continue;
+                }
 
-            yield return Body.Face(who.transform.position + Vector3.up * 1.2f);
-            Body.LookAt(who.transform.position + Vector3.up * 1.2f);
-            yield return 0.1f;
-            GetComponent<PlayerProceduralAnimator>()?.TriggerActionSwing();
-            _bonk.ServerAttemptBonk();
-            _ok = true;
+                NetworkedPlayerController foe = BotManager.Everyone
+                    .Where(p => p != null && !p.isAway && p.firmId == Theirs && !p.GetComponent<BonkIdentityController>().isKnockedOut)
+                    .OrderBy(p => (p.transform.position - Body.Position).magnitude + (p.netId * 7 + Me.netId * 13) % 5).FirstOrDefault();
+                if (foe == null)
+                {
+                    yield return 0.2f;
+                    continue;
+                }
+
+                if (BotNav.Flat(foe.transform.position - Body.Position).magnitude > 1.9f)
+                {
+                    yield return Body.GoTo(() => foe != null ? foe.transform.position : (Vector3?)null, 1.8f, hurry: true, giveUp: 1.3f);
+                    continue;
+                }
+
+                Vector3 miss = Random.value < _skill.Blunder + 0.42f ? transform.right * (Random.value < 0.5f ? 1.3f : -1.3f) : Vector3.zero;
+                Vector3 chest = foe.transform.position + Vector3.up * 1.3f + miss;
+                yield return Body.Face(chest);
+                Body.LookAt(chest);
+                yield return nerve + Random.Range(0f, 0.3f);
+                if (!DayEventManager.BattleIsOn)
+                {
+                    continue;
+                }
+
+                gadgets.ServerShowSwing();
+                yield return BonkIdentityController.SwingSeconds;
+                _bonk.ServerAttemptBonk();
+                yield return Random.Range(0.4f, 0.9f);
+                if (Random.value < 0.6f && BotNav.RandomSpot(Body.Position - transform.forward * 1.6f, 0.8f, out Vector3 back))
+                {
+                    yield return Body.GoTo(() => back, 0.5f, hurry: true, giveUp: 0.8f);
+                }
+            }
         }
 
         private IEnumerator Bonk()
@@ -489,7 +527,8 @@ namespace RivalFirms
             yield return Body.Face(who.transform.position + Vector3.up * 1.2f);
             Body.LookAt(who.transform.position + Vector3.up * 1.2f);
             yield return 0.1f;
-            GetComponent<PlayerProceduralAnimator>()?.TriggerActionSwing();
+            GetComponent<PlayerGadgets>().ServerShowSwing();
+            yield return BonkIdentityController.SwingSeconds;
             _bonk.ServerAttemptBonk();
             _ok = DressedAsRival;
             if (_ok)
@@ -824,7 +863,7 @@ namespace RivalFirms
         /// <summary>A rival with something heavy, close by and facing this way, with no friends around.</summary>
         private Sighting Threat()
         {
-            if (IsMole || Job == FirmRole.Boss || DayEventManager.Is(DayEvent.BonkDay) || Senses.Visible.Any(s => s.Firm == Mine && !s.Down))
+            if (IsMole || Job == FirmRole.Boss || Senses.Visible.Any(s => s.Firm == Mine && !s.Down))
             {
                 return null;
             }

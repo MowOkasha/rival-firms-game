@@ -59,6 +59,7 @@ namespace RivalFirms
             MatchLoopManager match = MatchLoopManager.Instance;
             NetworkedPlayerController local = NetworkedPlayerController.LocalPlayer;
             float t = VictoryStage.ShownFor;
+            DrawNames();
             DrawHeadline(match, local, t);
 
             float rise = Mathf.SmoothStep(0f, 1f, (t - (VictoryStage.InCloseUp ? DetailsAfter : DetailsAfter - 0.8f)) / 0.5f);
@@ -70,6 +71,41 @@ namespace RivalFirms
             if (rise > 0f)
             {
                 DrawDetails(match, (1f - rise) * 340f);
+            }
+        }
+
+        /// <summary>Everybody's name over their head: blue for the team, red for a mole who got away with it.</summary>
+        private static void DrawNames()
+        {
+            if (Event.current.type != EventType.Repaint || !VictoryStage.IsShowing || VictoryStage.Instance == null)
+            {
+                return;
+            }
+
+            Camera lens = VictoryStage.Instance.lens;
+            foreach (NetworkIdentity identity in (NetworkServer.active ? NetworkServer.spawned : NetworkClient.spawned).Values)
+            {
+                if (identity == null || !identity.TryGetComponent(out NetworkedPlayerController player) || player.matchResult == MatchResult.None || player.isAway)
+                {
+                    continue;
+                }
+
+                Vector3 at = lens.WorldToViewportPoint(player.transform.position + Vector3.up * 1.98f);
+                if (at.z <= 0f || at.x < 0f || at.x > 1f)
+                {
+                    continue;
+                }
+
+                string name = string.IsNullOrWhiteSpace(player.displayName) ? "Employee" : player.displayName;
+                float w = MenuGui.TextWidth(name, 21) + 24f;
+                Rect r = new Rect(at.x * MenuGui.Width - w * 0.5f, Mathf.Max(238f, (1f - at.y) * MenuGui.Height - 34f), w, 32f);
+                MenuGui.Fill(r, MenuGui.Hex(0xF7F1E1, 0.94f), 7f);
+                if (player.uncaughtMole)
+                {
+                    MenuGui.Outline(r, MenuGui.Hex(0xD0181D), 3f, 7f);
+                }
+
+                MenuGui.Text(r, name, 21, player.uncaughtMole ? MenuGui.Hex(0xD0181D) : MenuGui.Hex(0x1D4FC0), anchor: TextAnchor.MiddleCenter);
             }
         }
 
@@ -112,8 +148,14 @@ namespace RivalFirms
             string how = match.winReason == WinReason.ClosingBell
                 ? $"{winner} is worth more after {match.totalDays} days."
                 : $"{winner} took over {FirmNames.Get(match.winningFirm == FirmId.FirmA ? FirmId.FirmB : FirmId.FirmA)}.";
-            bool mole = (local.firmId == match.winningFirm) != (local.matchResult == MatchResult.Won);
-            return mole ? how + (local.matchResult == MatchResult.Won ? " Your real employer thanks you." : " Your real employer is disappointed.") : how;
+            if (local.uncaughtMole)
+            {
+                return how + (local.matchResult == MatchResult.Won ? " You sold your firm out, and nobody caught you." : " You were never caught, but your real firm still lost.");
+            }
+
+            SecretRoleManager secret = SecretRoleManager.Instance;
+            bool caught = secret != null && (secret.LocalIsDoubleAgent || secret.LocalIsDoubleDoubleAgent) && local.role == FirmRole.Intern;
+            return caught ? how + " You were caught, so you share this firm's fate." : how;
         }
 
         private void DrawDetails(MatchLoopManager match, float down)
@@ -191,13 +233,15 @@ namespace RivalFirms
             float y = r.y + 48f;
             for (int i = 0; i < lines.Count; i++)
             {
-                float tall = MenuGui.TextHeight(lines[i], size, r.width);
+                bool gotAway = lines[i].Length > 0 && lines[i][0] == SecretRoleManager.GotAwayMark;
+                string line = gotAway ? lines[i].Substring(1) : lines[i];
+                float tall = MenuGui.TextHeight(line, size, r.width);
                 if (y + tall > r.yMax + 4f)
                 {
                     break;
                 }
 
-                MenuGui.Text(new Rect(r.x, y, r.width, tall), lines[i], size, MenuGui.Ink, wrap: true);
+                MenuGui.Text(new Rect(r.x, y, r.width, tall), line, size, gotAway ? MenuGui.Hex(0xC41E22) : MenuGui.Ink, wrap: true);
                 y += tall + 7f;
             }
         }

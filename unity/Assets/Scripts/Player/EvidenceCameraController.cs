@@ -41,9 +41,6 @@ namespace RivalFirms
         private string _nearbyBossName = string.Empty;
 
         private Texture2D _flashTexture;
-        private Texture2D _hintBgTex;
-        private GUIStyle _hintStyle;
-        private bool _stylesInitialized;
 
         private void Awake()
         {
@@ -60,11 +57,6 @@ namespace RivalFirms
                 _flashTexture = null;
             }
 
-            if (_hintBgTex != null)
-            {
-                Destroy(_hintBgTex);
-                _hintBgTex = null;
-            }
         }
 
         private void Update()
@@ -94,8 +86,14 @@ namespace RivalFirms
             if (holdingCamera)
             {
                 bool snapPressed =
-                    (keyboard != null && (keyboard.fKey.wasPressedThisFrame || keyboard.rKey.wasPressedThisFrame)) ||
+                    (keyboard != null && keyboard.fKey.wasPressedThisFrame) ||
                     (mouse != null && mouse.leftButton.wasPressedThisFrame);
+
+                if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
+                {
+                    PhotoGallery.Open();
+                    return;
+                }
 
                 if (snapPressed && Time.unscaledTime >= _localNextSnapTime)
                 {
@@ -152,26 +150,17 @@ namespace RivalFirms
                 return;
             }
 
-            bool holdingCamera = _inventory != null && _inventory.visibleHandItem == ItemType.SpyCamera;
-            if (!holdingCamera && !_canSubmitToNearbyBoss)
+            if (!_canSubmitToNearbyBoss)
             {
                 return;
             }
 
-            EnsureStyles();
-
-            if (_canSubmitToNearbyBoss)
-            {
-                string prompt = $"[E] Hand Evidence Photos to {_nearbyBossName}";
-                Rect rect = new Rect((Screen.width - 360f) * 0.5f, Screen.height * 0.56f, 360f, 28f);
-                GUI.Box(rect, prompt, _hintStyle);
-            }
-            else if (holdingCamera)
-            {
-                string prompt = "SPY CAMERA READY — [F / LMB / R] Snap Evidence Photo";
-                Rect rect = new Rect((Screen.width - 380f) * 0.5f, Screen.height - 96f, 380f, 26f);
-                GUI.Box(rect, prompt, _hintStyle);
-            }
+            MenuGui.Begin();
+            string prompt = $"E  give {_nearbyBossName} your photos";
+            float w = MenuGui.TextWidth(prompt, 24) + 44f;
+            Rect rect = new Rect((MenuGui.Width - w) * 0.5f, MenuGui.Height * 0.60f, w, 46f);
+            MenuGui.Fill(rect, MenuGui.Hex(0xF3C53A), 8f);
+            MenuGui.Text(rect, prompt, 24, MenuGui.Ink, anchor: TextAnchor.MiddleCenter);
         }
 
         // ------------------------------------------------------------------
@@ -265,6 +254,27 @@ namespace RivalFirms
         private void CmdKeepPicture(int photoId, byte[] jpg)
         {
             EvidencePhotoManager.Instance?.ServerKeepPicture(_playerController, photoId, jpg);
+        }
+
+        /// <summary>For looking at a photo somebody else took with the firm's camera.</summary>
+        [Command]
+        public void CmdAskPicture(int photoId)
+        {
+            byte[] jpg = EvidencePhotoManager.Instance != null ? EvidencePhotoManager.Instance.ServerPictureFor(_playerController, photoId) : null;
+            if (jpg != null)
+            {
+                TargetGivePicture(connectionToClient, photoId, jpg);
+            }
+        }
+
+        [TargetRpc]
+        private void TargetGivePicture(NetworkConnectionToClient target, int photoId, byte[] jpg)
+        {
+            Texture2D picture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+            if (EvidencePhotoManager.Instance != null && picture.LoadImage(jpg))
+            {
+                EvidencePhotoManager.Instance.StoreLocalThumbnail(photoId, picture);
+            }
         }
 
         [TargetRpc]
@@ -437,29 +447,6 @@ namespace RivalFirms
             _shutterClip = AudioClip.Create("ProceduralCameraShutter", sampleCount, 1, sampleRate, false);
             _shutterClip.SetData(samples, 0);
             return _shutterClip;
-        }
-
-        private void EnsureStyles()
-        {
-            if (_stylesInitialized)
-            {
-                return;
-            }
-
-            _hintBgTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            _hintBgTex.SetPixel(0, 0, new Color(0.08f, 0.10f, 0.14f, 0.88f));
-            _hintBgTex.Apply();
-
-            _hintStyle = new GUIStyle(GUI.skin.box)
-            {
-                fontSize = 12,
-                fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter
-            };
-            _hintStyle.normal.background = _hintBgTex;
-            _hintStyle.normal.textColor = new Color(0.96f, 0.90f, 0.50f, 1f);
-
-            _stylesInitialized = true;
         }
     }
 }

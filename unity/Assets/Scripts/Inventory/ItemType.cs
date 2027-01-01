@@ -23,7 +23,9 @@ namespace RivalFirms
         CoffeeSpiker = 12,
         SpyCamera = 13,
         Wrench = 14,
-        Cigarettes = 15
+        Cigarettes = 15,
+        NightVision = 16,
+        Flashlight = 17
     }
 
     /// <summary>
@@ -38,8 +40,34 @@ namespace RivalFirms
         {
             return item == ItemType.WireCutters
                 || item == ItemType.FakeEmailUsb
-                || (item == ItemType.BonkMallet && !DayEventManager.Is(DayEvent.BonkDay))
+                || (item == ItemType.BonkMallet && !DayEventManager.InBattle)
                 || item == ItemType.CoffeeSpiker;
+        }
+
+        /// <summary>Things that do something on left click, so the Boss slaps with F while holding them.</summary>
+        public static bool HasClickAction(ItemType item)
+        {
+            return item == ItemType.Lighter || item == ItemType.FireExtinguisher || item == ItemType.Flashlight || item == ItemType.NightVision;
+        }
+
+        /// <summary>What the keys do with this in your hand, for the bar at the bottom of the screen.</summary>
+        public static string HintFor(ItemType item)
+        {
+            return item switch
+            {
+                ItemType.None => "Look at something and press E",
+                ItemType.CoffeeCup => "R  drink it",
+                ItemType.Lighter => "Left click  light it      R  smoke",
+                ItemType.Cigarettes => "R  smoke (needs a lighter)",
+                ItemType.TempDisguiseBadge => "R  put on the disguise",
+                ItemType.FireExtinguisher => "Hold left click  spray",
+                ItemType.Flashlight => "Left click  on and off",
+                ItemType.NightVision => "Left click  put them on",
+                ItemType.SpyCamera => "Left click  take a photo      R  see your photos",
+                ItemType.BonkMallet => "Left click  BONK",
+                ItemType.BurnerPhone => "B  read your messages",
+                _ => "Right click  throw it"
+            };
         }
 
         public static string GetDisplayName(ItemType item)
@@ -61,6 +89,8 @@ namespace RivalFirms
                 ItemType.SpyCamera => "Spy Camera",
                 ItemType.Wrench => "Wrench",
                 ItemType.Cigarettes => "Cigarettes",
+                ItemType.NightVision => "Night Vision Goggles",
+                ItemType.Flashlight => "Flashlight",
                 _ => "Empty"
             };
         }
@@ -80,6 +110,8 @@ namespace RivalFirms
                 ItemType.CoffeeSpiker => true,
                 ItemType.SpyCamera => true,
                 ItemType.Cigarettes => true,
+                ItemType.NightVision => true,
+                ItemType.Flashlight => true,
                 _ => false
             };
         }
@@ -102,6 +134,9 @@ namespace RivalFirms
                 ItemType.CoffeeSpiker => new Color(0.22f, 0.96f, 0.24f, 1f),
                 ItemType.SpyCamera => new Color(0.28f, 0.32f, 0.38f, 1f),
                 ItemType.Wrench => new Color(0.66f, 0.68f, 0.70f, 1f),
+                ItemType.Cigarettes => new Color(0.70f, 0.15f, 0.17f, 1f),
+                ItemType.NightVision => new Color(0.30f, 0.86f, 0.38f, 1f),
+                ItemType.Flashlight => new Color(0.98f, 0.86f, 0.46f, 1f),
                 _ => new Color(0.35f, 0.38f, 0.44f, 1f)
             };
         }
@@ -124,6 +159,8 @@ namespace RivalFirms
                 ItemType.CoffeeSpiker => new Vector3(0.06f, 0.14f, 0.06f),
                 ItemType.SpyCamera => new Vector3(0.14f, 0.09f, 0.08f),
                 ItemType.Wrench => new Vector3(0.08f, 0.06f, 0.32f),
+                ItemType.NightVision => new Vector3(0.20f, 0.10f, 0.14f),
+                ItemType.Flashlight => new Vector3(0.07f, 0.07f, 0.24f),
                 _ => new Vector3(0.15f, 0.15f, 0.15f)
             };
         }

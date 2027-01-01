@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
@@ -10,10 +11,12 @@ namespace RivalFirms
     /// Also supports slapstick sabotage: jamming with Wire Cutters, igniting with a Lighter,
     /// extinguishing with a Fire Extinguisher (reinstating Interns!), and repairing paper jams.
     /// </summary>
-    public class PrinterInteractable : NetworkBehaviour, IHoldInteractable
+    public class PrinterInteractable : NetworkBehaviour, IHoldInteractable, IMultiInteractable, IBurnable
     {
-        private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
-        private static readonly int EmissionColorPropertyId = Shader.PropertyToID("_EmissionColor");
+        private const int Print = 1;
+        private const int Repair = 2;
+        private const int Burn = 3;
+        private const int Jam = 4;
 
         [Header("Printer Configuration")]
         [SerializeField] public FirmId ownerFirm = FirmId.FirmA;
@@ -25,9 +28,6 @@ namespace RivalFirms
 
         [SyncVar(hook = nameof(OnFireChanged))]
         public bool isOnFire;
-
-        private Light _fireLight;
-        private Transform[] _flameCubes;
 
         /// <summary>
         /// Local client timestamp of the last successful print action (used by WorldPropAnimator.PrinterVibrate).
@@ -47,42 +47,52 @@ namespace RivalFirms
             ApplyFireVisual(isOnFire);
         }
 
-        private void Update()
-        {
-            if (!isOnFire || fireVisualRoot == null || !fireVisualRoot.activeSelf)
-            {
-                return;
-            }
+        public bool IsBurning => isOnFire;
 
-            float pulse = Mathf.Sin(Time.time * 12f) * 0.14f + Mathf.Cos(Time.time * 18f) * 0.08f;
+        public FirmId BurnFirm => ownerFirm;
 
-            if (_flameCubes != null)
-            {
-                for (int i = 0; i < _flameCubes.Length; i++)
-                {
-                    Transform cube = _flameCubes[i];
-                    if (cube == null)
-                    {
-                        continue;
-                    }
+        public Vector3 FirePoint => transform.position + Vector3.up * 0.5f;
 
-                    float phase = Time.time * (11f + i * 2.4f) + i * 1.2f;
-                    float yScale = 0.36f + Mathf.Abs(Mathf.Sin(phase)) * 0.30f;
-                    float xzScale = 0.26f + Mathf.Sin(phase * 0.8f) * 0.05f;
-                    cube.localScale = new Vector3(xzScale, yScale, xzScale);
-                    cube.Rotate(Vector3.up, (50f + i * 22f) * Time.deltaTime, Space.Self);
-                }
-            }
+        private void OnEnable() => Burnables.Add(this);
 
-            if (_fireLight != null)
-            {
-                _fireLight.intensity = 2.4f + pulse * 4.0f;
-            }
-        }
+        private void OnDisable() => Burnables.Remove(this);
 
         public float HoldSeconds(NetworkedPlayerController interactor)
         {
             return isOnFire && FireVisual.Holds(interactor, ItemType.FireExtinguisher) ? FireVisual.PutOutSeconds : 0f;
+        }
+
+        private bool MayPrint(NetworkedPlayerController player)
+        {
+            return (ownerFirm == FirmId.None || player.EffectiveFirm == ownerFirm) && player.role != FirmRole.Intern && player.role != FirmRole.Unassigned;
+        }
+
+        public void AddChoices(NetworkedPlayerController player, List<Choice> choices)
+        {
+            if (player == null || isOnFire)
+            {
+                return;
+            }
+
+            if (isJammed)
+            {
+                choices.Add(new Choice(Repair, "Fix the paper jam"));
+            }
+            else if (MayPrint(player))
+            {
+                choices.Add(new Choice(Print, "Print a fake trade"));
+            }
+
+            PlayerInventory bag = player.GetComponent<PlayerInventory>();
+            if (bag.Has(ItemType.Lighter))
+            {
+                choices.Add(new Choice(Burn, "Burn the printer"));
+            }
+
+            if (!isJammed && bag.Has(ItemType.WireCutters))
+            {
+                choices.Add(new Choice(Jam, "Jam it with wire cutters"));
+            }
         }
 
         public bool CanInteract(NetworkedPlayerController player)
@@ -92,74 +102,46 @@ namespace RivalFirms
                 return false;
             }
 
+            PlayerInventory bag = player.GetComponent<PlayerInventory>();
+            return isOnFire || isJammed || MayPrint(player) || bag.Has(ItemType.Lighter) || bag.Has(ItemType.WireCutters);
+        }
+
+        /// <summary>What a bot means by pressing E: whatever it is holding says it.</summary>
+        private int DefaultFor(NetworkedPlayerController player)
+        {
             ItemType held = GetHeldItem(player);
-
-            // Anyone can interact to extinguish or see fire warning, ignite with Lighter, jam with WireCutters, or clear a jam.
-            if (isOnFire)
-            {
-                return true;
-            }
-
-            if (held == ItemType.Lighter)
-            {
-                return true;
-            }
-
-            if (isJammed)
-            {
-                return true;
-            }
-
-            if (held == ItemType.WireCutters)
-            {
-                return true;
-            }
-
-            // Standard Cook the Books rules
-            if (ownerFirm != FirmId.None && player.EffectiveFirm != ownerFirm)
-            {
-                return false;
-            }
-
-            if (player.role == FirmRole.Intern || player.role == FirmRole.Unassigned)
-            {
-                return false;
-            }
-
-            bool isWorkday = MatchLoopManager.Instance != null
-                && MatchLoopManager.Instance.currentPhase == MatchPhase.Workday;
-            bool isConnectedForTesting = NetworkClient.isConnected || NetworkServer.active;
-
-            return isWorkday || isConnectedForTesting;
+            return held == ItemType.Lighter ? Burn : isJammed ? Repair : held == ItemType.WireCutters || !MayPrint(player) ? Jam : Print;
         }
 
         public string GetInteractionPrompt(NetworkedPlayerController player)
         {
-            ItemType held = GetHeldItem(player);
-
             if (isOnFire)
             {
-                return held == ItemType.FireExtinguisher
-                    ? "Extinguish Printer Fire"
-                    : "Printer on Fire! (Need Fire Extinguisher)";
+                return GetHeldItem(player) == ItemType.FireExtinguisher ? "Hold: put out the fire (or spray it)" : "On fire! (Need a fire extinguisher)";
             }
 
-            if (held == ItemType.Lighter)
+            return DefaultFor(player) switch
             {
-                return "Ignite Printer (Lighter)";
-            }
+                Burn => "Burn the printer",
+                Repair => "Fix the paper jam",
+                Jam => "Jam it with wire cutters",
+                _ => "Print a fake trade"
+            };
+        }
 
-            if (isJammed)
+        [Server]
+        public void ServerDouse() => isOnFire = false;
+
+        [Server]
+        public void ServerPutOut(NetworkedPlayerController player)
+        {
+            isOnFire = false;
+            PlayerTasks.Done(player, TaskId.FixSomething);
+            player.TargetTradeFeedback(player.connectionToClient, true, "Printer fire out!");
+            if (player.role == FirmRole.Intern && DemotionPoachingManager.Instance != null && player.firmId == ownerFirm)
             {
-                return "Repair Jammed Printer";
+                DemotionPoachingManager.Instance.ServerReinstatePlayer(player, "Heroic printer fire rescue!", out _);
             }
-
-            if (held == ItemType.WireCutters)
-            {
-                return "Jam Printer (Wire Cutters)";
-            }
-
-            return "Cook the Books (Print Fake Trade)";
         }
 
         [Server]
@@ -170,74 +152,51 @@ namespace RivalFirms
                 return;
             }
 
-            ItemType held = GetHeldItem(player);
+            if (!isOnFire)
+            {
+                ServerChoose(player, DefaultFor(player));
+            }
+            else if (GetHeldItem(player) == ItemType.FireExtinguisher)
+            {
+                ServerPutOut(player);
+            }
+            else
+            {
+                player.TargetTradeFeedback(player.connectionToClient, false, "You need a fire extinguisher.");
+            }
+        }
 
-            // 1. Extinguish fire (blocks everything else while burning)
+        [Server]
+        public void ServerChoose(NetworkedPlayerController player, int id)
+        {
+            PlayerInventory bag = player.GetComponent<PlayerInventory>();
             if (isOnFire)
             {
-                if (held == ItemType.FireExtinguisher)
-                {
-                    isOnFire = false;
-                    if (player.connectionToClient != null)
-                    {
-                        player.TargetTradeFeedback(player.connectionToClient, true, "Printer fire extinguished!");
-                    }
-
-                    if (player.role == FirmRole.Intern && DemotionPoachingManager.Instance != null)
-                    {
-                        DemotionPoachingManager.Instance.ServerReinstatePlayer(player, "Heroic printer fire rescue!", out _);
-                    }
-                }
-                else if (player.connectionToClient != null)
-                {
-                    player.TargetTradeFeedback(player.connectionToClient, false, "Printer is on fire! Need a Fire Extinguisher!");
-                }
                 return;
             }
 
-            // 2. Ignite printer with Lighter
-            if (held == ItemType.Lighter)
+            switch (id)
             {
-                isOnFire = true;
-                BotWitness.Saw(player, Deed.StartedFire);
-                if (MarketManager.Instance != null)
-                {
-                    MarketManager.Instance.ServerRecordDailyStat("fire");
+                case Burn when bag.Has(ItemType.Lighter):
+                    isOnFire = true;
+                    BotWitness.Saw(player, Deed.StartedFire);
+                    MarketManager.Instance?.ServerRecordDailyStat("fire");
                     MeetingManager.RecordFail(ownerFirm, "The printer was set on fire. Honestly, fair.");
-                }
-
-                if (GameplaySfxManager.Instance != null)
-                {
-                    GameplaySfxManager.Instance.RpcPlayFireAlarm(transform.position);
-                }
-
-                if (player.connectionToClient != null)
-                {
-                    player.TargetTradeFeedback(player.connectionToClient, true, $"Set the {ownerFirm} printer on fire!");
-                }
-                return;
-            }
-
-            // 3. Repair jammed printer (blocks Cooking the Books while jammed)
-            if (isJammed)
-            {
-                isJammed = false;
-                if (player.connectionToClient != null)
-                {
-                    player.TargetTradeFeedback(player.connectionToClient, true, "Cleared the paper jam and repaired the printer!");
-                }
-                return;
-            }
-
-            // 4. Jam working printer with Wire Cutters
-            if (held == ItemType.WireCutters)
-            {
-                isJammed = true;
-                if (player.connectionToClient != null)
-                {
-                    player.TargetTradeFeedback(player.connectionToClient, true, $"Jammed the {ownerFirm} printer with Wire Cutters!");
-                }
-                return;
+                    player.TargetTradeFeedback(player.connectionToClient, true, $"You set {FirmNames.Get(ownerFirm)}'s printer on fire!");
+                    return;
+                case Repair when isJammed:
+                    isJammed = false;
+                    PlayerTasks.Done(player, TaskId.FixSomething);
+                    player.TargetTradeFeedback(player.connectionToClient, true, "Jam cleared. The printer works again.");
+                    return;
+                case Jam when !isJammed && bag.Has(ItemType.WireCutters):
+                    isJammed = true;
+                    player.TargetTradeFeedback(player.connectionToClient, true, $"You jammed {FirmNames.Get(ownerFirm)}'s printer.");
+                    return;
+                case Print when !isJammed && MayPrint(player):
+                    break;
+                default:
+                    return;
             }
 
             // 5. Cook the Books (normal working printer)
@@ -310,69 +269,10 @@ namespace RivalFirms
 
         private void EnsureFireVisual()
         {
-            if (fireVisualRoot != null)
+            if (fireVisualRoot == null)
             {
-                if (_fireLight == null)
-                {
-                    _fireLight = fireVisualRoot.GetComponentInChildren<Light>(true);
-                }
-                return;
+                fireVisualRoot = FireVisual.Create(transform, transform.position + Vector3.up * 0.4f, 1.05f).gameObject;
             }
-
-            fireVisualRoot = new GameObject("PrinterFireVisual");
-            fireVisualRoot.transform.SetParent(transform, false);
-            fireVisualRoot.transform.localPosition = new Vector3(0f, 0.75f, 0f);
-
-            Color[] flameColors =
-            {
-                new Color(1f, 0.24f, 0.05f, 1f),
-                new Color(1f, 0.54f, 0.06f, 1f),
-                new Color(1f, 0.80f, 0.16f, 1f)
-            };
-
-            Vector3[] offsets =
-            {
-                new Vector3(0f, 0.12f, 0f),
-                new Vector3(-0.15f, 0.06f, 0.10f),
-                new Vector3(0.15f, 0.08f, -0.09f)
-            };
-
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            _flameCubes = new Transform[flameColors.Length];
-
-            for (int i = 0; i < flameColors.Length; i++)
-            {
-                GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                cube.name = $"PrinterFlame_{i}";
-                cube.transform.SetParent(fireVisualRoot.transform, false);
-                cube.transform.localPosition = offsets[i];
-                cube.transform.localScale = new Vector3(0.28f, 0.44f, 0.28f);
-
-                if (cube.TryGetComponent(out Collider col))
-                {
-                    Destroy(col);
-                }
-
-                if (shader != null && cube.TryGetComponent(out Renderer rend))
-                {
-                    Material mat = new Material(shader);
-                    mat.SetColor(BaseColorPropertyId, flameColors[i]);
-                    mat.EnableKeyword("_EMISSION");
-                    mat.SetColor(EmissionColorPropertyId, flameColors[i] * 2.4f);
-                    rend.material = mat;
-                }
-
-                _flameCubes[i] = cube.transform;
-            }
-
-            GameObject lightObj = new GameObject("PrinterFireLight");
-            lightObj.transform.SetParent(fireVisualRoot.transform, false);
-            lightObj.transform.localPosition = new Vector3(0f, 0.45f, 0f);
-            _fireLight = lightObj.AddComponent<Light>();
-            _fireLight.type = LightType.Point;
-            _fireLight.color = new Color(1f, 0.45f, 0.12f, 1f);
-            _fireLight.range = 5.5f;
-            _fireLight.intensity = 2.4f;
         }
 
         private void ApplyFireVisual(bool active)

@@ -14,7 +14,6 @@ namespace RivalFirms
         TinyBosses = 4,
         EveryoneIsDave = 5,
         CoffeeLeak = 6,
-        BadElectrician = 7,
         MarketMadness = 8,
         FreeStuff = 9,
         SlapDay = 10,
@@ -28,7 +27,7 @@ namespace RivalFirms
     /// One stupid thing per day. The host draws from a shuffled deck that carries on into the next match, so nothing
     /// repeats until all of them have happened. Other code only asks <see cref="Is"/>.
     /// </summary>
-    public class DayEventManager : NetworkBehaviour
+    public partial class DayEventManager : NetworkBehaviour
     {
         public const float AlarmSeconds = 6f;
         public const float FloorSeconds = 3f;
@@ -40,7 +39,6 @@ namespace RivalFirms
 
         private readonly List<DayEvent> _deck = new List<DayEvent>();
         private readonly Dictionary<uint, double> _dancedAt = new Dictionary<uint, double>();
-        private readonly Dictionary<uint, double> _safeUntil = new Dictionary<uint, double>();
         private float _next;
         private bool _ringing;
 
@@ -87,13 +85,12 @@ namespace RivalFirms
         {
             return what switch
             {
-                DayEvent.BonkDay => ("BONK DAY", "Everybody gets a foam mallet. F to bonk. Anyone. Yes, the Boss too."),
+                DayEvent.BonkDay => ("BONK DAY", "No work today. Two teams, one lobby. First to win two rounds gets $10,000."),
                 DayEvent.WetFloor => ("WET FLOOR DAY", "The cleaner used butter. Good luck stopping."),
                 DayEvent.BigHeads => ("BIG HEAD DAY", "HR said we need bigger thinkers."),
                 DayEvent.TinyBosses => ("TINY BOSS DAY", "The Bosses shrank in the wash. Their slaps did not."),
                 DayEvent.EveryoneIsDave => ("EVERYONE IS DAVE", "Same clothes. Same name. Who are you? Dave."),
                 DayEvent.CoffeeLeak => ("COFFEE LEAK", "It's in the water. It's in the air. You are very fast."),
-                DayEvent.BadElectrician => ("THE ELECTRICIAN'S NEPHEW", "He's learning. Both offices will lose power. A lot."),
                 DayEvent.MarketMadness => ("MARKET MADNESS", "Prices have lost their minds. Dips everywhere. Peaks everywhere."),
                 DayEvent.FreeStuff => ("FREE STUFF DAY", "The vending machines are broken. Everything in them is free."),
                 DayEvent.SlapDay => ("SLAP DAY", "Today everybody is management. F to slap."),
@@ -126,19 +123,29 @@ namespace RivalFirms
                 }
 
                 int pick = Random.Range(0, _deck.Count);
+                if (_deck[pick] == DayEvent.BonkDay && !ServerCanBattle() && _deck.Count > 1)
+                {
+                    // Nobody to fight. It stays in the deck for when there is.
+                    pick = (pick + 1) % _deck.Count;
+                }
+
                 _today = _deck[pick];
                 _deck.RemoveAt(pick);
+            }
+
+            if (_today == DayEvent.BonkDay && !ServerCanBattle())
+            {
+                _today = DayEvent.BigHeads;
             }
 
             _ringing = false;
             _alarmEnds = 0d;
             _next = Time.time + 30f;
-            _safeUntil.Clear();
             _dancedAt.Clear();
             switch (_today)
             {
                 case DayEvent.BonkDay:
-                    _next = Time.time;
+                    ServerStartBattle();
                     break;
                 case DayEvent.OpenDay:
                     foreach (OfficeDoor door in FindObjectsByType<OfficeDoor>())
@@ -151,18 +158,12 @@ namespace RivalFirms
             }
         }
 
-        /// <summary>Foam mallets don't survive the night.</summary>
         [Server]
         private void ServerCleanUp()
         {
             if (_today == DayEvent.BonkDay)
             {
-                foreach (NetworkedPlayerController player in Everyone())
-                {
-                    player.GetComponent<PlayerInventory>().ServerConsumeVisibleHandItem(ItemType.BonkMallet);
-                }
-
-                ServerRemoveLoose(ItemType.BonkMallet);
+                ServerDayIsOver();
             }
             else if (_today == DayEvent.OpenDay)
             {
@@ -170,18 +171,6 @@ namespace RivalFirms
                 {
                     door.SetLocked(door.backdoorAlarmFirm != FirmId.None);
                     door.isOpen = false;
-                }
-            }
-        }
-
-        [Server]
-        private static void ServerRemoveLoose(ItemType item)
-        {
-            foreach (WorldPickupItem loose in FindObjectsByType<WorldPickupItem>())
-            {
-                if (loose.itemType == item)
-                {
-                    NetworkServer.Destroy(loose.gameObject);
                 }
             }
         }
@@ -198,6 +187,12 @@ namespace RivalFirms
                 return;
             }
 
+            if (_today == DayEvent.BonkDay)
+            {
+                ServerRunBattle();
+                return;
+            }
+
             if (_ringing && NetworkTime.time >= _alarmEnds)
             {
                 _ringing = false;
@@ -211,18 +206,6 @@ namespace RivalFirms
 
             switch (_today)
             {
-                case DayEvent.BonkDay:
-                    _next = Time.time + 12f;
-                    ServerHandOutMallets();
-                    break;
-                case DayEvent.BadElectrician:
-                    _next = Time.time + Random.Range(55f, 80f);
-                    foreach (BreakerPanelInteractable breaker in FindObjectsByType<BreakerPanelInteractable>())
-                    {
-                        breaker.ServerTrip();
-                    }
-
-                    break;
                 case DayEvent.HotDesks:
                     _next = Time.time + Random.Range(32f, 50f);
                     foreach (NetworkedPlayerController player in Everyone().Where(p => p.isSeatedAtDesk))
@@ -245,20 +228,7 @@ namespace RivalFirms
         }
 
         [Server]
-        private void ServerHandOutMallets()
-        {
-            foreach (NetworkedPlayerController player in Everyone())
-            {
-                PlayerInventory bag = player.GetComponent<PlayerInventory>();
-                if (bag.visibleHandItem == ItemType.None)
-                {
-                    bag.visibleHandItem = ItemType.BonkMallet;
-                }
-            }
-        }
-
-        [Server]
-        private static void ServerEject(NetworkedPlayerController player, Vector3 push)
+        public static void ServerEject(NetworkedPlayerController player, Vector3 push)
         {
             player.isSeatedAtDesk = false;
             ServerPush(player, push, eject: true);
@@ -311,22 +281,6 @@ namespace RivalFirms
                     bonk.ServerDaze(FloorSeconds);
                 }
             }
-        }
-
-        /// <summary>A foam bonk: down for a moment, suit stays on. False if they only just got up.</summary>
-        [Server]
-        public bool ServerFoamBonk(NetworkedPlayerController target, Vector3 direction)
-        {
-            if (!target.TryGetComponent(out BonkIdentityController bonk) || bonk.isKnockedOut
-                || (_safeUntil.TryGetValue(target.netId, out double safe) && NetworkTime.time < safe))
-            {
-                return false;
-            }
-
-            _safeUntil[target.netId] = NetworkTime.time + FloorSeconds + 4d;
-            ServerEject(target, direction * 9f + Vector3.up * 4f);
-            bonk.ServerDaze(FloorSeconds, keepItem: true);
-            return true;
         }
     }
 }

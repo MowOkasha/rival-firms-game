@@ -103,6 +103,12 @@ namespace RivalFirms
                 && visitorPassExpiresAt > NetworkTime.time;
         }
 
+        /// <summary>In the hand or the pocket. Only the host and the owner can answer for the pocket.</summary>
+        public bool Has(ItemType item)
+        {
+            return item != ItemType.None && (visibleHandItem == item || (isServer ? _serverHiddenPocketItem : LocalHiddenPocketItem) == item);
+        }
+
         private void Awake()
         {
             _playerController = GetComponent<NetworkedPlayerController>();
@@ -156,7 +162,7 @@ namespace RivalFirms
                 return;
             }
 
-            if (_playerController == null || !_playerController.CanControlCharacter)
+            if (_playerController == null || !_playerController.CanControlCharacter || DayEventManager.InBattle)
             {
                 return;
             }
@@ -308,55 +314,77 @@ namespace RivalFirms
                 return;
             }
 
-            if (visibleHandItem == ItemType.CoffeeCup)
+            if (visibleHandItem == ItemType.CoffeeCup && !_drinking)
             {
-                PlayerTasks.Done(_playerController, TaskId.DrinkCoffee);
-                int quality = _serverCoffeeQuality;
-                _serverCoffeeQuality = 0;
-                visibleHandItem = ItemType.None;
+                StartCoroutine(ServerDrinkCoffee());
+            }
+        }
 
+        public const float DrinkSeconds = 1.25f;
+        private bool _drinking;
+
+        /// <summary>Lifts the cup, drinks, and only then feels it. Slap the cup away in time and nothing happens.</summary>
+        private IEnumerator ServerDrinkCoffee()
+        {
+            _drinking = true;
+            if (TryGetComponent(out PlayerGadgets gadgets))
+            {
+                gadgets.ServerShowDrink();
+            }
+
+            if (connectionToClient != null)
+            {
+                TargetPlayCoffeeSip(connectionToClient);
+            }
+
+            yield return new WaitForSeconds(DrinkSeconds);
+            _drinking = false;
+            if (visibleHandItem != ItemType.CoffeeCup)
+            {
+                yield break;
+            }
+
+            PlayerTasks.Done(_playerController, TaskId.DrinkCoffee);
+            int quality = _serverCoffeeQuality;
+            _serverCoffeeQuality = 0;
+            visibleHandItem = ItemType.None;
+
+            if (quality == 1)
+            {
+                ServerApplyCoffeeSpeedEffect(1.35f, 15f);
+                if (_playerController != null && connectionToClient != null)
+                {
+                    _playerController.TargetTradeFeedback(
+                        connectionToClient,
+                        true,
+                        "Drank Premium Espresso! (+35% speed for 15s)");
+                }
+            }
+            else if (quality == -1)
+            {
+                ServerApplyCoffeeSpeedEffect(0.65f, 8f);
                 if (connectionToClient != null)
                 {
-                    TargetPlayCoffeeSip(connectionToClient);
+                    TargetApplyCameraTrauma(connectionToClient, 0.25f);
                 }
 
-                if (quality == 1)
+                if (_playerController != null && connectionToClient != null)
                 {
-                    ServerApplyCoffeeSpeedEffect(1.35f, 15f);
-                    if (_playerController != null && connectionToClient != null)
-                    {
-                        _playerController.TargetTradeFeedback(
-                            connectionToClient,
-                            true,
-                            "Drank Premium Espresso! (+35% speed for 15s)");
-                    }
+                    _playerController.TargetTradeFeedback(
+                        connectionToClient,
+                        false,
+                        "Ugh! That coffee was SPIKED! (-35% speed & dizzy for 8s)");
                 }
-                else if (quality == -1)
+            }
+            else
+            {
+                ServerApplyCoffeeSpeedEffect(1.08f, 8f);
+                if (_playerController != null && connectionToClient != null)
                 {
-                    ServerApplyCoffeeSpeedEffect(0.65f, 8f);
-                    if (connectionToClient != null)
-                    {
-                        TargetApplyCameraTrauma(connectionToClient, 0.25f);
-                    }
-
-                    if (_playerController != null && connectionToClient != null)
-                    {
-                        _playerController.TargetTradeFeedback(
-                            connectionToClient,
-                            false,
-                            "Ugh! That coffee was SPIKED! (-35% speed & dizzy for 8s)");
-                    }
-                }
-                else
-                {
-                    ServerApplyCoffeeSpeedEffect(1.08f, 8f);
-                    if (_playerController != null && connectionToClient != null)
-                    {
-                        _playerController.TargetTradeFeedback(
-                            connectionToClient,
-                            true,
-                            "Drank coffee! (+8% speed for 8s)");
-                    }
+                    _playerController.TargetTradeFeedback(
+                        connectionToClient,
+                        true,
+                        "Drank coffee! (+8% speed for 8s)");
                 }
             }
         }
@@ -473,6 +501,30 @@ namespace RivalFirms
             return true;
         }
 
+        /// <summary>Into the hidden pocket if there's room there, otherwise wherever it fits.</summary>
+        [Server]
+        public void ServerSlipInPocket(ItemType item)
+        {
+            if (_serverHiddenPocketItem == ItemType.None && ItemMetadata.FitsInHiddenPocket(item))
+            {
+                ServerSetHiddenPocket(item);
+            }
+            else
+            {
+                ServerTryPickup(item);
+            }
+        }
+
+        /// <summary>Uses up an item, wherever it is carried.</summary>
+        [Server]
+        public void ServerConsume(ItemType item)
+        {
+            if (!ServerConsumeVisibleHandItem(item) && item != ItemType.None && _serverHiddenPocketItem == item)
+            {
+                ServerSetHiddenPocket(ItemType.None);
+            }
+        }
+
         /// <summary>
         /// Forces the player to drop whatever is in their Visible Hand onto the floor
         /// (used by manual Drop [G] and the Boss Slap Drop Rule).
@@ -581,7 +633,9 @@ namespace RivalFirms
                 _serverCoffeeSpeedCoroutine = null;
             }
 
+            GetComponent<PlayerGadgets>()?.ServerReset();
             _serverCoffeeQuality = 0;
+            _drinking = false;
             visibleHandItem = ItemType.None;
             ServerSetHiddenPocket(ItemType.None);
             ServerBlowDisguise();

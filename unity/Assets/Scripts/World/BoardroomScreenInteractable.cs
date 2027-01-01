@@ -7,7 +7,7 @@ namespace RivalFirms
     /// <summary>
     /// Conference Room wall screen interactable for Firm A and Firm B.
     /// Displays a live Boardroom Stand-Up summary (Day, Net Worth, Cash, Day P&L,
-    /// Active Upgrades, and Assigned Saboteur status) and opens the Boardroom Strategy & Shop Panel.
+    /// Active Upgrades, and Assigned Saboteur status) and, from the files on the shop counter, opens the summary and staff panel.
     /// </summary>
     public class BoardroomScreenInteractable : NetworkBehaviour, IInteractable
     {
@@ -56,7 +56,7 @@ namespace RivalFirms
 
         public string GetInteractionPrompt(NetworkedPlayerController player)
         {
-            return "Shop and staff";
+            return player.role == FirmRole.Boss ? "Staff files: hire, fire and pick a Saboteur" : "Read today's summary";
         }
 
         [Server]
@@ -151,7 +151,7 @@ namespace RivalFirms
 
             _builder.Append('\n');
             _builder.Append("Saboteur: ").Append(FormatSaboteurStatus(systems)).Append('\n');
-            _builder.Append("[E] Open Boardroom Strategy & Shop Panel");
+            _builder.Append("Shop and staff files: on the counter");
 
             string rendered = _builder.ToString();
             if (rendered != _lastRenderedText)

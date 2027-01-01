@@ -128,18 +128,17 @@ namespace RivalFirms
                 }
 
                 _placed[player.netId] = result;
-                player.ServerGoOnStage(spot.position, spot.rotation, result);
+                player.ServerGoOnStage(spot.position, spot.rotation, result, side != player.firmId);
             }
         }
 
-        /// <summary>A Double Agent wins and loses with the firm they were really working for.</summary>
+        /// <summary>
+        /// A Double Agent wins and loses with the firm they were really working for, unless they were caught: whoever
+        /// ends the match as an Intern stays with the firm they're sweeping for.
+        /// </summary>
         private static FirmId SideOf(NetworkedPlayerController player)
         {
-            return SecretRoleManager.Instance != null
-                && SecretRoleManager.Instance.ServerTryGetAllegiance(player.netId, out SecretAllegiance secret)
-                && secret.trueAllegianceFirm != FirmId.None
-                ? secret.trueAllegianceFirm
-                : player.firmId;
+            return SecretRoleManager.Instance != null && SecretRoleManager.Instance.ServerIsUncaughtMole(player, out FirmId real) ? real : player.firmId;
         }
 
         // ------------------------------------------------------------------
