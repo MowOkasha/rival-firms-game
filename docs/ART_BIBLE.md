@@ -12,12 +12,13 @@ The target is the *Dale & Dawson* reference pair: a warm tan open office, and a 
 
 * **Colours live in one file:** `unity/Assets/Editor/StylePalette.cs`. It creates a shared material per `MAT_*` name and links every model to it. Change colours there, not in Blender: Blender colours arrive in Unity too dark and without glow.
 * **To apply changes:** run **Rival Firms → Apply Style Pass (Look, Signs, Characters)** in Unity. It rebuilds the ceilings, trims, signs, decor, lighting and prefabs, and is safe to run again.
-* **Models:** `tools/blender/style_pass/generate_style_pass_assets.py` generates the character, door, plant, wall decor and every `ITM_*` item.
+* **Models:** `tools/blender/style_pass/generate_style_pass_assets.py` generates the character, door, plant, wall decor and every `ITM_*` item. `tools/blender/lived_in/generate_lived_in_assets.py` generates the clutter, café, plant room and street (`LIV_*` and `OUT_*`, in `Models/LivedIn`).
+* **Textures:** `tools/textures/make_surfaces.py` makes the seamless floors, tiles, brick and marble in `Textures/LivedIn`. They are pale on purpose: `StylePassBuilder.LivedIn.cs` tints them, and that file also places every prop.
 
 | Element | Look |
 | :--- | :--- |
-| **Ceiling** | 1 m tiles in warm grey, near-black beams, paired warm-white glowing panels |
-| **Walls** | JK Morgan tan `#C4AD80`, boss office sage `#7C9080`, Coldman Snacks warm white `#D3CEC1`, dark skirting and cornice `#2B2927` |
+| **Ceilings and floors** | Different for each firm and room. See "How Each Part Looks" in [04](04-office-layout.md) |
+| **Walls** | JK Morgan tan `#C9B184` with wood panels below, boss office sage `#7C9080`, Coldman Snacks white `#E2DFD7`, dark skirting and cornice `#2B2927` |
 | **Doors** | Orange-brown wood `#A67343`, dark kick plate and frame, tall narrow window, lever handle |
 | **Characters** | One shared body, `CHR_OfficeWorker`: big head, small square eyes, angry brows, three hairstyles. Clothes show the role: shirt and tie, dark jacket for the Boss, vests for some Analysts, undershirt when bonked. Both firms dress alike, so clothes never show a team |
 | **Name tags** | Thin cream text above the head that faces the viewer and fades with distance. The same colour for everyone, so it never gives away a firm. |

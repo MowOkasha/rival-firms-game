@@ -608,4 +608,5 @@ def main():
             export(folder, name, [single(name, build)])
 
 
-main()
+if __name__ == "__main__":
+    main()

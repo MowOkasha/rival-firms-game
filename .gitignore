@@ -34,3 +34,6 @@
 
 # Local package staging
 /.staging_packages/
+
+# Python
+__pycache__/

@@ -67,6 +67,7 @@ namespace RivalFirms.Editor
             BuildDecor();
             BuildMeetingRooms();
             BuildProps();
+            BuildLivedIn();
             TuneLights();
             SoftenGlass();
             DrawFloorPlan();
@@ -114,6 +115,12 @@ namespace RivalFirms.Editor
 
             foreach (Zone zone in Zones)
             {
+                if (zone.Name == "FirmA" || zone.Name == "FirmB" || zone.Name == "Lobby" || zone.Name.StartsWith("Conference", StringComparison.Ordinal))
+                {
+                    BuildStyledCeiling(zone);
+                    continue;
+                }
+
                 Shape tiles = new Shape();
                 Shape darkTiles = new Shape();
                 Shape lights = new Shape();
@@ -183,6 +190,9 @@ namespace RivalFirms.Editor
             Material trim = StylePalette.Get("MAT_STA_Trim");
             Shape dark = new Shape();
             Shape seams = new Shape();
+            Shape wood = new Shape();
+            Shape bronze = new Shape();
+            Shape brass = new Shape();
             foreach (MeshRenderer wall in UnityEngine.Object.FindObjectsByType<MeshRenderer>())
             {
                 string n = wall.name;
@@ -198,7 +208,8 @@ namespace RivalFirms.Editor
                 float length = alongX ? b.size.x : b.size.z;
                 float thick = (alongX ? b.size.z : b.size.x) * 0.5f;
                 bool conference = b.center.z < -10.2f || n.Contains("Conf");
-                float top = conference ? ConferenceCeilingY : CeilingY;
+                // Coldman has no ceiling to hide behind, so its walls go all the way up.
+                float top = conference ? ConferenceCeilingY : b.center.x > 7.2f && b.center.z < 10.05f ? 3.79f : CeilingY;
                 foreach (int side in new[] { -1, 1 })
                 {
                     Vector3 Face(float along, float y, float outwards)
@@ -219,6 +230,19 @@ namespace RivalFirms.Editor
                     }
 
                     dark.Box(Face(0f, 0.07f, 0.018f), Size(length, 0.14f, 0.036f));
+                    Vector3 front = Face(0f, 1f, 0f);
+                    if (front.z < 9.95f && front.x < -7.05f)
+                    {
+                        // JK Morgan has wood up to the elbows.
+                        wood.Box(Face(0f, 0.53f, 0.012f), Size(length, 0.78f, 0.024f));
+                        dark.Box(Face(0f, 0.94f, 0.022f), Size(length, 0.05f, 0.044f));
+                    }
+                    else if (Mathf.Abs(front.x) < 7.05f && Mathf.Abs(front.z) < 9.95f)
+                    {
+                        bronze.Box(Face(0f, 0.56f, 0.012f), Size(length, 0.84f, 0.024f));
+                        brass.Box(Face(0f, 1.00f, 0.018f), Size(length, 0.035f, 0.036f));
+                    }
+
                     int panels = Mathf.Max(1, Mathf.RoundToInt(length / 1.5f));
                     for (int i = 1; i < panels; i++)
                     {
@@ -251,6 +275,9 @@ namespace RivalFirms.Editor
 
             Transform holder = Child(_root, "Trims");
             dark.Create(holder, "DarkTrim", trim);
+            wood.Create(holder, "WoodPanels", Mat("STY_WoodPanel", 0x7E5230, 0.22f));
+            bronze.Create(holder, "BronzePanels", StylePalette.Get("MAT_LIV_CageBronze"));
+            brass.Create(holder, "BrassRail", StylePalette.Get("MAT_SHD_Brass"));
             seams.Create(holder, "WallSeams", Mat("STY_WallSeam", 0x7A705C, 0.02f));
         }
 
@@ -546,7 +573,7 @@ namespace RivalFirms.Editor
 
                 foreach (Vector2 p in new[] { new Vector2(13.5f, -3f), new Vector2(37f, -5f), new Vector2(22f, -6f), new Vector2(29f, 0f), new Vector2(10.5f, 7f), new Vector2(17.5f, 7f), new Vector2(3f, 1f) })
                 {
-                    Place(holder, "Shared/STA_SmokeDetector", new Vector3(s * p.x, CeilingY - 0.002f, p.y), 0f);
+                    Place(holder, "Shared/STA_SmokeDetector", new Vector3(s * p.x, (s < 0 || p.x < 7f ? CeilingY : 3.8f) - 0.002f, p.y), 0f);
                 }
             }
         }
@@ -568,7 +595,19 @@ namespace RivalFirms.Editor
             RenderSettings.ambientSkyColor = StylePalette.Rgb(0xA39C8E);
             RenderSettings.ambientEquatorColor = StylePalette.Rgb(0x9A9180);
             RenderSettings.ambientGroundColor = StylePalette.Rgb(0x7C7362);
-            RenderSettings.fogColor = StylePalette.Rgb(0xB9A78A);
+            RenderSettings.fogColor = StylePalette.Rgb(0xC6B9A6);
+            RenderSettings.fogStartDistance = 45f;
+            RenderSettings.fogEndDistance = 170f;
+            if (RenderSettings.skybox != null && RenderSettings.skybox.HasProperty("_AtmosphereThickness"))
+            {
+                // Late afternoon, with haze where the sky meets the city.
+                RenderSettings.skybox.SetFloat("_AtmosphereThickness", 0.95f);
+                RenderSettings.skybox.SetFloat("_Exposure", 1.12f);
+                RenderSettings.skybox.SetColor("_SkyTint", StylePalette.Rgb(0x8C8F98));
+                RenderSettings.skybox.SetColor("_GroundColor", StylePalette.Rgb(0xB3A898));
+                EditorUtility.SetDirty(RenderSettings.skybox);
+            }
+
 
             foreach (Light light in UnityEngine.Object.FindObjectsByType<Light>())
             {
@@ -634,11 +673,17 @@ namespace RivalFirms.Editor
                     }
 
                     data.ApplyModifiedPropertiesWithoutUndo();
-                    breaker.firmLightPanels = new[]
+                    List<Renderer> panels = new List<Renderer>
                     {
                         _root.Find($"Ceiling_{firm}/LightPanels").GetComponent<Renderer>(),
                         _root.Find($"Ceiling_Conference{(s < 0 ? "A" : "B")}/LightPanels").GetComponent<Renderer>()
                     };
+                    if (s > 0)
+                    {
+                        panels.AddRange(_root.Find("LivedIn/Pendants").GetComponentsInChildren<Renderer>());
+                    }
+
+                    breaker.firmLightPanels = panels.ToArray();
                     EditorUtility.SetDirty(breaker);
                 }
             }
@@ -928,6 +973,12 @@ namespace RivalFirms.Editor
             private readonly List<Vector3> _vertices = new List<Vector3>();
             private readonly List<Vector3> _normals = new List<Vector3>();
             private readonly List<int> _triangles = new List<int>();
+            private readonly List<Vector2> _uvs = new List<Vector2>();
+
+            public void UpQuad(Vector3 centre, float width, float depth)
+            {
+                Quad(centre, Vector3.right * width * 0.5f, Vector3.forward * depth * 0.5f, Vector3.up);
+            }
 
             public void DownQuad(Vector3 centre, float width, float depth)
             {
@@ -950,6 +1001,14 @@ namespace RivalFirms.Editor
                 int start = _vertices.Count;
                 _vertices.AddRange(new[] { centre - a - b, centre - a + b, centre + a + b, centre + a - b });
                 _normals.AddRange(new[] { normal, normal, normal, normal });
+
+                // Textures are laid out in metres, so they carry on from one piece to the next.
+                for (int i = start; i < start + 4; i++)
+                {
+                    Vector3 v = _vertices[i];
+                    _uvs.Add(Mathf.Abs(normal.y) > 0.5f ? new Vector2(v.x, v.z) : Mathf.Abs(normal.x) > 0.5f ? new Vector2(v.z, v.y) : new Vector2(v.x, v.y));
+                }
+
                 bool flip = Vector3.Dot(Vector3.Cross(b, a), normal) < 0f;
                 _triangles.AddRange(flip
                     ? new[] { start, start + 2, start + 1, start, start + 3, start + 2 }
@@ -966,6 +1025,7 @@ namespace RivalFirms.Editor
                 Mesh mesh = new Mesh { name = parent.name + "_" + name, indexFormat = IndexFormat.UInt32 };
                 mesh.SetVertices(_vertices);
                 mesh.SetNormals(_normals);
+                mesh.SetUVs(0, _uvs);
                 mesh.SetTriangles(_triangles, 0);
                 mesh.RecalculateBounds();
                 Meshes.Add(mesh);

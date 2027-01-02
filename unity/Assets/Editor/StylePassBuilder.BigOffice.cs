@@ -297,6 +297,7 @@ namespace RivalFirms.Editor
             Material black = Mat("STY_HazardBlack", 0x1B1B1B, 0.10f);
             Material metal = Mat("STY_Transformer", 0x56625C, 0.35f);
             Material dark = Mat("STY_RackBack", 0x33373B, 0.10f);
+            Material plant = Mat("STY_PlantWall", 0x4B5057, 0.12f);
             const float half = PowerRoomHalf;
             const float middle = (14f + PowerRoomFar) * 0.5f;
             const float deep = PowerRoomFar - 14f;
@@ -306,12 +307,12 @@ namespace RivalFirms.Editor
             foreach (int s in new[] { -1, 1 })
             {
                 Solid(room, "Power_Side", new Vector3(s * (door + 27f) * 0.5f, 1.9f, 14f), new Vector3(27f - door, 3.8f, 0.25f), wall);
-                Solid(room, "Power_Side", new Vector3(s * half, 1.9f, middle), new Vector3(0.25f, 3.8f, deep), wall);
+                Solid(room, "Power_Side", new Vector3(s * half, 1.9f, middle), new Vector3(0.25f, 3.8f, deep), plant);
                 Cube(room, "Jamb", new Vector3(s * (door - 0.04f), 1.35f, 14f), new Vector3(0.1f, 2.7f, 0.33f), yellow);
             }
 
             Solid(room, "Power_Lintel", new Vector3(0f, 3.25f, 14f), new Vector3(door * 2f, 1.1f, 0.25f), wall);
-            Solid(room, "Power_Side", new Vector3(0f, 1.9f, PowerRoomFar), new Vector3(half * 2f + 0.25f, 3.8f, 0.25f), wall);
+            Solid(room, "Power_Side", new Vector3(0f, 1.9f, PowerRoomFar), new Vector3(half * 2f + 0.25f, 3.8f, 0.25f), plant);
             Solid(room, "Power_Floor", new Vector3(0f, -0.1f, middle), new Vector3(half * 2f, 0.2f, deep), floor);
             Solid(room, "Power_Ceiling", new Vector3(0f, 3.9f, middle), new Vector3(half * 2f, 0.2f, deep), wall);
 
@@ -331,20 +332,19 @@ namespace RivalFirms.Editor
 
                 Cube(box, "Warning", new Vector3(0f, 1.5f, -0.556f), new Vector3(0.5f, 0.34f, 0.01f), yellow);
                 Text(box, "ZAP HAZARD", new Vector3(0f, 1.5f, -0.565f), Quaternion.identity, 0.44f, 0.12f, StylePalette.Rgb(0x1B1B1B));
-                Cube(box, "Cable", new Vector3(0f, 2.9f, 0f), new Vector3(0.16f, 1.7f, 0.16f), black);
+                Cube(box, "Cable", new Vector3(0f, 2.5f, 0f), new Vector3(0.16f, 1.0f, 0.16f), black);
             }
 
             // Cables along the ceiling from the transformers to each breaker, and stripes on the floor in front of it.
             foreach (int s in new[] { -1, 1 })
             {
-                Cube(room, "CableTray", new Vector3(s * half * 0.5f, 3.55f, 17f), new Vector3(half, 0.10f, 0.36f), dark);
-                Cube(room, "CableDrop", new Vector3(s * (half - 0.2f), 2.95f, 17f), new Vector3(0.10f, 1.3f, 0.3f), dark);
+                Cube(room, "CableDrop", new Vector3(s * (half - 0.2f), 2.62f, 17f), new Vector3(0.10f, 0.75f, 0.3f), dark);
                 for (int i = 0; i < 8; i++)
                 {
                     Cube(room, "Stripe", new Vector3(s * (half - 0.75f), 0.006f, 16.16f + i * 0.24f), new Vector3(1.1f, 0.012f, 0.12f), i % 2 == 0 ? yellow : black);
                 }
 
-                Sign(room, s < 0 ? "JK MORGAN" : "COLDMAN SNACKS", new Vector3(s * (half - 0.32f), 3.14f, 17f), s < 0 ? 90f : 270f, 1.7f, 0.24f, Mat(s < 0 ? "STY_SignNavy" : "STY_SignWine", s < 0 ? 0x1D2F5E : 0x6E1F28, 0.25f), StylePalette.Rgb(0xF2EAD6));
+                Sign(room, s < 0 ? "JK MORGAN" : "COLDMAN SNACKS", new Vector3(s * (half - 0.32f), 2.78f, 17f), s < 0 ? 90f : 270f, 1.7f, 0.24f, Mat(s < 0 ? "STY_SignNavy" : "STY_SignWine", s < 0 ? 0x1D2F5E : 0x6E1F28, 0.25f), StylePalette.Rgb(0xF2EAD6));
                 Light light = Child(room, "PowerLight").gameObject.AddComponent<Light>();
                 light.transform.position = new Vector3(s * 3.1f, 2.7f, 17f);
                 light.type = LightType.Point;

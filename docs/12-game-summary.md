@@ -1,6 +1,6 @@
 # 12 — The Whole Game on a Few Pages
 
-What the game does **today** (version 0.17.0), checked against the code. The last part, [Gaps to talk about](#gaps-to-talk-about), is opinion.
+What the game does **today** (version 0.18.0), checked against the code. The last part, [Gaps to talk about](#gaps-to-talk-about), is opinion.
 
 ---
 
@@ -327,7 +327,7 @@ The two offices mirror each other, with the lobby between them. Each is a small 
 
 | Room | What's there |
 | :--- | :--- |
-| **Lobby** (shared) | **Elevators** to the empty floor, café, two receptionists, five regulars, two vending machines |
+| **Lobby** (shared) | **Elevators** to the empty floor, the café **Liquid Assets**, two receptionists, five regulars, two vending machines |
 | **Entry hall** | A wall behind each front door, so nobody sees in |
 | **Trading floor** | **2 computers**, screens to crouch behind, trade board, ticker |
 | **Research** | **1 computer**, bookshelves |
@@ -344,6 +344,8 @@ The two offices mirror each other, with the lobby between them. Each is a small 
 | **Maintenance corridor** (shared) | Joins the two back doors. Two **supply cupboards**, and a **fire escape** at each end. |
 | **Empty floor** (shared) | Upstairs, over everything. Building rubbish, and a **hatch** above each office. |
 | **Power room** (shared) | Off the corridor. **Both firms' breakers**, facing each other, and a **supply cupboard**. |
+
+The two offices don't look alike. **JK Morgan** is a tired old bank: maroon carpet, stained ceiling tiles, and paper on everything. **Coldman Snacks** is a loft: wooden boards, open ducts, plants and a ping pong table. So one look tells you whose office you're in.
 
 ### The power room
 - Each firm uses its own back door to get here, so you can cut the rivals' power **without going into their office**.
@@ -435,7 +437,7 @@ Three small jobs a day, drawn from a shuffled deck for your role. One comes back
 | Fixing the power was just holding a key | A row of arrows to type |
 
 **Still open**
-1. **The intro video** still shows the old, smaller office and the old Bonk Day.
+1. **The intro video** still shows the old, smaller office, the old look and the old Bonk Day.
 2. **Real voice chat.** The code is there, but it needs your Unity account to switch it on ([Q-001](../OPEN_QUESTIONS.md)). Typing isn't the same as shouting.
 3. **Balance.** The prices, fines and bets have only been tried by bots. One big bet can still swing a day.
 4. **It's a lot to learn.** Emails, candles, hacks, tools, votes and events all start on day 1. *Idea: a short practice day, or hold back hacking and the closet until day 2.*

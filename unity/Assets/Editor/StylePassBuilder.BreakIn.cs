@@ -73,7 +73,7 @@ namespace RivalFirms.Editor
             Material steel = Mat("STY_EscapeSteel", 0x3A3F45, 0.35f);
             Material grate = Mat("STY_EscapeGrate", 0x565C63, 0.30f);
             Material yellow = Mat("STY_SignYellow", 0xD9A62A, 0.20f);
-            Material brick = Mat("STY_OuterBrick", 0x7B4A3A, 0.03f);
+            Material brick = Surface("STY_BrickOutside", "Brick", 0xA5604A, 0.03f, 0.67f);
 
             BuildEmptyFloor(Child(holder, "EmptyFloor"), concrete, dust, steel, yellow);
             foreach (int s in new[] { -1, 1 })
@@ -292,8 +292,8 @@ namespace RivalFirms.Editor
             Cube(holder, "Leg", new Vector3(s * (StairX1 + 0.1f), UpY * 0.5f, EscapeZ1 - 0.1f), new Vector3(0.10f, UpY, 0.10f), steel);
 
             // The outside of the building, above and below.
-            Cube(holder, "Brick", new Vector3(s * 34f, -4.1f, 10.06f), new Vector3(14.4f, 8f, 0.1f), brick);
-            void Skin(float x0, float x1, float y0, float y1, float z) => Cube(holder, "Brick", new Vector3(s * (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, z), new Vector3(x1 - x0, y1 - y0, 0.02f), brick);
+            Shape skin = new Shape();
+            void Skin(float x0, float x1, float y0, float y1, float z) => skin.Box(new Vector3(s * (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, z), new Vector3(x1 - x0, y1 - y0, 0.06f));
             Skin(27.1f, WindowX0 - 0.08f, 0f, 3.95f, 10.125f);
             Skin(WindowX1 + 0.08f, 41.2f, 0f, 3.95f, 10.125f);
             Skin(WindowX0 - 0.08f, WindowX1 + 0.08f, 0f, WindowY0 - 0.06f, 10.125f);
@@ -301,6 +301,7 @@ namespace RivalFirms.Editor
             Skin(35f, 37.4f, 3.95f, 7.2f, 10.215f);
             Skin(39.2f, 41.2f, 3.95f, 7.2f, 10.215f);
             Skin(37.4f, 39.2f, UpY + 2.4f, 7.2f, 10.215f);
+            skin.Create(holder, "Brick", brick);
 
             foreach ((float x, float y) in new[] { (28.6f, 2.9f), (39.9f, 2.9f), (38.3f, 6.75f) })
             {
@@ -378,7 +379,7 @@ namespace RivalFirms.Editor
             float middle = (HatchZ0 + HatchZ1) * 0.5f;
             float deep = HatchZ1 - HatchZ0;
             Material black = Mat("STY_HazardBlack", 0x1B1B1B, 0.10f);
-            Material tile = Mat("STY_CeilingTile", 0x8C8577, 0.02f);
+            Material tile = Surface("STY_TileJK", "CeilingTiles", 0xCFC4AC, 0.02f, 1f);
             Material beam = Mat("STY_CeilingBeam", 0x262320, 0.10f);
 
             // Shut: three ceiling tiles from below, a steel cover from above.
@@ -387,9 +388,9 @@ namespace RivalFirms.Editor
             for (int i = 0; i < 3; i++)
             {
                 float z = HatchZ0 + i + 0.5f;
-                Cube(shut, "LoosePanel", new Vector3(x, CeilingY + 0.02f, z), new Vector3(0.96f, 0.03f, 0.96f), tile);
+                Cube(shut, "LoosePanel", new Vector3(x, s < 0 ? CeilingY + 0.02f : 3.77f, z), new Vector3(0.96f, 0.03f, 0.96f), s < 0 ? tile : steel);
                 Cube(shut, "Handle", new Vector3(x, UpY + 0.05f, z), new Vector3(0.34f, 0.05f, 0.05f), yellow);
-                if (i > 0)
+                if (i > 0 && s < 0)
                 {
                     Cube(shut, "PanelFrame", new Vector3(x, CeilingY - 0.018f, HatchZ0 + i), new Vector3(1f, 0.045f, 0.055f), beam);
                 }
@@ -401,11 +402,13 @@ namespace RivalFirms.Editor
                 Cube(holder, "Edge", new Vector3(s * (HatchX1 + 0.06f), UpY + 0.02f, HatchZ0 + (i + 0.5f) * deep / 12f), new Vector3(0.12f, 0.02f, deep / 12f), i % 2 == 0 ? yellow : black);
             }
 
-            foreach (float z in new[] { HatchZ0, HatchZ1 })
+            // Coldman's ceiling is open, so there is nothing to box in.
+            foreach (float z in s < 0 ? new[] { HatchZ0, HatchZ1 } : new float[0])
             {
                 Cube(holder, "Shaft", new Vector3(x, (CeilingY + 3.8f) * 0.5f, z), new Vector3(1f, 3.8f - CeilingY, 0.03f), beam);
             }
 
+            if (s < 0)
             Cube(holder, "Shaft", new Vector3(s * HatchX1, (CeilingY + 3.8f) * 0.5f, middle), new Vector3(0.03f, 3.8f - CeilingY, deep), beam);
 
             // Open: the panels lean against a column, and the cable runs down to the far wall of Storage.

@@ -13,7 +13,7 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 3 | **Hand signs & pointing** | Hold **T** for a wheel of 14 signs. Hold **Middle Mouse** to point at something. | [03](03-roles-and-abilities.md) |
 | 4 | **Meeting rooms** | A real room per firm for the daily meeting, with a table, podium and TV | [04](04-office-layout.md) |
 | 5 | **Two secretaries & elevators** | **Pam** (JK Morgan), **Linda** (Coldman Snacks) and 2 steel elevators in the lobby | [04](04-office-layout.md) |
-| 6 | **STARDOLLARS COFFEE** | Barista bar, fridges, pastry case, menu board and 7 animated `(npc)` characters | [04](04-office-layout.md) |
+| 6 | **Liquid Assets** (the café) | Barista bar, fridges, pastry case, menu board and 7 animated `(npc)` characters | [04](04-office-layout.md) |
 | 7 | **Real computer screens** | Retro desktops drawn on the monitor itself. You lean in, click the screen, and hold Right-Click to look around. | [04](04-office-layout.md) |
 | 8 | **Windows & ceiling** | Skyline of 26 towers and a 2.95 m dark-grid ceiling with warm glowing panels | [04](04-office-layout.md) |
 | 9 | **Audio & intro** | Unity's logo, an animated OKSH studios splash, a home screen over a live 3D office scene, 3 music themes, footsteps per surface, ambience and sound effects | — |
@@ -66,6 +66,8 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 56 | **Taser** | Puts an intruder down until a friend comes | [12](12-game-summary.md) |
 | 57 | **Typing arrows** | Breakers and safes need a row of arrows instead of a held key | [12](12-game-summary.md) |
 | 58 | **Field of view** | A slider in Settings, 60° to 100° | [12](12-game-summary.md) |
+| 59 | **Lived-in look** | 70 new Blender models, and its own floor, ceiling, colours and clutter for each firm, the lobby and the plant room | [04](04-office-layout.md) |
+| 60 | **The street outside** | Buildings, adverts, traffic, washing and pigeons behind the fire escape | [04](04-office-layout.md) |
 
 ---
 

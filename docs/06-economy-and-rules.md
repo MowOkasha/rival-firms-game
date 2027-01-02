@@ -8,7 +8,7 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
 
 - **Demoted State:** Loses trading terminal access and salary; carries a broom/flashlight.
 - **Path A — Earn Back Trust (Redemption):** Patrol the office, catch a rival Saboteur, extinguish a fire, repair a cut breaker, or **rescue a bonked colleague** to earn **Reinstatement**. The Boss can also walk up and give the job back.
-- **Path B — Poaching & "Double-Double Agents":** Face to face in the lobby or at STARDOLLARS COFFEE, the **Rival Boss** can offer to **Poach** a demoted player onto their firm. The Intern can also walk up to the rival Boss and **ask**, and the Boss hires or refuses.
+- **Path B — Poaching & "Double-Double Agents":** Face to face in the lobby or at **Liquid Assets** (the café), the **Rival Boss** can offer to **Poach** a demoted player onto their firm. The Intern can also walk up to the rival Boss and **ask**, and the Boss hires or refuses.
   - Somebody who changes firms works for the new one. Going back to spy for the old firm is a second talk, with the **old Boss**, who can agree or refuse:
     - **Defect for Real:** Stay with Firm B, out of revenge against their old Boss.
     - **Deep Cover ("Double-Double Agent"):** With the old Boss's yes, stay in Firm B's office pretending to defect, while staying loyal to Firm A to sabotage Firm B from the inside.

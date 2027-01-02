@@ -80,7 +80,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 - **Two Bribeable Secretaries:** **Pam** (JK Morgan) and **Linda** (Coldman Snacks) each have a reception desk by their firm's door. Players can slip them **\$2,000** (from firm cash) for a temporary **60s Visitor Pass** into the rival office—at the risk of anonymous gossip about the bribe in the next morning's **Daily Digest**.
 - Gives Double Agents a plausible excuse (*"Just grabbing a coffee!"*) to check their burner phone or whisper to the rival Boss—creating great proximity-chat comedy when someone walks in on them.
 
-- **STARDOLLARS COFFEE:** The café, with a barista bar, fridges, pastry case and menu board.
+- **Liquid Assets:** The café. *"Coffee. With a 2% management fee."* A marble counter, an espresso machine, a pastry case, letter boards and a chalkboard menu (Leveraged Latte, Short Espresso, Matcha Derivative, Tap Water Series B).
 - **Café poaching:** A Boss can quietly offer a rival Intern a job here, not only in the Boardroom.
 - **Elevators:** Two recessed stainless steel elevators on the south lobby wall.
 - **Café regulars and staff:** 7 animated characters. All of them can be talked to with E. Their name tags end in `(npc)`, so nobody mistakes them for players.
@@ -95,6 +95,23 @@ Everybody starts each day at their own spot: the Boss in their office, IT in the
 ### Doors
 - Doors swing **away from whoever opens them**, from either side, and can be closed again by aiming at the open door.
 - A closed door blocks the way and muffles voices. An open one does neither.
+
+### How Each Part Looks
+| Place | Floor | Ceiling | What's lying around |
+| :--- | :--- | :--- | :--- |
+| **JK Morgan** | Worn maroon carpet, parquet for the Boss, green checkered vinyl in the breakroom | Cream tiles, some stained, and long fluorescent panels | Paper, boxes, binders, mugs, fans, a copier, notice boards, and Dave's desk (*"Back in 5 minutes. 1998"*) |
+| **Coldman Snacks** | Wooden boards, polished concrete for the Boss and the breakroom | None: black concrete, steel beams, ducts, pipes and hanging lamps | Big plants, ping pong, beanbags, scooters, a kombucha bar, brick walls and slogans in lights |
+| **Lobby** | Dark granite with a brass line | Bronze beams with small square lights | Stone columns, seats around a planter, cage lamps, benches, newspapers, a rope for the "executive queue" |
+| **Power room** | Speckled grey epoxy | Plain white tiles | Boiler, water heaters, a wall of pipes, air handler, sink |
+| **Corridor** | Bare concrete | Concrete | Hose cabinets, ladders, cable reels, rubbish |
+
+- Walls have wood panels to elbow height at JK Morgan, bronze ones in the lobby, and plain white ones at Coldman.
+- The posters make fun of whoever hung them up.
+- Big things stand against walls, so every route that was open still is. Bots are tested walking to every chair.
+
+### The Street
+- Seen from the fire escape and its stairs: our own brick back wall all the way down, a road with moving traffic, trees and lamps, two rows of buildings with water towers, three adverts, washing lines, clouds and pigeons.
+- It is only drawn while somebody stands where they can see it, so it costs nothing inside.
 
 ### Signs & Surroundings
 - Every room has a **mounted sign above its door**, and a hanging sign in the lobby points to each firm. No floating text labels.
