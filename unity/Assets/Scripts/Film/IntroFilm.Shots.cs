@@ -399,7 +399,17 @@ namespace RivalFirms.Film
             CaseFile.Note(_jkExtra, "A strange phone buzzed near them", 2);
             CaseFile.Note(_jkTrader, "Lost $840 on HONK", 1);
             MatchLoopManager.Instance.ServerAdvancePhaseNow();
-            yield return new WaitForSeconds(1.2f);
+            yield return null;
+            Transform stand = MatchLoopManager.Instance.PodiumSpotOf(FirmId.FirmA);
+            Put(_jkBoss, new Vector3(stand.position.x, 0.08f, stand.position.z), stand.eulerAngles.y);
+            foreach (NetworkedPlayerController actor in _everyone.Where(a => a.role != FirmRole.Boss))
+            {
+                MeetingSeat.All.FirstOrDefault(s => s.ownerFirm == actor.firmId && s.IsFree)?.ServerInteract(actor);
+            }
+
+            yield return new WaitForSeconds(0.6f);
+            MeetingManager.Instance.ServerStartMeeting(_jkBoss);
+            yield return new WaitForSeconds(0.6f);
             for (int i = 0; i < 5; i++)
             {
                 MeetingManager.Instance.ServerTurnSlide(_jkBoss, true);

@@ -45,6 +45,7 @@ namespace RivalFirms
                 Deed.SpikedCoffee => Pick("{0} put something in the coffee!", "Don't drink it. {0} touched it."),
                 Deed.PlantedEmail => Pick("{0} plugged something into a PC!", "{0} planted that email!"),
                 Deed.Bonked => Pick("{0} bonked somebody!", "{0} has a mallet and I've seen it swing."),
+                Deed.RobbedSafe => Pick("{0} emptied the safe!", "{0} walked off with a bag of money!"),
                 Deed.DraggedBody => Pick("{0} was dragging somebody!", "Ask {0} what's in the cupboard."),
                 Deed.UsedPhone => Pick("{0} was whispering to a second phone.", "Who does {0} keep texting?"),
                 Deed.HeldContraband => Pick("Why was {0} holding that?", "{0} is carrying something they shouldn't."),

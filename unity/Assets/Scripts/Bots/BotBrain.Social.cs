@@ -458,11 +458,25 @@ namespace RivalFirms
             }
 
             _told = false;
+            _wantsNewBoss = false;
+            _nextFidget = Now + Random.Range(4f, 12f);
             MeetingSlide last = MeetingSlide.None;
             bool voted = false;
             float voteAt = 0f;
+            yield return Random.Range(0.3f, 2.5f);
             while (_phase == MatchPhase.Boardroom)
             {
+                if (!InPlace)
+                {
+                    yield return TakePlace(meeting);
+                }
+
+                if (meeting.StateOf(Mine) == MeetingState.Gathering)
+                {
+                    yield return WhileWaiting(meeting);
+                    continue;
+                }
+
                 MeetingSlide slide = meeting.SlideOf(Mine);
                 if (slide != last)
                 {
@@ -486,6 +500,89 @@ namespace RivalFirms
                 yield return 0.25f;
             }
         }
+
+        private bool InPlace => Job == FirmRole.Boss ? MeetingManager.IsAtPodium(Me) || Match.PodiumSpotOf(Mine) == null
+            : MeetingSeat.Of(Me) != null || !MeetingSeat.All.Any(s => s.ownerFirm == Mine);
+
+        /// <summary>The Boss to the podium, everybody else to a chair they like.</summary>
+        private IEnumerator TakePlace(MeetingManager meeting)
+        {
+            if (Job == FirmRole.Boss)
+            {
+                Transform podium = Match.PodiumSpotOf(Mine);
+                yield return Body.GoTo(podium.position, 0.35f, true);
+                if (Body.Arrived)
+                {
+                    yield return Body.Face(podium.position + podium.forward * 3f);
+                }
+            }
+            else
+            {
+                MeetingSeat seat = MeetingSeat.All.Where(s => s.ownerFirm == Mine && s.IsFree).OrderBy(_ => Random.value).FirstOrDefault();
+                if (seat != null)
+                {
+                    yield return Body.GoTo(() => seat.IsFree ? seat.transform.position : (Vector3?)null, 1.05f, true);
+                    if (Body.Arrived && seat.IsFree)
+                    {
+                        seat.ServerInteract(Me);
+                        Body.LookAt(null);
+                    }
+                }
+            }
+
+            if (!InPlace)
+            {
+                yield return Random.Range(0.4f, 1f);
+            }
+        }
+
+        private float _nextFidget;
+        private float _bossWaitsUntil;
+
+        /// <summary>A bot Boss gives people a fair chance to sit down. The others get bored.</summary>
+        private IEnumerator WhileWaiting(MeetingManager meeting)
+        {
+            if (Job == FirmRole.Boss && MeetingManager.CanStart(Me))
+            {
+                if (_bossWaitsUntil < Now - 60f)
+                {
+                    _bossWaitsUntil = Now + 40f;
+                }
+
+                MeetingManager.CountSeated(Mine, out int seated, out int staff);
+                if (seated >= staff || Now > _bossWaitsUntil || meeting.SecondsLeftToGather(Mine) < 8f)
+                {
+                    yield return 1.2f;
+                    meeting.ServerStartMeeting(Me);
+                    yield break;
+                }
+            }
+            else if (Job != FirmRole.Boss && InPlace && Now > _nextFidget)
+            {
+                _nextFidget = Now + Random.Range(7f, 16f);
+                NetworkedPlayerController boss = BossOf(Mine);
+                bool missing = boss == null || !MeetingManager.IsAtPodium(boss);
+                if (missing && meeting.CoupVotes(Mine) > 0 && !_wantsNewBoss)
+                {
+                    // Only joins in. Somebody else has to call for it first.
+                    _wantsNewBoss = true;
+                    meeting.ServerCallForNewBoss(Me);
+                }
+                else if (missing && meeting.SecondsLeftToGather(Mine) < 65f && Random.value < 0.5f)
+                {
+                    Say(BotLines.Pick("Where's the Boss?", "Do we just sit here?", "I could be losing money right now."));
+                }
+                else
+                {
+                    HandEmoteType[] signs = { HandEmoteType.ThumbsUp, HandEmoteType.Clap, HandEmoteType.Facepalm, HandEmoteType.ThumbsDown };
+                    _hands.ServerPerformEmote(signs[Random.Range(0, signs.Length)]);
+                }
+            }
+
+            yield return 0.3f;
+        }
+
+        private bool _wantsNewBoss;
 
         private void OnSlide(MeetingSlide slide, MeetingManager meeting)
         {

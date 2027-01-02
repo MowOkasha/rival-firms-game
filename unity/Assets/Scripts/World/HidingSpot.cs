@@ -61,7 +61,7 @@ namespace RivalFirms
                 }
 
                 victim.ServerHideIn(this);
-                player.TargetTradeFeedback(player.connectionToClient, true, $"Hidden. They'll sleep {BonkIdentityController.ExtraSleepWhenHidden:0} seconds longer.");
+                player.TargetTradeFeedback(player.connectionToClient, true, victim.isTased ? "Hidden. Now their friends have to search." : $"Hidden. They'll sleep {BonkIdentityController.ExtraSleepWhenHidden:0} seconds longer.");
                 return;
             }
 

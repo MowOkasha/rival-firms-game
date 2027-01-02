@@ -162,7 +162,7 @@ namespace RivalFirms
 
             ShadowLabel(new Rect(line.x, barRect.y, 330f, 26f), $"{FirmNames.Get(FirmId.FirmA)}  {(knowA ? MarketManager.Money(worthA) : "???")}", _firmAStyle, TextAnchor.LowerLeft);
             ShadowLabel(new Rect(line.xMax - 330f, barRect.y, 330f, 26f), $"{(knowB ? MarketManager.Money(worthB) : "???")}  {FirmNames.Get(FirmId.FirmB)}", _firmBStyle, TextAnchor.LowerRight);
-            string clock = match.currentPhase == MatchPhase.Workday || match.currentPhase == MatchPhase.Boardroom ? $"   {FormatTimer(match.phaseTimeRemaining)}" : string.Empty;
+            string clock = match.currentPhase == MatchPhase.Workday ? $"   {FormatTimer(match.phaseTimeRemaining)}" : string.Empty;
             ShadowLabel(new Rect(line.center.x - 150f, barRect.y, 300f, 26f), $"Day {Mathf.Max(1, match.currentDay)} of {Mathf.Max(1, match.totalDays)}{clock}", _phaseStyle, TextAnchor.LowerCenter);
 
             if (local != null && knowA && knowB && !live && (local.firmId == FirmId.FirmA || local.firmId == FirmId.FirmB))

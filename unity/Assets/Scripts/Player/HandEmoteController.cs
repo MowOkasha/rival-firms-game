@@ -122,6 +122,7 @@ namespace RivalFirms
 
         private NetworkedPlayerController _player;
         private BonkIdentityController _bonkController;
+        private PlayerProceduralAnimator _animator;
 
         // Procedural rig references
         private GameObject _rigRoot;
@@ -169,6 +170,7 @@ namespace RivalFirms
         {
             _player = GetComponent<NetworkedPlayerController>();
             _bonkController = GetComponent<BonkIdentityController>();
+            _animator = GetComponent<PlayerProceduralAnimator>();
         }
 
         private void Start()
@@ -408,6 +410,12 @@ namespace RivalFirms
                 bool outside = _player.IsSeenFromOutside;
                 bool armShowsIt = (outside && _displayedEmote == HandEmoteType.Point) || HandEmoteMetadata.IsWholeBody(_displayedEmote);
                 _rigRoot.transform.localPosition = outside ? RigOutsideLocalPosition : RigRestLocalPosition;
+                if (outside && _animator != null)
+                {
+                    // Only your own view really sinks into the chair, so do it here for everybody watching.
+                    _rigRoot.transform.position += Vector3.down * _animator.SitDrop;
+                }
+
                 _handRoot.localScale = Vector3.one * (armShowsIt ? 0.0001f : 1f);
                 ApplyAnimatedPose(_displayedEmote, _emoteElapsed, dt);
             }

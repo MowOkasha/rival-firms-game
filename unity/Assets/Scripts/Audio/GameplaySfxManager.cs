@@ -147,6 +147,59 @@ namespace RivalFirms
             PlayFireAlarmLocal(worldPos);
         }
 
+        /// <summary>Something everybody close enough can hear.</summary>
+        [ClientRpc]
+        public void RpcPlayAt(OfficeSound sound, Vector3 worldPos)
+        {
+            if (!_officeSounds.TryGetValue(sound, out AudioClip clip) || clip == null)
+            {
+                clip = BuildOfficeSound(sound);
+                _officeSounds[sound] = clip;
+            }
+
+            PlayWorld(clip, worldPos, 0.95f);
+        }
+
+        private readonly System.Collections.Generic.Dictionary<OfficeSound, AudioClip> _officeSounds = new System.Collections.Generic.Dictionary<OfficeSound, AudioClip>();
+
+        private static AudioClip BuildOfficeSound(OfficeSound sound)
+        {
+            float seconds = sound == OfficeSound.ElevatorDing ? 1.1f : sound == OfficeSound.ZipLine ? 1.3f : 0.9f;
+            float[] data = new float[Mathf.CeilToInt(SampleRate * seconds)];
+            System.Random random = new System.Random((int)sound + 11);
+            float phase = 0f;
+            float rough = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / (float)SampleRate;
+                float part = t / seconds;
+                float noise = (float)random.NextDouble() * 2f - 1f;
+                float fade = Mathf.Clamp01(t * 30f) * Mathf.Clamp01((seconds - t) * 8f);
+                switch (sound)
+                {
+                    case OfficeSound.ElevatorDing:
+                        data[i] = (Mathf.Sin(TwoPi * 1046f * t) + 0.4f * Mathf.Sin(TwoPi * 2093f * t)) * Mathf.Exp(-t * 4.5f) * 0.45f;
+                        break;
+                    case OfficeSound.ZipLine:
+                        phase += TwoPi * Mathf.Lerp(260f, 760f, part) / SampleRate;
+                        rough = Mathf.Lerp(rough, noise, 0.35f);
+                        data[i] = (Mathf.Sin(phase) * 0.22f + rough * 0.5f) * fade;
+                        break;
+                    case OfficeSound.PanelScrape:
+                        rough = Mathf.Lerp(rough, noise, 0.10f);
+                        data[i] = rough * (0.7f + 0.3f * Mathf.Sin(TwoPi * 13f * t)) * fade * 1.1f;
+                        break;
+                    default:
+                        // An old window that hasn't moved in years.
+                        phase += TwoPi * (1150f + 420f * Mathf.Sin(part * 9f) + noise * 130f) / SampleRate;
+                        data[i] = (Mathf.Sin(phase) * 0.34f + Mathf.Sin(phase * 1.52f) * 0.18f) * fade;
+                        break;
+                }
+            }
+
+            return CreateClip("SFX_" + sound, data);
+        }
+
         /// <summary>
         /// Plays the resonant metallic NYSE Closing Bell globally for all players.
         /// </summary>
@@ -696,5 +749,13 @@ namespace RivalFirms
             clip.SetData(samples, 0);
             return clip;
         }
+    }
+
+    public enum OfficeSound : byte
+    {
+        ElevatorDing,
+        ZipLine,
+        PanelScrape,
+        WindowScreech
     }
 }

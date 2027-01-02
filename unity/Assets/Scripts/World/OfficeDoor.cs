@@ -153,9 +153,16 @@ namespace RivalFirms
             }
         }
 
+        /// <summary>After the bell, your own doors let you in whichever way you come from, so nobody misses the meeting.</summary>
+        private bool LetsInForMeeting(NetworkedPlayerController player)
+        {
+            return player != null && MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.Boardroom
+                && player.firmId != FirmId.None && (player.firmId == requiredKeycardFirm || player.firmId == backdoorAlarmFirm);
+        }
+
         public bool HasAccess(NetworkedPlayerController player)
         {
-            if (requiredKeycardFirm == FirmId.None)
+            if (requiredKeycardFirm == FirmId.None || LetsInForMeeting(player))
             {
                 return true;
             }
@@ -197,6 +204,11 @@ namespace RivalFirms
 
         public string GetInteractionPrompt(NetworkedPlayerController interactor)
         {
+            if (isLocked && LetsInForMeeting(interactor))
+            {
+                return isOpen ? "Close Door" : "Open Door";
+            }
+
             if (isLocked)
             {
                 if (unlockableFromInside && IsOnInsideSide(interactor))
@@ -225,6 +237,21 @@ namespace RivalFirms
         {
             if (interactor == null)
             {
+                return;
+            }
+
+            if (isLocked && LetsInForMeeting(interactor))
+            {
+                // Stays locked for everybody else, and for tomorrow.
+                if (isOpen)
+                {
+                    isOpen = false;
+                }
+                else
+                {
+                    OpenAwayFrom(interactor);
+                }
+
                 return;
             }
 
@@ -319,7 +346,7 @@ namespace RivalFirms
         /// <summary>Could this player get through, coming from where they are, if they tried the handle?</summary>
         public bool CouldOpen(NetworkedPlayerController player)
         {
-            if (isOpen || !isLocked)
+            if (isOpen || !isLocked || LetsInForMeeting(player))
             {
                 return isOpen || HasAccess(player);
             }

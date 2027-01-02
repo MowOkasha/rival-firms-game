@@ -296,7 +296,7 @@ namespace RivalFirms
                         DrawHowToPlay();
                         break;
                     case Page.Settings:
-                        MenuPages.DrawSettings(DrawSheet("SETTINGS", 640f, DevMode.Available ? 540f : 480f, MenuGui.Navy));
+                        MenuPages.DrawSettings(DrawSheet("SETTINGS", 640f, DevMode.Available ? 600f : 540f, MenuGui.Navy));
                         break;
                     case Page.Dev:
                         DrawDevMode(steam);

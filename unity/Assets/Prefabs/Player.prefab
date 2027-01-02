@@ -347,7 +347,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1982315818298053684}
+  - {fileID: 314953898419486251}
   m_Father: {fileID: 2364646893849853360}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7440293918335118243
@@ -375,6 +375,9 @@ GameObject:
   - component: {fileID: 62145293326527839}
   - component: {fileID: 8210101699867223823}
   - component: {fileID: 1043337314360242607}
+  - component: {fileID: 4990355088295542562}
+  - component: {fileID: 20706654466150503}
+  - component: {fileID: 6923014832553479232}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -531,7 +534,6 @@ MonoBehaviour:
   maxPitch: 80
   seatedHeadY: 1.18
   seatedFov: 52
-  standingFov: 70
   seatedMaxYaw: 75
   seatedMaxPitch: 38
   remoteSeatedVisualDropY: 0
@@ -608,6 +610,7 @@ MonoBehaviour:
   isKnockedOut: 0
   knockoutEndsAt: 0
   hasSuitStolen: 0
+  isTased: 0
   bonkTargetMask:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -655,7 +658,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1860d5047c3de414e8cbfb342ff76f23, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.PlayerProceduralAnimator
-  body: {fileID: 6855375262776029697}
+  body: {fileID: 4683539274805680158}
   handAnchor: {fileID: 2679226814383798903}
 --- !u!114 &7655739614999445396
 MonoBehaviour:
@@ -758,6 +761,55 @@ MonoBehaviour:
   gogglesOn: 0
   spraying: 0
   tank: 1
+--- !u!114 &4990355088295542562
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06487217734294f3ab4581744fbb5d39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.KeyPuzzle
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+--- !u!114 &20706654466150503
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e8bba9234c5b46ff8bcdf991f2909ac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.LineRider
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  hanging: 0
+--- !u!114 &6923014832553479232
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7440293918335118243}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dd99d3897407a427c812289b87e655b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RivalFirms.TaserController
+  syncMethod: 0
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
 --- !u!1 &7705763504844163333
 GameObject:
   m_ObjectHideFlags: 0
@@ -789,7 +841,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 8253626965187681823}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &1143804270457058323
+--- !u!1001 &1154032773783821836
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -846,15 +898,15 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
---- !u!4 &1982315818298053684 stripped
+--- !u!4 &314953898419486251 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1467331628012527655, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
-  m_PrefabInstance: {fileID: 1143804270457058323}
+  m_PrefabInstance: {fileID: 1154032773783821836}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &6855375262776029697 stripped
+--- !u!114 &4683539274805680158 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5835737775297070610, guid: a49d2df6a7b9345ea963f4b1c2c23fcb, type: 3}
-  m_PrefabInstance: {fileID: 1143804270457058323}
+  m_PrefabInstance: {fileID: 1154032773783821836}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1

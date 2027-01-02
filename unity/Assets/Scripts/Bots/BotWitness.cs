@@ -18,7 +18,8 @@ namespace RivalFirms
         Trespassed,
         NearTrouble,
         WasAccused,
-        DraggedBody
+        DraggedBody,
+        RobbedSafe
     }
 
     /// <summary>

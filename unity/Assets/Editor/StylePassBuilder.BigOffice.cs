@@ -149,14 +149,14 @@ namespace RivalFirms.Editor
                 Renderer ceiling = Object.FindObjectsByType<MeshRenderer>().First(r => r.name == firm + "_Ceiling");
                 float middle = s * (OldOuterX + OuterX) * 0.5f;
                 Solid(holder, "Inner_Floor", new Vector3(middle, -0.1f, 0f), new Vector3(Grow, 0.2f, 20f), floor.sharedMaterial);
-                Solid(holder, "Inner_Slab", new Vector3(middle, 3.9f, 0f), new Vector3(Grow, 0.2f, 20f), ceiling.sharedMaterial);
+                SlabWithHatch(holder, s, ceiling.sharedMaterial);
 
                 void X(float z, float from, float to, params Vector2[] gaps) => WallWithGaps(holder, wall, true, z, from, to, s, gaps);
                 void Z(float x, float from, float to, params Vector2[] gaps) => WallWithGaps(holder, wall, false, x, from, to, s, gaps);
 
                 // Outside
                 X(-10f, OldOuterX, OuterX);
-                X(10f, OldOuterX, OuterX);
+                BackWallWithWindow(holder, s, wall);
 
                 // The trading floor ends here now, with a wall across it to walk round.
                 Z(19f, -10f, 4f, new Vector2(-7f, -5.2f), new Vector2(1.95f, 3.85f));

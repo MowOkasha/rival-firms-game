@@ -35,6 +35,7 @@ namespace RivalFirms
         {
             _player = GetComponent<NetworkedPlayerController>();
             _inventory = GetComponent<PlayerInventory>();
+            _rider = GetComponent<LineRider>();
             _bonk = GetComponent<BonkIdentityController>();
             _emotes = GetComponent<HandEmoteController>();
             _breathOffset = Random.Range(0f, 6f);
@@ -139,12 +140,18 @@ namespace RivalFirms
                 body.transform.localRotation = Quaternion.Euler(-88f * tip, 0f, 0f);
                 body.armUpperL.localRotation = Quaternion.Euler(0f, 0f, -62f - 50f * (1f - tip));
                 body.armUpperR.localRotation = Quaternion.Euler(0f, 0f, 48f + 64f * (1f - tip));
+                if (_bonk.isTased && Time.time - _downSince < 1.1f)
+                {
+                    body.transform.localRotation *= Quaternion.Euler(0f, Mathf.Sin(Time.time * 75f) * 7f, Mathf.Sin(Time.time * 61f) * 5f);
+                }
+
                 body.SetPointing(false, false);
                 HoldInHand(0f);
                 DrawOwnArms(false, breath);
                 return;
             }
 
+            _downSince = Time.time;
             bool outside = _player.IsSeenFromOutside;
             body.transform.localPosition = Vector3.zero;
             body.transform.localRotation = Quaternion.identity;
@@ -153,10 +160,13 @@ namespace RivalFirms
             if (seated)
             {
                 body.PoseSeated(SeatHeight, breath);
-                float tap = Mathf.Sin(Time.time * 17f + _breathOffset) * 0.012f;
-                Vector3 keyboard = transform.position + transform.forward * 0.43f + Vector3.up * 0.84f;
-                body.ReachArm(true, keyboard - transform.right * 0.11f + Vector3.up * tap);
-                body.ReachArm(false, keyboard + transform.right * 0.11f - Vector3.up * tap);
+                if (MeetingSeat.Of(_player) == null)
+                {
+                    float tap = Mathf.Sin(Time.time * 17f + _breathOffset) * 0.012f;
+                    Vector3 keyboard = transform.position + transform.forward * 0.43f + Vector3.up * 0.84f;
+                    body.ReachArm(true, keyboard - transform.right * 0.11f + Vector3.up * tap);
+                    body.ReachArm(false, keyboard + transform.right * 0.11f - Vector3.up * tap);
+                }
             }
             else
             {
@@ -171,11 +181,24 @@ namespace RivalFirms
             }
 
             UpdateEmoteArms(holding);
+            if (_rider != null && _rider.hanging && outside)
+            {
+                // Both hands on the cable, legs dangling.
+                body.ReachArm(true, transform.position + Vector3.up * 1.98f - transform.right * 0.07f);
+                body.ReachArm(false, transform.position + Vector3.up * 1.98f + transform.right * 0.07f);
+            }
+
             UpdateSwing();
             float tilt = outside ? UpdateDrinkAndBonk() : 0f;
             HoldInHand(tilt);
             DrawOwnArms(!outside && !_player.IsSeatedLocally, breath);
         }
+
+        private float _downSince;
+        private LineRider _rider;
+
+        /// <summary>How much lower the shoulders are than when standing. Signs are made from there.</summary>
+        public float SitDrop => body != null ? body.SitDrop : 0f;
 
         /// <summary>Acted out with the right arm for everybody watching. Returns how far the item is tipped.</summary>
         private float UpdateDrinkAndBonk()

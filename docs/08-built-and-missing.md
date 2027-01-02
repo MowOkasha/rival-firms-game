@@ -17,7 +17,7 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 7 | **Real computer screens** | Retro desktops drawn on the monitor itself. You lean in, click the screen, and hold Right-Click to look around. | [04](04-office-layout.md) |
 | 8 | **Windows & ceiling** | Skyline of 26 towers and a 2.95 m dark-grid ceiling with warm glowing panels | [04](04-office-layout.md) |
 | 9 | **Audio & intro** | Unity's logo, an animated OKSH studios splash, a home screen over a live 3D office scene, 3 music themes, footsteps per surface, ambience and sound effects | — |
-| 10 | **Playtest & reliability** | "Who Was the Mole?" reveal, a new Boss is picked if the Boss disconnects, late joiners arrive in the Boardroom, Tab cheat sheet, Steam build helper, and `TestingPlayground.unity` with 3 dummies and an F2 role switcher | — |
+| 10 | **Playtest & reliability** | "Who Was the Mole?" reveal, a new Boss is picked if the Boss disconnects, late joiners arrive at their firm's spawn point, Tab cheat sheet, Steam build helper, and `TestingPlayground.unity` with 3 dummies and an F2 role switcher | — |
 | 11 | **Private information** | Forged emails, spies, kits and rival mail stay on the host. Hacks are run by the host. | [05](05-market-and-intel.md) |
 | 12 | **Pay & Employee of the Day** | \$1,000 a day, plus \$1,500 for the top trader | [06](06-economy-and-rules.md) |
 | 13 | **Intern ID checks** | Interns can catch intruders to earn their job back | [03](03-roles-and-abilities.md) |
@@ -60,6 +60,12 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | 50 | **Live portrait** | Your own face, name and job, reacting to what happens to you | [12](12-game-summary.md) |
 | 51 | **Company shop** | Upgrades on a counter in the meeting room instead of a menu on the TV | [12](12-game-summary.md) |
 | 52 | **Votes decide** | No staff panel: firing and the Saboteur are only decided by vote | [12](12-game-summary.md) |
+| 53 | **The Boss starts the meeting** | Everybody walks in, staff pick a chair and can sign while sitting, and nothing happens until the Boss starts it | [12](12-game-summary.md) |
+| 54 | **Breaking in** | An empty floor upstairs, a ceiling hatch with a zip line, and a fire escape with a window | [04](04-office-layout.md) |
+| 55 | **The safe** | \$15,000 per firm, which the thief has to carry home | [12](12-game-summary.md) |
+| 56 | **Taser** | Puts an intruder down until a friend comes | [12](12-game-summary.md) |
+| 57 | **Typing arrows** | Breakers and safes need a row of arrows instead of a held key | [12](12-game-summary.md) |
+| 58 | **Field of view** | A slider in Settings, 60° to 100° | [12](12-game-summary.md) |
 
 ---
 
@@ -77,4 +83,4 @@ One place to see where the game stands. Last updated: 1 January 2027.
 | **Spending personal pay** *(optional)* | Pay is a score only | A decision on [Q-004](../OPEN_QUESTIONS.md) |
 
 ### Decisions Still Open
-[OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md) has fourteen. Each has a working default, so none of them blocks playing.
+[OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md) has fifteen still open. Each has a working default, so none of them blocks playing.

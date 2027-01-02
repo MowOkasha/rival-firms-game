@@ -12,7 +12,7 @@ namespace RivalFirms.Editor
         private static readonly (ItemType item, int price)[] ClosetStock =
         {
             (ItemType.SpyCamera, 1500), (ItemType.FakeEmailUsb, 1500), (ItemType.CoffeeSpiker, 500),
-            (ItemType.NightVision, 1200), (ItemType.WireCutters, 2000), (ItemType.BonkMallet, 2500), (ItemType.Lighter, 300), (ItemType.Flashlight, 200)
+            (ItemType.NightVision, 1200), (ItemType.WireCutters, 2000), (ItemType.BonkMallet, 2500), (ItemType.Lighter, 300), (ItemType.Flashlight, 200), (ItemType.Taser, 1500)
         };
 
         private static readonly (ItemType item, int price)[] VendingStock =
@@ -80,7 +80,7 @@ namespace RivalFirms.Editor
             }
 
             Cube(closet, "Shelf", new Vector3(0f, 1.36f, depth * 0.5f), new Vector3(width, 0.05f, depth - 0.06f), wood);
-            int columns = ClosetStock.Length / 2;
+            int columns = (ClosetStock.Length + 1) / 2;
             float wide = width / columns;
             for (float x = -width * 0.5f + wide; x < width * 0.5f - 0.1f; x += wide)
             {
@@ -259,6 +259,47 @@ namespace RivalFirms.Editor
             Tube(t, "Glass", new Vector3(0f, 0f, 0.101f), 0.026f, 0.004f, glass);
             Cube(t, "Button", new Vector3(0f, 0.022f, 0.015f), new Vector3(0.012f, 0.008f, 0.022f), Mat("STY_CigPack", 0xB3262C, 0.15f));
             SaveItem(torch, ItemType.Flashlight);
+
+            Material warn = Mat("STY_TaserYellow", 0xF2C318, 0.30f);
+            Material spark = Mat("STY_TaserSpark", 0x9FE4FF, 0.50f, 0x6FD0FF, 1.8f);
+            GameObject taser = new GameObject("Taser");
+            Transform z = Child(taser.transform, "Model");
+            Cube(z, "Body", new Vector3(0f, 0.012f, 0.030f), new Vector3(0.042f, 0.050f, 0.150f), warn);
+            Cube(z, "Nose", new Vector3(0f, 0.012f, 0.110f), new Vector3(0.050f, 0.060f, 0.030f), black);
+            Cube(z, "Grip", new Vector3(0f, -0.050f, -0.030f), new Vector3(0.036f, 0.090f, 0.046f), black);
+            Cube(z, "Trigger", new Vector3(0f, -0.022f, 0.012f), new Vector3(0.012f, 0.028f, 0.012f), grey);
+            Cube(z, "Stripe", new Vector3(0f, 0.039f, 0.020f), new Vector3(0.020f, 0.006f, 0.110f), black);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Cube(z, "Prong", new Vector3(side * 0.014f, 0.012f, 0.130f), new Vector3(0.007f, 0.007f, 0.018f), spark);
+            }
+
+            SaveItem(taser, ItemType.Taser);
+
+            foreach (ItemType money in new[] { ItemType.CashJKMorgan, ItemType.CashColdman })
+            {
+                GameObject bag = new GameObject(money.ToString());
+                Transform b = Child(bag.transform, "Model");
+                b.localScale = Vector3.one * 0.68f;
+                Material canvas = Mat("STY_BagCanvas", 0x5B6B3C, 0.04f);
+                Material band = Mat(money == ItemType.CashJKMorgan ? "STY_SignNavy" : "STY_SignWine", money == ItemType.CashJKMorgan ? 0x1D2F5E : 0x6E1F28, 0.25f);
+                Material notes = Mat("STY_BankNotes", 0x6FA86B, 0.05f);
+                Cube(b, "Bag", new Vector3(0f, 0f, 0f), new Vector3(0.20f, 0.17f, 0.34f), canvas);
+                Cube(b, "Band", new Vector3(0f, 0f, 0.07f), new Vector3(0.206f, 0.176f, 0.045f), band);
+                Cube(b, "Band", new Vector3(0f, 0f, -0.07f), new Vector3(0.206f, 0.176f, 0.045f), band);
+                Cube(b, "Handle", new Vector3(0f, 0.125f, 0f), new Vector3(0.020f, 0.020f, 0.15f), black);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    Cube(b, "HandleEnd", new Vector3(0f, 0.105f, side * 0.07f), new Vector3(0.020f, 0.045f, 0.020f), black);
+                }
+
+                for (int i = 0; i < 4; i++)
+                {
+                    Cube(b, "Notes", new Vector3(-0.055f + i * 0.036f, 0.096f, (i % 2 == 0 ? 1f : -1f) * 0.115f), new Vector3(0.030f, 0.05f, 0.070f), notes);
+                }
+
+                SaveItem(bag, money);
+            }
         }
 
         /// <summary>See-through materials for smoke and water, kept in Resources so a build doesn't leave them out.</summary>

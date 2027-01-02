@@ -23,10 +23,6 @@ namespace RivalFirms
         public float workdayDuration = 300f;
         public float boardroomDuration = 60f;
 
-        [Header("Boardroom Conference Room Seats")]
-        [SerializeField] private Transform[] firmABoardroomSeats;
-        [SerializeField] private Transform[] firmBBoardroomSeats;
-
         [Header("Synced Match State")]
         [SyncVar(hook = nameof(OnPhaseChanged))]
         public MatchPhase currentPhase = MatchPhase.Lobby;
@@ -414,31 +410,6 @@ namespace RivalFirms
             return true;
         }
 
-        /// <summary>
-        /// Returns a Conference Room seat transform for the specified firm (wrapping by index),
-        /// resolving scene seats on demand. Used for Boardroom teleports and late-join spawns.
-        /// </summary>
-        [Server]
-        public Transform ServerGetBoardroomSeatForFirm(FirmId firm, int index)
-        {
-            EnsureBoardroomSeatsResolved();
-
-            Transform[] seats = firm switch
-            {
-                FirmId.FirmA => firmABoardroomSeats,
-                FirmId.FirmB => firmBBoardroomSeats,
-                _ => null
-            };
-
-            if (seats == null || seats.Length == 0)
-            {
-                return null;
-            }
-
-            int safeIndex = index < 0 ? 0 : index % seats.Length;
-            return seats[safeIndex];
-        }
-
         [Server]
         private void EnterBoardroom()
         {
@@ -458,7 +429,7 @@ namespace RivalFirms
 
             if (MeetingManager.Instance != null)
             {
-                MeetingManager.Instance.ServerBeginMeeting(currentDay, totalDays);
+                MeetingManager.Instance.ServerCallMeeting(currentDay, totalDays);
             }
 
             if (GameplaySfxManager.Instance != null)
@@ -466,55 +437,20 @@ namespace RivalFirms
                 GameplaySfxManager.Instance.RpcPlayClosingBell();
             }
 
-            EnsureBoardroomSeatsResolved();
-
-            int firmASeatIdx = 0;
-            int firmBSeatIdx = 0;
-
+            // Everybody walks to the meeting from wherever they are, and picks a chair.
             foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
             {
-                if (identity == null)
+                if (identity == null || !identity.TryGetComponent(out NetworkedPlayerController player) || player.connectionToClient == null)
                 {
                     continue;
                 }
 
-                NetworkedPlayerController player = identity.GetComponent<NetworkedPlayerController>();
-                if (player == null || player.connectionToClient == null)
-                {
-                    continue;
-                }
-
-                // Wake any knocked-out players so everyone attends the Conference Room stand-up.
                 if (player.TryGetComponent(out BonkIdentityController bonk) && bonk.isKnockedOut)
                 {
                     bonk.ServerResetBonkState();
                 }
 
-                int chair = 0;
-                if (player.role != FirmRole.Boss)
-                {
-                    chair = player.firmId == FirmId.FirmB ? firmBSeatIdx++ : firmASeatIdx++;
-                }
-
-                ServerPlaceAtMeeting(player, chair);
-            }
-        }
-
-        /// <summary>The Boss stands at the podium, everyone else gets a chair at the table.</summary>
-        [Server]
-        public void ServerPlaceAtMeeting(NetworkedPlayerController player, int chair)
-        {
-            Transform podium = player.role == FirmRole.Boss ? PodiumSpotOf(player.firmId) : null;
-            if (podium != null)
-            {
-                player.ServerTeleport(podium.position, podium.rotation);
-                return;
-            }
-
-            Transform seat = ServerGetBoardroomSeatForFirm(player.firmId, chair);
-            if (seat != null)
-            {
-                player.ServerSitInMeeting(seat.position, seat.rotation);
+                player.ServerCallToMeeting();
             }
         }
 
@@ -543,19 +479,6 @@ namespace RivalFirms
             }
 
             return spot;
-        }
-
-        private void EnsureBoardroomSeatsResolved()
-        {
-            if (firmABoardroomSeats == null || firmABoardroomSeats.Length == 0)
-            {
-                firmABoardroomSeats = DiscoverSeatsByPrefix("BoardroomSeat_FirmA_");
-            }
-
-            if (firmBBoardroomSeats == null || firmBBoardroomSeats.Length == 0)
-            {
-                firmBBoardroomSeats = DiscoverSeatsByPrefix("BoardroomSeat_FirmB_");
-            }
         }
 
         private static Transform[] DiscoverSeatsByPrefix(string prefix)

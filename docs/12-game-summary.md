@@ -1,6 +1,6 @@
 # 12 — The Whole Game on a Few Pages
 
-What the game does **today** (version 0.16.0), checked against the code. The last part, [Gaps to talk about](#gaps-to-talk-about), is opinion.
+What the game does **today** (version 0.17.0), checked against the code. The last part, [Gaps to talk about](#gaps-to-talk-about), is opinion.
 
 ---
 
@@ -20,7 +20,7 @@ Both firms start at **\$100,000**: \$25,000 cash and \$75,000 in company value.
 
 1. Each firm gets **different secrets** by email.
 2. So the rivals always know something you don't. You can **hack** them or **walk in**.
-3. Walking in takes a **Saboteur** with tools, a bribe or a mole.
+3. Hacking is safe but only shows you things. **Breaking in** is hard, and there is **\$15,000** in their safe.
 4. Because names don't show teams, people have to **ask who you are**.
 5. Crimes leave **clues**, and the meeting **votes** on who to fire.
 6. Fire the wrong person and the mole is still there, with one less honest colleague.
@@ -30,7 +30,7 @@ Both firms start at **\$100,000**: \$25,000 cash and \$75,000 in company value.
 | Part | Length | What happens |
 | :--- | :--- | :--- |
 | **Workday** | 5 minutes | A **silly event** is announced, then trade, spy, sabotage, catch people |
-| **Meeting** | About 1 to 2 minutes | Slides run by the Boss, a vote on the **Double Agent**, a vote for tomorrow's **Saboteur**, payday |
+| **Meeting** | About 2 to 3 minutes | Everybody walks in, staff pick a chair, and **the Boss starts it**. Slides run by the Boss, a vote on the **Double Agent**, a vote for tomorrow's **Saboteur**, payday |
 | Repeat | 4 days | Day 4 goes straight to the results |
 
 **Before you start,** a screen shows who you are, what you can do, and your own character with your name over it. A Double Agent's secret is on it too, so mind who is looking. It stays up for 8 seconds or until you press a key, and comes back on any morning your job has changed.
@@ -65,7 +65,7 @@ Every day has one event. It's announced on a big card in the morning. The game s
 2. Everybody has a mallet and nothing else. No tools, no throwing, no slaps. You get your own things back afterwards.
 3. One hit and you're out. **Bonk everybody on the other team** to win the round. After 60 seconds, the firm with more people standing wins it.
 4. The first firm to win **two rounds** gets **\$10,000**. Each bonk pays you \$250.
-5. Then the day is over and everybody goes to the meeting.
+5. Then the day is over and everybody walks to the meeting.
 
 It only comes up when both firms have somebody in them.
 
@@ -77,7 +77,7 @@ Each firm has 3 to 6 people. Bots can fill empty seats.
 | Job | How many | Only they can | Can't |
 | :--- | :--- | :--- | :--- |
 | **Boss** | 1 | Place **calls and puts**, buy from the **tool closet** and the shop, hand tools over, slap, hire Interns, give a fired colleague their job back, run the slides, buy out the rivals | **Buy or sell shares**, be fired by vote, or be the Double Agent |
-| **IT Hacker** | 1, or **2** in a firm of five or more | **Hack** the rivals and restart computers with a virus. Fixes the power in 4 seconds instead of 10. | Place calls and puts |
+| **IT Hacker** | 1, or **2** in a firm of five or more | **Hack** the rivals and restart computers with a virus. Types fewer arrows to fix the power. | Place calls and puts |
 | **Analyst** | 1 to 3 | Nothing is locked to them, but they have the time to trade the candles, read the emails and bring the Boss tips | Place calls and puts |
 | **Intern** | Anyone who was fired | Check IDs for free, and more often | Trade, or be Saboteur |
 
@@ -88,7 +88,7 @@ Each firm has 3 to 6 people. Bots can fill empty seats.
 | **Saboteur** | One per firm, each day | Voted for in the meeting, and only there. Free, but the tools cost money. |
 | **Double Agent** | One non-Boss per firm. Certain with 7 or more players, a 50% chance with 6 or fewer. | Picked in secret at the start. Has a burner phone and a **secret mission** each day, and wins if the **other** firm wins. |
 
-An Intern gets their job back by putting out a fire, fixing the power, freeing a knocked-out colleague, catching an intruder, or the Boss's mercy: the Boss walks up to them and presses **E**. Or they change firms.
+An Intern gets their job back by putting out a fire, fixing the power, freeing a knocked-out colleague, catching or tasing an intruder, saving the firm's stolen money, or the Boss's mercy: the Boss walks up to them and presses **E**. Or they change firms.
 
 ### Changing firms
 1. **Get in.** The rivals' receptionist gives Interns a free visitor pass for 90 seconds: *"I'm here for a job interview."*
@@ -167,6 +167,53 @@ Prices move by 12% to 50%, over about 18 seconds, and usually twitch the **wrong
 
 Cutting their power first means nobody can defend.
 
+**A hack pays nothing by itself.** It only shows you things. The money is in their [safe](#breaking-in).
+
+---
+
+## Breaking in
+
+### The safe
+Each firm has one, in its **Archive**, with **\$15,000** in it. Anyone from the other firm can rob it, once a day.
+1. **Crack it.** Press **E** and [type the arrows](#typing-arrows): 4 rows of 5.
+2. **You're holding the bag.** It can't go in your pocket, and you walk 15% slower. An alarm rings, unless their power is out.
+3. **They can see the bag on their map,** wherever it goes.
+4. **Carry it into your own office.** Your firm gets **\$15,000**, theirs loses it, you get **\$1,500** of your own, and your whole firm sees their money for **2 minutes**.
+
+If the thief drops it, anybody can pick it up. When the owners do, it's safe again and the finder gets \$500. If the day ends first, the money goes back. On Open Day the safe is bolted shut.
+
+| | Hacking | Robbing the safe |
+| :--- | :--- | :--- |
+| Money for your firm | Nothing | **+\$15,000**, and -\$15,000 for them |
+| For you | Nothing | **\$1,500** |
+| You see their money for | 60 seconds | 120 seconds |
+| If it goes wrong | \$5,000 fine | You may lie in their office until a friend comes |
+
+### Ways in
+
+| Way | How | Time | The catch |
+| :--- | :--- | :--- | :--- |
+| **Ceiling and zip line** | Get to the empty floor upstairs, hold **E** at the hatch to lift out the panels, then **zip down** into Storage | 5 seconds, then 1 | A long walk. The cable stays there for everybody to see. |
+| **Fire escape window** | Out of the end of the back corridor, hold **E** to force the window into Files | 4 seconds | It screeches, and sets off the back door alarm if they bought one |
+| **Front door** | Bribe the receptionist (\$2,000 for 60 seconds), a stolen suit or a fake badge | | People see your face |
+| **Back door** | Wire cutters, or a mole who unlocks it | | You need the tool, or the mole |
+
+**Getting upstairs:** hold **E** at the **elevators** in the lobby, where everybody can see you, or walk up the **fire escape** behind the back corridor.
+
+**Getting out:** anybody can leave by the front door, climb out of the window, or climb back up the cable. Staff can pull the cable down, which shuts the ceiling again. Hatches are shut every morning.
+
+### The taser
+The Boss buys it from the tool closet for **\$1,500** and can hand it to anyone. Left click, up to 8 metres, then it recharges for 12 seconds. **It only works inside your own office.**
+- **An intruder** drops what they hold, loses any disguise, and is **out of the game until a friend wakes them up** with **E**. Their friends see them on the map, and have to get into your office to do it.
+- **If nobody at their firm is left standing,** they get up after 30 seconds. Everybody gets up at the closing bell.
+- **A colleague, or a rival with a paid pass,** is only down for 5 seconds, and you pay them \$250.
+
+### Typing arrows
+Fixing the power and cracking a safe both show a row of arrows. Type them in order with the **arrow keys** or **WASD**. The faster you type, the sooner you're done.
+- **Wrong key:** start that row again.
+- **Too slow:** you get a new row.
+- **E** or **Esc** stops. Walking is off while you type.
+
 ---
 
 ## Tools
@@ -181,6 +228,7 @@ Cutting their power first means nobody can defend.
 | Wire cutters | \$2,000 | Cut the power, pick the back door, jam the printer |
 | Bonk mallet | \$2,500 | Knocks a rival out for 60 seconds. You get their suit, name and key card. Then [hide them](#hiding-a-body). |
 | Night vision goggles | \$1,200 | See in an office without power. Left click or **N** puts them on your face, which leaves your hands free. In a lit room, or with a flashlight on, all you see is bright green. |
+| Taser | \$1,500 | Puts an intruder down until a friend comes. [Only in your own office](#the-taser). |
 | Flashlight | \$200 | Lights up the dark, but then **bots can see you** |
 | Lighter | \$300 | See below |
 
@@ -211,7 +259,7 @@ Cutting their power first means nobody can defend.
 3. They sleep **30 seconds longer**, and nobody can wake them without opening the cupboard.
 4. Anyone can hold **E** to look inside. A colleague who finds them wakes them up, which blows your disguise and costs your firm the usual fine.
 
-They fall out on their own when they wake up, or when the meeting starts. Being seen dragging somebody is a clue, and a photo of it counts as a crime.
+They fall out on their own when they wake up, or when the day ends. Being seen dragging somebody is a clue, and a photo of it counts as a crime.
 
 **The company shop** is a counter in each meeting room, next to the podium, with a **SHOP** sign hanging over it. Look at something on it and press **E**. It's open all day, only the Boss can buy, and everything lasts all match. Bought things say **INSTALLED**.
 
@@ -229,7 +277,7 @@ There's no staff panel. **Firing and choosing the Saboteur only happen by vote**
 
 | Problem | How it's fixed | If you ignore it |
 | :--- | :--- | :--- |
-| **No power** | Hold **E**: 10 seconds, or 4 for IT | No trading, no cameras, no defence against hacks |
+| **No power** | [Type arrows](#typing-arrows): 3 rows of 6, or 2 rows of 4 for IT | No trading, no cameras, no defence against hacks |
 | **Virus** | IT holds **E** for 8 seconds | One computer fewer |
 | **Fire** | Spray it for a second, or hold **E** for 2 | After 30 seconds the **sprinklers** come on |
 
@@ -256,14 +304,21 @@ A fire in the lobby sets off the lobby's sprinklers, and costs nobody anything.
   - The winner becomes an Intern, and the slide then says whether they were guilty.
   - It takes at least two votes and no tie. The Boss counts twice.
 
+**Starting the meeting.** When the bell rings, computers close and everybody has **90 seconds** to get to their meeting room.
+- **Your own doors let you in,** also the back door from the corridor. They stay locked for the rivals.
+- **Staff** pick any free chair and press **E** to sit. All the hand signs work while sitting (**T**). Walking stands you up.
+- **The Boss** goes to the podium and presses **Space**. The screen says how many people are sitting, but the Boss can start without the rest.
+- **Nobody else can start it.** If the Boss never does, that firm's meeting is cancelled: no votes and no Saboteur for tomorrow.
+- Each firm starts its own. The next day begins when both are done.
+
 **Showing a photo.** In the meeting, press **P** to put your photo on the TV for 7 seconds. Everybody at the table sees the real picture. You can show your own photos, and the Boss can also show any that were handed over. Up to six per meeting, before the vote for tomorrow's Saboteur.
 - **A rival's crime:** their firm pays **\$7,500**.
 - **A colleague's crime:** no fine, but it becomes evidence in the mole vote.
 - **Somebody doing nothing:** you wasted everyone's time.
 
-**Overthrowing the Boss.** In the meeting, staff press **O**. When more than half of them have, whoever earned the most takes the chair, and the old Boss gets their job. This also solves a Boss who wandered off.
+**Overthrowing the Boss.** In the meeting, staff press **O**. When more than half of them have, whoever earned the most takes the chair, and the old Boss gets their job. This also works while you wait for a Boss who never turns up. A new Boss gets at least 40 seconds to reach the podium.
 
-**Ways into the rival office:** bribe the receptionist (\$2,000 for 60 seconds), wear a stolen suit, use a fake badge, pick the back door, or have a mole open it. **Front and back doors now close behind you.** Anybody can leave through the front.
+**Ways into the rival office** are listed under [Breaking in](#breaking-in). Front and back doors close behind you.
 
 ---
 
@@ -272,20 +327,22 @@ The two offices mirror each other, with the lobby between them. Each is a small 
 
 | Room | What's there |
 | :--- | :--- |
-| **Lobby** (shared) | Café, two receptionists, five regulars, two vending machines |
+| **Lobby** (shared) | **Elevators** to the empty floor, café, two receptionists, five regulars, two vending machines |
 | **Entry hall** | A wall behind each front door, so nobody sees in |
 | **Trading floor** | **2 computers**, screens to crouch behind, trade board, ticker |
 | **Research** | **1 computer**, bookshelves |
 | **Accounts** | **1 computer**, filing cabinets, a **supply cupboard** |
-| **Archive** and **Storage** | Tall shelves you have to snake round |
-| **Lounge** and **Files** | The long way round, from the back room to the printer. A **supply cupboard**. |
+| **Archive** | Tall shelves you have to snake round, and the **safe** |
+| **Storage** | More shelves, under the **ceiling hatch** |
+| **Lounge** and **Files** | The long way round, from the back room to the printer. A **supply cupboard**, and in Files the **fire escape window**. |
 | **Boss's office** | At the far end. Boss's computer, **tool closet**, security cameras, blinds |
 | **Printer room** | The printer, for faking receipts |
 | **Breakroom** | Coffee, fire extinguisher |
 | **Server room** | IT's computer |
 | **Back room** | The back door, and a **supply cupboard** |
 | **Meeting room** | Table, TV, the **company shop**, and a podium with **its own small screen** |
-| **Maintenance corridor** (shared) | Joins the two back doors. Two **supply cupboards**. |
+| **Maintenance corridor** (shared) | Joins the two back doors. Two **supply cupboards**, and a **fire escape** at each end. |
+| **Empty floor** (shared) | Upstairs, over everything. Building rubbish, and a **hatch** above each office. |
 | **Power room** (shared) | Off the corridor. **Both firms' breakers**, facing each other, and a **supply cupboard**. |
 
 ### The power room
@@ -309,7 +366,7 @@ Tap **E** for their offer, or hold it for the wheel: small talk, or whether any 
 ## On your screen
 - **Bottom left: you.** A live close-up with your name and job. You smile when you earn money or something works, look sad when you lose money, get knocked out, or your office is on fire, dark or being hacked, and otherwise look around. Interns look sad most of the time. Only you see it.
 - **Bottom middle:** what's in your hand and your pocket.
-- **Bottom right: the map.** The green arrow is you. Gold labels are your **Boss's office**, **meeting room** and **front door**, and they stay on the edge of the map when they're far away. The rivals' rooms are labelled in red. A fire in your office blinks. Other people are never on it.
+- **Bottom right: the map.** The green arrow is you. Gold labels are your **Boss's office**, **meeting room** and **front door**, and they stay on the edge of the map when they're far away. The rivals' rooms are labelled in red. A fire in your office blinks. Other people are never on it, except a friend who got tased. Your stolen money is on it too.
 
 ## Who hits whom
 - **Bots never hit their own colleagues.** They don't slap them, bonk them or throw at them, and things they throw fly past a colleague in the way.
@@ -321,12 +378,13 @@ Tap **E** for their offer, or hold it for the wheel: small talk, or whether any 
 | Key | Does |
 | :--- | :--- |
 | **E** | Use things and people. **Hold** it for repairs, or for the **wheel** when there's more than one thing to do: move the mouse, let go. |
-| **Left click** | Use what you hold: swing, spray, light, take a photo |
+| **Left click** | Use what you hold: swing, zap, spray, light, take a photo |
+| **Arrow keys** or **WASD** | Type the arrows at a breaker or a safe |
 | **F** | Slap (Boss) |
 | **N** | Night vision goggles on or off |
 | **Right click** | Throw what you hold |
 | **R**, **Q**, **G** | Drink, smoke or see photos; swap with your pocket; drop |
-| **Space**, **X** | Next slide, back (Boss at the podium) |
+| **Space**, **X** | Start the meeting, next slide, back (Boss at the podium) |
 | **Number keys** | Vote |
 | **Enter** | Talk. People within 15 metres read it over your head, rivals too. |
 | **V** | Drag somebody who is knocked out, or let go |
@@ -335,6 +393,8 @@ Tap **E** for their offer, or hold it for the wheel: small talk, or whether any 
 | **T**, **middle mouse** | Hand signs, pointing |
 | **B**, **Tab** | Burner phone, controls list |
 | **Y**, **U** | Yes or no, when somebody asks you for a job or a deal (Boss) |
+
+**Field of view:** in Settings, from 60° to 100°. It starts at 70°.
 
 ## Daily tasks
 Three small jobs a day, drawn from a shuffled deck for your role. One comes back only after the whole deck has been used, and the deck carries on into the next match. Only you can see yours. A Double Agent's mission is a fourth.
@@ -371,6 +431,8 @@ Three small jobs a day, drawn from a shuffled deck for your role. One comes back
 | The Boss could fire people without the vote | Only the vote fires people |
 | Bots hit their own colleagues | They only hit rivals |
 | Messages only showed at a computer | One line above the item bar, wherever you are |
+| Breaking in paid no better than hacking | \$15,000 in a safe, which you have to carry home |
+| Fixing the power was just holding a key | A row of arrows to type |
 
 **Still open**
 1. **The intro video** still shows the old, smaller office and the old Bonk Day.
@@ -385,6 +447,9 @@ Three small jobs a day, drawn from a shuffled deck for your role. One comes back
 - Do people hack for the money view, or is the fine too much?
 - Does the first wrong vote make the meeting funnier or angrier?
 - Does anyone check the cupboards?
+- Is \$15,000 too much for a safe? Two good raids are worth more than most days of trading.
+- Is lying tased boring, or do friends come quickly?
+- Does anyone use the ceiling, or only the window?
 - Is Bonk Day long enough, and is \$10,000 too much for it?
 - Do people use smoke to get away?
 - Which events made people laugh, and which only got in the way?

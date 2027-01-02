@@ -10,6 +10,7 @@ namespace RivalFirms
     {
         private const float OfficeWallX = 7f;
         private const float BackWallZ = 10f;
+        private const float UpstairsY = 3.3f;
         private const string PlaygroundSceneName = "TestingPlayground";
 
         public static bool IsInsideOffice(FirmId firm, Vector3 position)
@@ -19,7 +20,7 @@ namespace RivalFirms
                 return true;
             }
 
-            if (position.z > BackWallZ)
+            if (position.z > BackWallZ || IsUpstairs(position))
             {
                 return false;
             }
@@ -32,9 +33,12 @@ namespace RivalFirms
             };
         }
 
+        /// <summary>On the empty floor above, or most of the way up to it.</summary>
+        public static bool IsUpstairs(Vector3 position) => !IsPlayground() && position.y > UpstairsY;
+
         public static bool IsInNeutralZone(Vector3 position)
         {
-            return IsPlayground() || (Mathf.Abs(position.x) <= OfficeWallX && Mathf.Abs(position.z) <= BackWallZ);
+            return IsPlayground() || (Mathf.Abs(position.x) <= OfficeWallX && Mathf.Abs(position.z) <= BackWallZ && !IsUpstairs(position));
         }
 
         private static bool IsPlayground()

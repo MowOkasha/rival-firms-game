@@ -144,3 +144,30 @@ Developer agents log any ambiguities, design questions, balance decisions, or te
 - **Context / Doc Reference:** `docs/12-game-summary.md`. The owner called it "more of a hassle than a nice day", and had asked for the shared power room one version earlier.
 - **Proposed Default:** Only the daily event is gone. Saboteurs can still cut the power.
 - **Owner Decision:**
+
+### [Q-015] When the Boss Never Starts the Meeting
+- **Status:** Open
+- **Milestone / System:** Daily Meeting (`MeetingManager`, `MeetingSeat`)
+- **Blocking:** No
+- **Question:** What should happen if the Boss doesn't come?
+- **Context / Doc Reference:** `docs/02-core-loop.md`. The owner decided that only the Boss can start it (1 January 2027). Without a limit, one missing Boss would freeze the match for everybody.
+- **Proposed Default:** After 90 seconds that firm's meeting is cancelled, with no votes and no Saboteur. Staff can also replace the Boss with **O** while they wait.
+- **Owner Decision:**
+
+### [Q-016] How Long a Tased or Bonked Player Sits Out
+- **Status:** Open
+- **Milestone / System:** Taser (`TaserController`, `BonkIdentityController`)
+- **Blocking:** No
+- **Question:** Should the bonk mallet also keep people down until a friend comes, like the taser?
+- **Context / Doc Reference:** `docs/12-game-summary.md`. The owner asked that somebody who is tased sits out until a friend revives them (2 January 2027).
+- **Proposed Default:** Only the taser. The mallet stays at 60 seconds. Tased players get up after 30 seconds if nobody at their firm is left standing, and always at the closing bell. The taser only works in your own office, so it can't be used to attack.
+- **Owner Decision:**
+
+### [Q-017] What a Robbery Is Worth
+- **Status:** Open
+- **Milestone / System:** Safe (`OfficeSafe`)
+- **Blocking:** No
+- **Question:** Is \$15,000 per safe the right amount?
+- **Context / Doc Reference:** `docs/06-economy-and-rules.md`. The owner wants breaking in to pay far more than hacking (2 January 2027).
+- **Proposed Default:** \$15,000 moves from one firm to the other, once a day, and only when the bag gets home. \$1,500 for the thief.
+- **Owner Decision:**

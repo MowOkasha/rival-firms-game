@@ -168,6 +168,8 @@ namespace RivalFirms
                 () => DuringWork && Job != FirmRole.Boss && EvidencePhotoManager.Instance != null && Has(ItemType.SpyCamera) && EvidencePhotoManager.Instance.CountUnsubmittedPhotosForFirm(Mine) > 0 && BossOf(Mine) != null ? 64f : 0f,
                 HandInPhotos, 5f, () => BossOf(Mine)?.transform.position);
 
+            AddBreakIns();
+
             // Moles only.
             Add("Make a bad trade", ActionKind.Crime,
                 () => IsMole && !Hot && Now > _nextDirty && CanTrade() && _read.Count > 0 && Cash > 2500f ? 55f : 0f,
@@ -180,6 +182,7 @@ namespace RivalFirms
 
         private void ResetCrime()
         {
+            NewDayOfBreakIns();
             _heatUntil = 0f;
             _enteredAt = -1f;
             _gearSpent = false;
@@ -289,7 +292,7 @@ namespace RivalFirms
 
         private static bool Carrying(NetworkedPlayerController who)
         {
-            return who.TryGetComponent(out PlayerInventory bag) && (BotSenses.IsGear(bag.visibleHandItem) || bag.visibleHandItem == ItemType.SpyCamera);
+            return who.TryGetComponent(out PlayerInventory bag) && (BotSenses.IsGear(bag.visibleHandItem) || bag.visibleHandItem == ItemType.SpyCamera || bag.visibleHandItem == ItemType.Taser);
         }
 
         private NetworkedPlayerController Saboteur() => BotManager.Everyone.FirstOrDefault(p => p != null && p.firmId == Mine && !p.isAway && Systems.GetAssignedSaboteurNetId(Mine) == p.netId);
@@ -300,7 +303,7 @@ namespace RivalFirms
             NetworkedPlayerController saboteur = Saboteur();
             bool needsTool = saboteur != null && !Carrying(saboteur) && OfficeZones.IsInsideOffice(Mine, saboteur.transform.position);
             return ToolShelfItem.All
-                .Where(t => t.ownerFirm == Mine && t.left > 0 && Cash > t.price + 4000f && (needsTool ? BotSenses.IsGear(t.item) : t.item == ItemType.SpyCamera))
+                .Where(t => t.ownerFirm == Mine && t.left > 0 && Cash > t.price + 4000f && (needsTool ? BotSenses.IsGear(t.item) : t.item == ItemType.SpyCamera || t.item == ItemType.Taser))
                 .OrderByDescending(t => (t.item.GetHashCode() * 31 + Match.currentDay * 17 + (int)Me.netId) % 7).FirstOrDefault();
         }
 
@@ -320,7 +323,7 @@ namespace RivalFirms
 
         private NetworkedPlayerController Receiver()
         {
-            if (Hand == ItemType.SpyCamera)
+            if (Hand == ItemType.SpyCamera || Hand == ItemType.Taser)
             {
                 return BotManager.Everyone.Where(p => p != null && p != Me && p.firmId == Mine && !p.isAway && p.role != FirmRole.Intern
                         && OfficeZones.IsInsideOffice(Mine, p.transform.position) && p.TryGetComponent(out PlayerInventory bag) && bag.visibleHandItem == ItemType.None)
@@ -345,7 +348,7 @@ namespace RivalFirms
             _ok = Hand != given;
             if (_ok)
             {
-                Say(given == ItemType.SpyCamera ? $"{who.displayName}, take this camera. Catch someone." : "You didn't get this from me.");
+                Say(given == ItemType.Taser ? $"{who.displayName}, take this taser. Keep them out." : given == ItemType.SpyCamera ? $"{who.displayName}, take this camera. Catch someone." : "You didn't get this from me.");
             }
         }
 
@@ -834,7 +837,8 @@ namespace RivalFirms
 
         private Sighting FallenMate()
         {
-            return Senses.Recent(_skill.Memory).Where(s => s.Down && s.Who.firmId == Mine && s.Who.TryGetComponent(out BonkIdentityController b) && b.isKnockedOut && b.KnockoutTimeRemaining > 5f)
+            // A tased friend may be deep in the rivals' office, which takes more than walking over.
+            return Senses.Recent(_skill.Memory).Where(s => s.Down && !InTheirHands(s.Who) && s.Who.firmId == Mine && s.Who.TryGetComponent(out BonkIdentityController b) && b.isKnockedOut && b.KnockoutTimeRemaining > 5f)
                 .OrderBy(s => (s.Position - Body.Position).sqrMagnitude).FirstOrDefault();
         }
 

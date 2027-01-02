@@ -176,7 +176,7 @@ namespace RivalFirms.Editor
                 Paint(floor.bounds, _ => color);
             }
 
-            bool IsMoving(Collider c) => c.GetComponentInParent<OfficeDoor>() != null || c.GetComponentInParent<WorldPickupItem>() != null || c.GetComponentInParent<NetworkedPlayerController>() != null;
+            bool IsMoving(Collider c) => c.name == "StairRamp" || c.GetComponentInParent<OfficeDoor>() != null || c.GetComponentInParent<WorldPickupItem>() != null || c.GetComponentInParent<NetworkedPlayerController>() != null;
             foreach (Collider thing in all.Where(c => !IsMoving(c) && c.bounds.max.y > 0.35f && c.bounds.min.y < 1f && c.bounds.max.y <= 2.3f))
             {
                 Paint(thing.bounds, old => old.a == 0 ? old : (Color32)Color.Lerp(old, Color.white, 0.20f));

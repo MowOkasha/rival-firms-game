@@ -53,14 +53,16 @@ Designed to scale cleanly from **6 to 12 players** (3–6 per firm). Rather than
   - **Bonk Mallet (Identity Theft):** Bonk an isolated rival employee on the head to knock them out for **60 seconds** (dizzy in their undershirt) and steal their **suit, nametag, and office keycard**.
     - *Inside the Rival Office:* While disguised as the victim, the Saboteur can pass through ID-locked front doors, place **bad trades (up to \$5k)** on the rival's Analyst Desk PCs, **Cook the Books** at their Printer *framed under the victim's name*, and run regular sabotage in plain sight.
     - *Option A Recovery & Exposure:* After 60s, the victim wakes up on their own (in their undershirt, able to warn teammates), while the Saboteur **keeps the disguise** until slapped by the rival Boss. However, if a **colleague finds and frees (`[E]`) the bonked victim before they wake up**, the victim is freed immediately, the Saboteur's disguise is blown, and the Saboteur's firm pays a **\$6,000 Bailout / HR Settlement Fine**!
-- **Counterplay:** Must physically cross into the rival office (via stolen ID, bribing the Lobby Secretary, or Maintenance Corridor). If caught red-handed by the rival Boss or IT, they can be slapped (dropping their kit and blowing their disguise) and kicked out.
+- **Anyone can break in**, not just the Saboteur: by the ceiling hatch or the fire escape window, with no tools. The prize is the rivals' safe (\$15,000). See [12](12-game-summary.md#breaking-in).
+- **The taser:** staff can put an intruder down until a friend comes for them. Only inside their own office.
+- **Counterplay:** Must physically cross into the rival office (via stolen ID, bribing the Lobby Secretary, the window, the ceiling, or Maintenance Corridor). If caught red-handed by the rival Boss or IT, they can be slapped (dropping their kit and blowing their disguise) and kicked out.
 
 ---
 
 ## Things Everyone Can Do
 
 ### Hand Signs & Pointing
-Hold **T** for the hand sign wheel. The signing hand is the character's own: it sits on the end of their arm in their own skin colour, both for you and for everyone watching. There are **14 signs**, and everyone nearby sees them:
+Hold **T** for the hand sign wheel. The signing hand is the character's own: it sits on the end of their arm in their own skin colour, both for you and for everyone watching. There are **14 signs**, everyone nearby sees them, and they all work while sitting in a meeting:
 
 | Sign | Use |
 | :--- | :--- |

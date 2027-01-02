@@ -5,7 +5,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 
 ```text
               [ POWER ROOM: both breakers ]
-  ==========[ Maintenance corridor ]==========
+  [Fire escape]=[ Maintenance corridor ]==========
   | Files | Lounge | Back | Server | Break |        LOBBY        (Coldman Snacks
   |       |        | room | room   | room  |   Café, reception,   is the mirror
   |Printer| h |Archive| h |Accounts |      |   elevators,         image, on the
@@ -39,6 +39,8 @@ Two mirrored rival offices sit across from each other on the same floor, separat
    - Where Analysts print verified trade receipts—and where desperate Analysts (or Double Agents) can secretly **forge fake trades** to pad their stats.
    - Printers can also be jammed or overheated for slapstick sabotage.
 
+   - **Archive** holds the firm's **safe**, against the far wall behind the shelves. Neither break-in route ends there, so a thief always has to cross a hallway.
+
 5. **Breakroom**
    - Coffee machine, microwave, toaster, and watercooler. Interns start their day here.
    - Prime target for comedic sabotage (starting a fire, spiking coffee to make workers dizzy/slow) and a natural spot for hushed proximity-chat accusations.
@@ -50,7 +52,7 @@ Two mirrored rival offices sit across from each other on the same floor, separat
 
 7. **Meeting Room**
    - Off the south side of each trading floor. JK Morgan has a mahogany table with blue swivel chairs, Coldman Snacks a white one with mesh chairs.
-   - Six chairs, a podium with a microphone for the Boss, and a big wall TV for the slide deck.
+   - Six chairs that staff pick and sit on (**E**), a podium with a microphone for the Boss, and a big wall TV for the slide deck.
    - The **company shop**: a counter by the podium with the three upgrades on it, under a hanging **SHOP** sign.
 
 ---
@@ -100,6 +102,13 @@ Everybody starts each day at their own spot: the Boss in their office, IT in the
 - A **2.95 m drop ceiling** in a dark grid with clusters of glowing warm light panels.
 - Large windows look out on a low-poly New York skyline of 26 towers.
 
+### The Empty Floor (Upstairs)
+- One bare floor above both offices and the lobby, at 4 m: columns, pallets, plastic sheets and bulbs on wires.
+- Two ways up: the **elevators** in the lobby, in full view, and the **fire escape** stairs.
+- A striped **maintenance hatch** above each **Storage** room. Three ceiling panels lift out, and a cable runs down through the hole. From below, a shut hatch looks like ordinary ceiling.
+- It counts as nobody's office: no ID checks, and standing there shows you nothing about the rivals.
+
 ### Maintenance / Utility Corridor (Back Route)
 - Dimly lit service hallway linking the back of Firm A and Firm B.
+- A doorway at each end leads to that side's **fire escape**: a steel landing along the back of the building, a window into **Files**, and stairs up to the empty floor.
 - Locked from the inside by default—a Saboteur either needs to pick/hack the lock, or a **Double Agent** can casually unlock it from the inside to let them slip right into the Breaker Closet or Server Room.

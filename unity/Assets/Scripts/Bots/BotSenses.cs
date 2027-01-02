@@ -305,6 +305,7 @@ namespace RivalFirms
                     break;
                 case Deed.DraggedBody:
                 case Deed.Bonked:
+                case Deed.RobbedSafe:
                     Suspect(face, 80f, deed);
                     break;
                 case Deed.UsedPhone when actor.role != FirmRole.Boss:
@@ -393,6 +394,11 @@ namespace RivalFirms
 
         public bool IsIntruder(Sighting seen)
         {
+            if (seen.Holding == OfficeSafe.BagOf(Mine) && seen.Holding != ItemType.None && seen.Who != null && seen.Who.firmId != Mine)
+            {
+                return OfficeZones.IsInsideOffice(Mine, seen.Position); // No suit explains that bag.
+            }
+
             return !DayEventManager.Is(DayEvent.OpenDay) && (seen.Impostor || (seen.Firm != Mine && seen.Firm != FirmId.None)) && OfficeZones.IsInsideOffice(Mine, seen.Position);
         }
 

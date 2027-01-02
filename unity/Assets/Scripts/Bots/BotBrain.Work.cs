@@ -92,6 +92,7 @@ namespace RivalFirms
             _startWorkAt = Match.currentDay <= 1 ? Now + SpawnSpots.IntroSeconds - 1.5f : 0f;
             _skippedTasks.Clear();
             _madeToday = 0;
+            NewDayOfBreakIns();
             _nextDirty = Now + Random.Range(25f, 60f);
             foreach (BotAction action in _actions)
             {

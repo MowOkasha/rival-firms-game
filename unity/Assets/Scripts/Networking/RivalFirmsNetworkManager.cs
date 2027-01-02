@@ -495,18 +495,7 @@ namespace RivalFirms
             FirmId assignedFirm = PickBalancedFirm();
             FirmRole assignedRole = PickRoleForFirm(assignedFirm);
 
-            Transform spawnPoint = null;
-            if (MatchLoopManager.Instance != null && MatchLoopManager.Instance.currentPhase == MatchPhase.Boardroom)
-            {
-                int seatIndex = CountPlayersInFirm(assignedFirm);
-                spawnPoint = MatchLoopManager.Instance.ServerGetBoardroomSeatForFirm(assignedFirm, seatIndex);
-            }
-
-            if (spawnPoint == null)
-            {
-                spawnPoint = GetNextSpawnPoint(assignedFirm);
-            }
-
+            Transform spawnPoint = GetNextSpawnPoint(assignedFirm);
             Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : Vector3.zero;
             Quaternion spawnRot = spawnPoint != null ? spawnPoint.rotation : Quaternion.identity;
 

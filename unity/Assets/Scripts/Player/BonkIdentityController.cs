@@ -54,6 +54,9 @@ namespace RivalFirms
         [SyncVar(hook = nameof(OnSuitStolenChanged))]
         public bool hasSuitStolen;
 
+        /// <summary>Hit by a taser in somebody else's office: no getting up without help.</summary>
+        [SyncVar] public bool isTased;
+
         // Server-only: syncing this would tell every client who is wearing the stolen suit.
         [System.NonSerialized] public uint bonkerNetId;
 
@@ -379,8 +382,14 @@ namespace RivalFirms
         {
             // Option A Auto-Wake: victim wakes up in their undershirt (hasSuitStolen stays true),
             // and the bonker keeps the stolen disguise until blown by Boss slap or Workday end.
+            if (isTased && isKnockedOut && knockoutEndsAt - NetworkTime.time > AloneSeconds && !HasHelp())
+            {
+                knockoutEndsAt = NetworkTime.time + AloneSeconds;
+            }
+
             if (isKnockedOut && NetworkTime.time >= knockoutEndsAt)
             {
+                isTased = false;
                 isKnockedOut = false;
                 knockoutEndsAt = 0d;
 
@@ -403,6 +412,46 @@ namespace RivalFirms
                 }
 
                 _lastObservedPhase = currentPhase;
+            }
+        }
+
+        /// <summary>How long a tased person lies there once nobody at their firm is left to help.</summary>
+        public const float AloneSeconds = 30f;
+        private const float UntilTheBell = 36000f;
+
+        /// <summary>Somebody at their firm who could still come and help.</summary>
+        private bool HasHelp()
+        {
+            foreach (NetworkedPlayerController mate in BotManager.Everyone)
+            {
+                if (mate != null && mate != _player && mate.firmId == _player.firmId && !mate.isAway && mate.TryGetComponent(out BonkIdentityController legs) && !legs.isKnockedOut)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Down until a friend comes, or until the closing bell. No suit is stolen, but any disguise is over.</summary>
+        [Server]
+        public void ServerTase(NetworkedPlayerController by)
+        {
+            ServerLetGo();
+            isTased = true;
+            isKnockedOut = true;
+            knockoutEndsAt = NetworkTime.time + UntilTheBell;
+            bonkerNetId = 0;
+            _player.isSeatedAtDesk = false;
+            if (_inventory.disguisedAsFirm != FirmId.None)
+            {
+                _inventory.ServerBlowDisguise();
+            }
+
+            _inventory.ServerForceDropVisibleHand(by != null ? by.transform.position - transform.position : transform.forward);
+            if (_player.connectionToClient != null)
+            {
+                TargetOnBonked(_player.connectionToClient);
             }
         }
 
@@ -437,6 +486,7 @@ namespace RivalFirms
             ServerLetGo();
             ServerLeaveHiding();
             draggedByNetId = 0u;
+            isTased = false;
             isKnockedOut = false;
             knockoutEndsAt = 0d;
             hasSuitStolen = false;
@@ -836,7 +886,7 @@ namespace RivalFirms
         {
             if (CanRescue(other))
             {
-                return "Wake them up (fines the rivals $6k if it was a Saboteur)";
+                return isTased ? "Wake them up" : "Wake them up (fines the rivals $6k if it was a Saboteur)";
             }
 
             if (CanBeHanded(other))
@@ -913,7 +963,7 @@ namespace RivalFirms
 
             bool isRival = suspectPlayer.firmId != FirmId.None && suspectPlayer.firmId != _player.firmId;
             bool isDisguised = suspectInventory.disguisedAsFirm != FirmId.None;
-            bool holdsSabotageGear = ItemMetadata.IsSabotageTool(suspectInventory.visibleHandItem);
+            bool holdsSabotageGear = ItemMetadata.IsSabotageTool(suspectInventory.visibleHandItem) || ItemMetadata.IsLoot(suspectInventory.visibleHandItem);
             if (!isRival)
             {
                 // Bothering your own people costs you, and pays them.
@@ -980,6 +1030,8 @@ namespace RivalFirms
             PlayerWith(draggedByNetId)?.GetComponent<BonkIdentityController>().ServerLetGo();
             ServerLeaveHiding();
             uint offenderNetId = bonkerNetId;
+            bool wasTased = isTased;
+            isTased = false;
 
             // Wake victim immediately and restore their suit.
             isKnockedOut = false;
@@ -1039,7 +1091,7 @@ namespace RivalFirms
             }
 
             // Intern Redemption!
-            if (offenderNetId != 0 && rescuer.role == FirmRole.Intern && DemotionPoachingManager.Instance != null)
+            if ((offenderNetId != 0 || wasTased) && rescuer.role == FirmRole.Intern && DemotionPoachingManager.Instance != null)
             {
                 DemotionPoachingManager.Instance.ServerReinstatePlayer(
                     rescuer,
@@ -1212,10 +1264,11 @@ namespace RivalFirms
                 Rect bodyRect = new Rect(bannerRect.x + 20f, bannerRect.y + 54f, bannerRect.width - 40f, 68f);
 
                 bool battle = DayEventManager.InBattle;
-                GUI.Label(titleRect, battle ? "YOU'RE OUT!" : hasSuitStolen ? "BONKED!" : "DOWN YOU GO", _bannerTitleStyle);
+                GUI.Label(titleRect, battle ? "YOU'RE OUT!" : isTased ? "TASED!" : hasSuitStolen ? "BONKED!" : "DOWN YOU GO", _bannerTitleStyle);
                 GUI.Label(
                     bodyRect,
                     battle ? "Enjoy the floor. Your team fights on without you."
+                        : isTased ? secondsLeft > AloneSeconds ? "You're out until a friend comes and wakes you up. They know where you are." : $"Nobody is left to help you. Back on your feet in {secondsLeft}."
                         : hasSuitStolen ? $"Somebody took your suit and keycard. You wake up in {secondsLeft} seconds, or sooner if a colleague helps you."
                         : $"Back on your feet in {secondsLeft}.",
                     _bannerBodyStyle);

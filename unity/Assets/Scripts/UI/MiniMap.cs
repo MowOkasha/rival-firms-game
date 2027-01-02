@@ -1,3 +1,4 @@
+using Mirror;
 using UnityEngine;
 
 namespace RivalFirms
@@ -37,7 +38,8 @@ namespace RivalFirms
         private static readonly Place[] Office =
         {
             new Place("BOSS", 37f, -6.6f, true), new Place("MEETING", 14.6f, -14.6f, true), new Place("FRONT DOOR", 7f, -2f, true),
-            new Place("SHOP", 9.3f, -12.2f), new Place("SERVERS", 17.5f, 7.4f), new Place("BREAK", 10.4f, 7.4f), new Place("PRINTER", 37.4f, 1.2f), new Place("LOUNGE", 30.4f, 7.4f)
+            new Place("SHOP", 9.3f, -12.2f), new Place("SERVERS", 17.5f, 7.4f), new Place("BREAK", 10.4f, 7.4f), new Place("PRINTER", 37.4f, 1.2f), new Place("LOUNGE", 29.8f, 7.4f),
+            new Place("SAFE", 29.6f, 2.5f), new Place("WINDOW", 38.5f, 9.1f), new Place("HATCH", 28.9f, -6.2f)
         };
 
         private static MiniMap _instance;
@@ -102,14 +104,32 @@ namespace RivalFirms
             }
 
             bool jk = local.firmId == FirmId.FirmA;
+            bool hired = jk || local.firmId == FirmId.FirmB;
             foreach (Place place in Office)
             {
-                Mark(frame, seen, place, Where(place, !jk), jk || local.firmId == FirmId.FirmB, true);
                 Mark(frame, seen, place, Where(place, jk), false, false);
+                if (!place.Important)
+                {
+                    Mark(frame, seen, place, Where(place, !jk), hired, true);
+                }
             }
 
             Label(frame, seen, new Vector2(0f, 5.2f), "LOBBY", MenuGui.Cream);
             Label(frame, seen, new Vector2(0f, 17f), "POWER", MenuGui.Cream);
+            Label(frame, seen, new Vector2(34f, 12.45f), "FIRE ESCAPE", MenuGui.Cream);
+            Label(frame, seen, new Vector2(-34f, 12.45f), "FIRE ESCAPE", MenuGui.Cream);
+            Label(frame, seen, new Vector2(0f, -8.4f), "ELEVATORS", MenuGui.Cream);
+
+            // Last, so nothing is printed over them.
+            foreach (Place place in Office)
+            {
+                if (place.Important)
+                {
+                    Mark(frame, seen, place, Where(place, !jk), hired, true);
+                }
+            }
+
+            DrawEmergencies(local, frame, seen);
 
             if (Burnables.FireIn(local.firmId) is IBurnable fire && Mathf.Repeat(Time.unscaledTime, 0.7f) < 0.45f)
             {
@@ -122,9 +142,47 @@ namespace RivalFirms
             MenuGui.Text(new Rect(frame.x + 10f, frame.yMax + 4f, W - 20f, 34f), "Tab  controls", 18, MenuGui.Hex(0xA9B6CB), anchor: TextAnchor.MiddleRight);
         }
 
+        /// <summary>Our stolen money, and friends who can't get up by themselves.</summary>
+        private static void DrawEmergencies(NetworkedPlayerController local, Rect frame, Rect seen)
+        {
+            OfficeSafe safe = OfficeSafe.Of(local.firmId);
+            if (safe != null && safe.bagIsOut && Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.6f)
+            {
+                Flag(frame, seen, safe.bagAt, "$$$", MenuGui.Green);
+            }
+
+            foreach (NetworkIdentity identity in NetworkClient.spawned.Values)
+            {
+                if (identity != null && identity.TryGetComponent(out BonkIdentityController mate) && mate.isTased && !mate.IsHidden
+                    && identity.TryGetComponent(out NetworkedPlayerController who) && who != local && who.firmId == local.firmId)
+                {
+                    Flag(frame, seen, who.transform.position, $"HELP {who.displayName}", MenuGui.Hex(0xD8432B));
+                }
+            }
+        }
+
+        private static void Flag(Rect frame, Rect seen, Vector3 at, string text, Color color)
+        {
+            float w = MenuGui.TextWidth(text, 16) + 16f;
+            Vector2 spot = Pin(frame, seen, new Vector2(at.x, at.z), 14f, out _);
+            spot.x = Mathf.Clamp(spot.x, frame.x + w * 0.5f + 3f, frame.xMax - w * 0.5f - 3f);
+            MenuGui.Fill(new Rect(spot.x - w * 0.5f, spot.y - 12f, w, 24f), color, 6f);
+            MenuGui.Text(new Rect(spot.x - w * 0.5f, spot.y - 12f, w, 24f), text, 16, Color.white, anchor: TextAnchor.MiddleCenter);
+        }
+
         private static string RoomName(NetworkedPlayerController local)
         {
             Vector3 at = local.transform.position;
+            if (OfficeZones.IsUpstairs(at))
+            {
+                return at.z > 10f ? "Fire escape" : "Empty floor upstairs";
+            }
+
+            if (at.z > 10f && Mathf.Abs(at.x) > 27f)
+            {
+                return "Fire escape";
+            }
+
             if (at.z > 10f)
             {
                 return at.z > 14f ? "Power room" : "Back corridor";

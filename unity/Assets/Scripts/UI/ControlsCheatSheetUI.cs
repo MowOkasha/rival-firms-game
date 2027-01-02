@@ -34,7 +34,7 @@ namespace RivalFirms
             }),
             ("YOUR HANDS", new[]
             {
-                ("Q", "Swap hand and hidden pocket"), ("G", "Drop it"), ("Right click", "Throw it"), ("Left click", "Use it: bonk, spray, light, photo"), ("R", "Drink, smoke, disguise, see photos"),
+                ("Q", "Swap hand and hidden pocket"), ("G", "Drop it"), ("Right click", "Throw it"), ("Left click", "Use it: bonk, zap, spray, light, photo"), ("R", "Drink, smoke, disguise, see photos"),
                 ("N", "Night vision goggles on or off"), ("V", "Drag somebody who is knocked out")
             }),
             ("PEOPLE", new[]

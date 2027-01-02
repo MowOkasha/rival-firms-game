@@ -8,18 +8,21 @@ Two rival firms — **JK Morgan** (Firm A) vs. **Coldman Snacks** (Firm B) — o
 ---
 
 ## Match Structure ("Fiscal Quarter")
-A match is **4 Workdays** of 5 minutes each, separated by a **Daily Meeting** of up to 2 minutes.
+A match is **4 Workdays** of 5 minutes each, separated by a **Daily Meeting** of about 2 to 3 minutes.
 
 ### Phase 1: The Workday (Real-Time, 5 mins)
 - **Making Money:** Loyal employees gather real market intel, process trades, and keep office infrastructure running to raise their firm's stock price and cash reserves.
 - **Management & Comedy:** Each firm's **Boss** patrols the floor, checks on employees, makes high-stakes buy/sell calls, and can comedically reprimand or slap slacking employees to boost productivity.
 - **Information Warfare:**
   - **Hackers** breach rival computers to read emails and steal real market tips.
+  - **Burglars** come through the ceiling or a window, rob the safe and run home with the money. Staff stop them with a taser.
   - **Saboteurs** physically infiltrate or hire chaos—planting **fake emails**, cutting electricity at the breaker, or starting office fires.
   - **Double Agents** appear as normal employees on Firm A's payroll while secretly working for Firm B, feeding bad info and stalling trades to make Firm A lose money.
 
-### Phase 2: The Daily Meeting (up to 2 min)
-Everyone is seated in their firm's meeting room. Staff sit at the table, and the **Boss stands at the podium**. A slide deck plays on the big wall TV:
+### Phase 2: The Daily Meeting (about 2 to 3 min)
+When the bell rings, everybody **walks** to their firm's meeting room. Staff choose a chair and press **E** to sit, and can use hand signs while sitting. **The meeting only starts when the Boss stands at the podium and presses Space.** Staff can't start it. If the Boss hasn't started it within 90 seconds, that firm has no meeting: no votes, and no Saboteur for the next day.
+
+Then a slide deck plays on the big wall TV:
 
 | Slide | What it shows |
 | :--- | :--- |
@@ -32,12 +35,12 @@ Everyone is seated in their firm's meeting room. Staff sit at the table, and the
 | 7. Saboteur vote | Who goes across the hall tomorrow? |
 | 8. Results | Who was fired, **whether they were guilty**, and who the Saboteur is |
 
-- **The Boss runs the slides** at the podium: **Space** for the next one, **X** to go back. They wait for the Boss, but the vote starts by itself after 75 seconds and can't be skipped. Without a player at the podium the slides turn by themselves.
-- The next day starts as soon as both firms have seen their result.
+- **The Boss runs the slides** at the podium: **Space** for the next one, **X** to go back. They wait for the Boss, but the vote starts by itself after 75 seconds and can't be skipped. If the Boss walks off after starting, the slides turn by themselves.
+- The next day starts as soon as both firms have seen their result or missed their meeting.
 - **Voting:** press a number key, or 0 for nobody. The Boss's vote counts twice and settles ties. Being Saboteur is free. The Boss buys their tools from the closet.
 - Each firm only ever receives its own slides, votes and result. A visitor from the other firm sees "Nothing to see here".
 - There is **no staff panel**. Firing and the Saboteur are decided by vote, and the day's numbers are on the slides. Anybody can press **P** to show a photo on the TV. Upgrades are on the **shop** counter by the podium.
-- **Payday:** Staff are paid when the meeting starts (see [06](06-economy-and-rules.md)).
+- **Payday:** Staff are paid when the day ends (see [06](06-economy-and-rules.md)).
 
 ---
 

@@ -27,13 +27,23 @@ Twice a second each bot scores everything it could do and picks the highest. A n
 ### Main actions
 | Who | Action (points) |
 | :--- | :--- |
-| **Everyone** | Rescue (85), put out fires (80), run from danger (80), fix the power (75), throw at intruders (62), daily task (45), warn people (47), coffee (20), wander (14) |
+| **Everyone** | Tase an intruder (94), get our stolen money back (92), rescue (85), fetch a tased friend (84), chase a thief (78), put out fires (80), run from danger (80), fix the power (75), throw at intruders (62), daily task (45), warn people (47), coffee (20), wander (14) |
 | **Boss** | Hostile takeover (always), slap an intruder (90), mega-bet on a scanned tip (75), trade on a tip (60), hand out the camera (55), trade (35), text the mole (34). In meetings: upgrades and photos. They fire and pick the Saboteur by voting, like everybody else |
 | **Analyst** | Trade on a tip (70), read email (50), trade (40), cook the books on a bad day (55) |
 | **IT** | Kick out a hacker (95), fix the power (90), scan emails (65), hack (60), cameras (40), trade (30) |
 | **Intern** | Fix power or fires (95), check IDs (55, or 85 if shady), patrol (40), answer poach offers |
-| **Saboteur** | Escape when seen (95), bonk someone alone (85), collect the kit (80), trade as the victim (80), cut power (75), frame the victim (74), plant an email (70), hunt (67), get in by bribe (65), fire (60), spike coffee (55) |
+| **Saboteur** | Run home with the money (140), escape when seen (95), rob the safe (74, or 62 for a sneaky Analyst), bonk someone alone (85), collect the kit (80), trade as the victim (80), cut power (75), frame the victim (74), plant an email (70), hunt (67), get in by bribe (65), fire (60), spike coffee (55) |
 | **Double Agent** | Act normal when suspected (90), turn the kit on its own firm, text the rival Boss (60), unlock the back door (57), bad trade (55), blame somebody (38, or 65 when hot). One move a minute at most |
+
+### Going to meetings
+- Staff walk to a free chair and sit down. A bot Boss walks to the podium and starts once everybody is sitting, or after about 40 seconds.
+- Bots never start a meeting for a missing Boss. They only join a call for a new Boss (**O**) after somebody else has made it.
+
+### Breaking in
+- Each bot likes either the **window** or the **ceiling**, drawn again every day. They walk there over the fire escape like anybody else, and use a door instead if one is open to them.
+- They don't type arrows. A breaker takes them 10 seconds (4 for IT), a safe 12.
+- At most two tries at the safe and two rescues each per day, and fewer volunteers when two friends are already down. Otherwise one taser could catch a whole firm.
+- A bot Boss sometimes buys a **taser** and hands it to somebody they trust. Bots don't fire through a teammate.
 
 ### Hitting people
 - Bots **never** slap, bonk or throw at their own colleagues, and what they throw flies past a colleague in the way.

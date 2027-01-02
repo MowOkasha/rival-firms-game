@@ -56,6 +56,7 @@ namespace RivalFirms.Editor
             BuildCeilings();
             BuildLayout();
             BuildBigOffice();
+            BuildBreakIns();
             BuildChattyNpcs();
             SetPace();
             FitDoors();
@@ -123,6 +124,11 @@ namespace RivalFirms.Editor
                 {
                     for (int r = 0; r < rows; r++)
                     {
+                        if (IsHatchTile(zone.Area.xMin + c + 0.5f, zone.Area.yMin + r + 0.5f))
+                        {
+                            continue; // These lift out. See BuildHatch.
+                        }
+
                         // Lights sit in pairs, two tiles wide, with a checker offset between rows.
                         int band = r / 3;
                         bool isLight = r % 3 == 1 && (c + band % 2 * 2) % 4 is 1 or 2 && r % 3 == 1;
@@ -144,7 +150,19 @@ namespace RivalFirms.Editor
 
                 for (int r = 0; r <= rows; r++)
                 {
-                    beams.Box(new Vector3(zone.Area.center.x, zone.Y - 0.018f, zone.Area.yMin + r), new Vector3(zone.Area.width, 0.045f, 0.055f));
+                    float z = zone.Area.yMin + r;
+                    if (Mathf.Abs(zone.Area.center.x) > 20f && z > HatchZ0 + 0.1f && z < HatchZ1 - 0.1f)
+                    {
+                        // The frame stops where the loose panels are.
+                        float sign = Mathf.Sign(zone.Area.center.x);
+                        float near = Mathf.Abs(sign > 0f ? zone.Area.xMin : zone.Area.xMax);
+                        float far = Mathf.Abs(sign > 0f ? zone.Area.xMax : zone.Area.xMin);
+                        beams.Box(new Vector3(sign * (near + HatchX0) * 0.5f, zone.Y - 0.018f, z), new Vector3(HatchX0 - near, 0.045f, 0.055f));
+                        beams.Box(new Vector3(sign * (far + HatchX1) * 0.5f, zone.Y - 0.018f, z), new Vector3(far - HatchX1, 0.045f, 0.055f));
+                        continue;
+                    }
+
+                    beams.Box(new Vector3(zone.Area.center.x, zone.Y - 0.018f, z), new Vector3(zone.Area.width, 0.045f, 0.055f));
                 }
 
                 Transform holder = Child(_root, "Ceiling_" + zone.Name);
@@ -811,7 +829,7 @@ namespace RivalFirms.Editor
             animator.FindProperty("handAnchor").objectReferenceValue = player.transform.Find("Head/HandAnchor");
             animator.ApplyModifiedPropertiesWithoutUndo();
 
-            foreach (System.Type part in new[] { typeof(ThrowController), typeof(PlayerTasks), typeof(PlayerSpeech), typeof(PlayerGadgets) })
+            foreach (System.Type part in new[] { typeof(ThrowController), typeof(PlayerTasks), typeof(PlayerSpeech), typeof(PlayerGadgets), typeof(KeyPuzzle), typeof(LineRider), typeof(TaserController) })
             {
                 if (player.GetComponent(part) == null)
                 {

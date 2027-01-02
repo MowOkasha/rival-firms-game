@@ -23,6 +23,18 @@ namespace RivalFirms
         Result = 7
     }
 
+    public enum MeetingState
+    {
+        None = 0,
+
+        /// <summary>People are walking in. Only the Boss can start it.</summary>
+        Gathering = 1,
+        Running = 2,
+
+        /// <summary>The Boss never started it. No votes today.</summary>
+        Missed = 3
+    }
+
     public enum VoteOutcome
     {
         Pending = 0,
@@ -72,19 +84,30 @@ namespace RivalFirms
         private const float MaxPresentingSeconds = 75f;
         private const float PodiumReach = 1.9f;
 
+        /// <summary>How long a firm waits for its Boss.</summary>
+        public const float GatherSeconds = 90f;
+
+        /// <summary>A new Boss always gets at least this long to reach the podium.</summary>
+        private const float NewBossSeconds = 40f;
+
         public static MeetingManager Instance { get; private set; }
 
-        public static float MaxSeconds => MaxPresentingSeconds + SlideSeconds[(int)MeetingSlide.MoleVote] + SlideSeconds[(int)MeetingSlide.Vote] + SlideSeconds[(int)MeetingSlide.Result];
+        /// <summary>The longest the whole thing can take, so a day always starts again.</summary>
+        public static float MaxSeconds => GatherSeconds + NewBossSeconds + MaxPresentingSeconds + SlideSeconds[(int)MeetingSlide.MoleVote] + SlideSeconds[(int)MeetingSlide.Vote] + SlideSeconds[(int)MeetingSlide.Result];
 
         [SyncVar] private int _slideA = -1;
         [SyncVar] private int _slideB = -1;
+        [SyncVar] private MeetingState _stateA;
+        [SyncVar] private MeetingState _stateB;
+        [SyncVar] private double _gatherEndsA;
+        [SyncVar] private double _gatherEndsB;
         [SyncVar] private double _endsA;
         [SyncVar] private double _endsB;
         [SyncVar] private double _startedA;
         [SyncVar] private double _startedB;
 
         // Host only.
-        private double _meetingStarted;
+        private readonly Dictionary<FirmId, double> _meetingStarted = new Dictionary<FirmId, double>();
         private readonly Dictionary<FirmId, MeetingReport> _reports = new Dictionary<FirmId, MeetingReport>();
         private readonly Dictionary<FirmId, List<string>> _fails = new Dictionary<FirmId, List<string>>
         {
@@ -134,6 +157,41 @@ namespace RivalFirms
 
         public MeetingSlide SlideOf(FirmId firm) => (MeetingSlide)(firm == FirmId.FirmB ? _slideB : _slideA);
 
+        public MeetingState StateOf(FirmId firm) => firm == FirmId.FirmB ? _stateB : _stateA;
+
+        public float SecondsLeftToGather(FirmId firm) => Mathf.Max(0f, (float)((firm == FirmId.FirmB ? _gatherEndsB : _gatherEndsA) - NetworkTime.time));
+
+        private void SetState(FirmId firm, MeetingState state)
+        {
+            if (firm == FirmId.FirmB)
+            {
+                _stateB = state;
+            }
+            else
+            {
+                _stateA = state;
+            }
+        }
+
+        private void SetGatherEnd(FirmId firm, double when)
+        {
+            if (firm == FirmId.FirmB)
+            {
+                _gatherEndsB = when;
+            }
+            else
+            {
+                _gatherEndsA = when;
+            }
+        }
+
+        /// <summary>Is this the Boss, in the place where a meeting can be started?</summary>
+        public static bool CanStart(NetworkedPlayerController player)
+        {
+            return player != null && player.role == FirmRole.Boss && Instance != null && Instance.StateOf(player.firmId) == MeetingState.Gathering
+                && (IsAtPodium(player) || (MatchLoopManager.Instance != null && MatchLoopManager.Instance.PodiumSpotOf(player.firmId) == null));
+        }
+
         public float SecondsLeftOnSlide(FirmId firm) => Mathf.Max(0f, (float)((firm == FirmId.FirmB ? _endsB : _endsA) - NetworkTime.time));
 
         public float SecondsIntoSlide(FirmId firm)
@@ -179,17 +237,19 @@ namespace RivalFirms
             _fails[FirmId.FirmB].Clear();
         }
 
+        /// <summary>The day is over: closes the books and calls everybody in. The slides wait for the Boss.</summary>
         [Server]
-        public void ServerBeginMeeting(int day, int totalDays)
+        public void ServerCallMeeting(int day, int totalDays)
         {
             _votes.Clear();
             _results.Clear();
             _moleResults.Clear();
-            _meetingStarted = NetworkTime.time;
+            _slideA = _slideB = -1;
             foreach (FirmId firm in new[] { FirmId.FirmA, FirmId.FirmB })
             {
                 _reports[firm] = BuildReport(firm, day, totalDays);
-                ServerShowSlide(firm, 0);
+                SetGatherEnd(firm, NetworkTime.time + GatherSeconds);
+                SetState(firm, MeetingState.Gathering);
             }
 
             _photoEnds.Clear();
@@ -207,9 +267,64 @@ namespace RivalFirms
             _fails[FirmId.FirmB].Clear();
         }
 
+        [Command(requiresAuthority = false)]
+        public void CmdStartMeeting(NetworkConnectionToClient sender = null)
+        {
+            ServerStartMeeting(PlayerOf(sender));
+        }
+
+        /// <summary>Only the Boss, and only from the podium.</summary>
+        [Server]
+        public bool ServerStartMeeting(NetworkedPlayerController boss)
+        {
+            if (!CanStart(boss) || !_reports.TryGetValue(boss.firmId, out MeetingReport report))
+            {
+                return false;
+            }
+
+            FirmId firm = boss.firmId;
+            FillCandidates(ref report);
+            _reports[firm] = report;
+            _meetingStarted[firm] = NetworkTime.time;
+            SetState(firm, MeetingState.Running);
+            ServerShowSlide(firm, (int)MeetingSlide.Title);
+            foreach (NetworkedPlayerController player in Players().Where(p => p.firmId == firm))
+            {
+                ServerResend(player);
+            }
+
+            return true;
+        }
+
+        [Server]
+        private void ServerMissMeeting(FirmId firm)
+        {
+            SetState(firm, MeetingState.Missed);
+            RecordFail(firm, "Yesterday's meeting. The Boss never started it.");
+            foreach (NetworkedPlayerController player in Players().Where(p => p.firmId == firm && p.connectionToClient != null))
+            {
+                player.TargetTradeFeedback(player.connectionToClient, false, "The Boss never started the meeting. No votes and no Saboteur tomorrow.");
+            }
+        }
+
+        /// <summary>How many of the staff have sat down, out of how many.</summary>
+        public static void CountSeated(FirmId firm, out int seated, out int staff)
+        {
+            seated = staff = 0;
+            foreach (NetworkIdentity identity in (NetworkServer.active ? NetworkServer.spawned : NetworkClient.spawned).Values)
+            {
+                if (identity != null && identity.TryGetComponent(out NetworkedPlayerController player) && player.firmId == firm && !player.isAway && player.role != FirmRole.Boss)
+                {
+                    staff++;
+                    seated += MeetingSeat.Of(player) != null ? 1 : 0;
+                }
+            }
+        }
+
         [Server]
         public void ServerEndMeeting()
         {
+            _stateA = _stateB = MeetingState.None;
             _slideA = _slideB = -1;
             _reports.Clear();
             _votes.Clear();
@@ -246,7 +361,7 @@ namespace RivalFirms
 
             if (MatchLoopManager.Instance.currentPhase != MatchPhase.Boardroom)
             {
-                if (_slideA >= 0 || _slideB >= 0)
+                if (_stateA != MeetingState.None || _stateB != MeetingState.None)
                 {
                     ServerEndMeeting();
                 }
@@ -262,7 +377,7 @@ namespace RivalFirms
             }
         }
 
-        private bool IsFinished(FirmId firm) => SlideOf(firm) == MeetingSlide.Result && SecondsLeftOnSlide(firm) <= 0f;
+        public bool IsFinished(FirmId firm) => StateOf(firm) == MeetingState.Missed || (SlideOf(firm) == MeetingSlide.Result && SecondsLeftOnSlide(firm) <= 0f);
 
         public const float PhotoSeconds = 7f;
         public const int PhotosPerMeeting = 6;
@@ -295,7 +410,7 @@ namespace RivalFirms
 
             _photosShown[firm] = shown + 1;
             _photoEnds[firm] = NetworkTime.time + PhotoSeconds;
-            _meetingStarted += PhotoSeconds;
+            _meetingStarted[firm] += PhotoSeconds;
             MatchLoopManager.Instance.phaseTimeRemaining += PhotoSeconds;
             if (firm == FirmId.FirmB)
             {
@@ -351,6 +466,16 @@ namespace RivalFirms
         [Server]
         private void ServerAdvanceIfDue(FirmId firm)
         {
+            if (StateOf(firm) == MeetingState.Gathering)
+            {
+                if (SecondsLeftToGather(firm) <= 0f)
+                {
+                    ServerMissMeeting(firm);
+                }
+
+                return;
+            }
+
             if (_photoEnds.TryGetValue(firm, out double photoEnds) && NetworkTime.time < photoEnds)
             {
                 return;
@@ -364,13 +489,13 @@ namespace RivalFirms
 
             // A real Boss at the podium decides when to move on.
             if (slide < MeetingSlide.MoleVote
-                && NetworkTime.time - _meetingStarted < MaxPresentingSeconds
+                && NetworkTime.time - _meetingStarted[firm] < MaxPresentingSeconds
                 && Players().Any(p => p.firmId == firm && !p.isBot && !p.isAway && IsAtPodium(p)))
             {
                 return;
             }
 
-            if (slide < MeetingSlide.MoleVote && NetworkTime.time - _meetingStarted >= MaxPresentingSeconds)
+            if (slide < MeetingSlide.MoleVote && NetworkTime.time - _meetingStarted[firm] >= MaxPresentingSeconds)
             {
                 if (HasEvidence(firm))
                 {
@@ -642,6 +767,11 @@ namespace RivalFirms
             foreach (NetworkedPlayerController player in staff)
             {
                 _coup.Remove(player.netId);
+            }
+
+            if (StateOf(firm) == MeetingState.Gathering && SecondsLeftToGather(firm) < NewBossSeconds)
+            {
+                SetGatherEnd(firm, NetworkTime.time + NewBossSeconds);
             }
 
             if (_reports.TryGetValue(firm, out MeetingReport report))

@@ -39,7 +39,9 @@ namespace RivalFirms.Editor
                     // Turned slightly towards the TV.
                     float yaw = side < 0f ? 138f : 222f;
                     PlaceUpright(room, jk ? "JKMorgan/JMK_SwivelChair" : "ColdmanSnacks/CSN_ErgonomicChair", new Vector3(x + side * 1.18f, 0f, z), yaw);
-                    seats.Find($"BoardroomSeat_{firm}_{i + 1}").SetPositionAndRotation(new Vector3(x + side * 1.16f, 0.1f, z), Quaternion.Euler(0f, yaw + (side < 0f ? 18f : -18f), 0f));
+                    Transform seat = seats.Find($"BoardroomSeat_{firm}_{i + 1}");
+                    MakeSeat(seat.gameObject, firm);
+                    seat.SetPositionAndRotation(new Vector3(x + side * 1.16f, 0.1f, z), Quaternion.Euler(0f, yaw + (side < 0f ? 18f : -18f), 0f));
                 }
 
                 // Podium beside the TV, facing the table.
@@ -63,6 +65,18 @@ namespace RivalFirms.Editor
             BuildMissingChairs();
             BuildWrenches();
             EnsureMeetingManager();
+        }
+
+        /// <summary>Something to look at and press E on. The box never blocks anybody.</summary>
+        private static void MakeSeat(GameObject seat, FirmId firm)
+        {
+            T Get<T>() where T : Component => seat.TryGetComponent(out T found) ? found : seat.AddComponent<T>();
+            Get<NetworkIdentity>();
+            BoxCollider box = Get<BoxCollider>();
+            box.isTrigger = true;
+            box.center = new Vector3(0f, 0.42f, 0f);
+            box.size = new Vector3(0.66f, 0.94f, 0.66f);
+            Get<MeetingSeat>().ownerFirm = firm;
         }
 
         private static void BuildMeetingTv(Transform room, FirmId firm, float x)

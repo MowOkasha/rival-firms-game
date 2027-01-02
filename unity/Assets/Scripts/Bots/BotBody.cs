@@ -20,6 +20,8 @@ namespace RivalFirms
         private NavMeshPath _path;
         private CharacterController _controller;
         private BonkIdentityController _bonk;
+        private LineRider _rider;
+        private PlayerInventory _bag;
         private int _corner;
         private bool _walking;
         private bool _hurry;
@@ -59,7 +61,9 @@ namespace RivalFirms
         {
             Player = GetComponent<NetworkedPlayerController>();
             _controller = GetComponent<CharacterController>();
+            _bag = GetComponent<PlayerInventory>();
             _bonk = GetComponent<BonkIdentityController>();
+            _rider = GetComponent<LineRider>();
             _path = new NavMeshPath();
             _standAt = transform.position;
             foreach (BotBody other in All)
@@ -184,7 +188,7 @@ namespace RivalFirms
                     break;
                 }
 
-                if (BotNav.Flat(target.Value - Position).magnitude <= reach)
+                if (BotNav.Flat(target.Value - Position).magnitude <= reach && Mathf.Abs(target.Value.y - Position.y) < 2.4f)
                 {
                     Arrived = true;
                     break;
@@ -244,7 +248,7 @@ namespace RivalFirms
             }
 
             IHoldInteractable slow = thing.GetComponentInParent<IHoldInteractable>();
-            yield return pause + (slow != null ? slow.HoldSeconds(Player) : 0f);
+            yield return pause + (slow != null ? slow.HoldSeconds(Player) : thing.GetComponentInParent<IKeyPuzzle>() is IKeyPuzzle puzzle ? puzzle.BotSeconds(Player) : 0f);
             if (thing != null && BotNav.Flat(BotNav.StandPoint(thing) - Position).magnitude < 2f)
             {
                 Player.ServerTryInteract(thing.GetComponentInParent<NetworkIdentity>());
@@ -316,6 +320,12 @@ namespace RivalFirms
                 StandUp();
             }
 
+            if (_rider != null && _rider.IsRiding)
+            {
+                _fall = 0f;
+                return;
+            }
+
             Turn(dt);
             if (_sitting)
             {
@@ -377,7 +387,7 @@ namespace RivalFirms
                 }
             }
 
-            float speed = (_hurry ? HurrySpeed : WalkSpeed) * Mathf.Max(0.1f, Player.speedMultiplier) * (IsBlind ? 0.45f : 1f) * (_bonk.DraggingNetId != 0u ? BonkIdentityController.DragSpeed : 1f) * DayEventManager.SpeedFactor;
+            float speed = (_hurry ? HurrySpeed : WalkSpeed) * Mathf.Max(0.1f, Player.speedMultiplier) * (IsBlind ? 0.45f : 1f) * (_bonk.DraggingNetId != 0u ? BonkIdentityController.DragSpeed : 1f) * (ItemMetadata.IsLoot(_bag.visibleHandItem) ? OfficeSafe.CarrySpeed : 1f) * DayEventManager.SpeedFactor;
             return dir * speed;
         }
 

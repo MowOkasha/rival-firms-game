@@ -137,7 +137,8 @@ namespace RivalFirms
         [Header("Seated Computer Mode")]
         [SerializeField] private float seatedHeadY = 1.18f;
         [SerializeField] private float seatedFov = 52f;
-        [SerializeField] private float standingFov = 70f;
+        /// <summary>Everybody picks their own in Settings.</summary>
+        private static float standingFov => DisplaySettings.FieldOfView;
         [SerializeField] private float seatedMaxYaw = 75f;
         [SerializeField] private float seatedMaxPitch = 38f;
         [SerializeField] private float remoteSeatedVisualDropY = -0.35f;
@@ -270,6 +271,7 @@ namespace RivalFirms
             !_isReturningFromSeat &&
             !IsAnyUiModalOpen &&
             !RoleIntro.IsShowing &&
+            !KeyPuzzle.IsOpen &&
             (_bonkController == null || !_bonkController.isKnockedOut) &&
             (DeskTerminalUI.Instance == null || !DeskTerminalUI.Instance.IsOpen) &&
             (PoachOfferUI.Instance == null || !PoachOfferUI.Instance.IsOpen) &&
@@ -394,12 +396,6 @@ namespace RivalFirms
             if (DemotionPoachingManager.Instance != null)
             {
                 DemotionPoachingManager.Instance.ServerResendOffer(this);
-            }
-
-            MatchLoopManager match = MatchLoopManager.Instance;
-            if (match != null && match.currentPhase == MatchPhase.Boardroom)
-            {
-                match.ServerPlaceAtMeeting(this, (int)netId);
             }
 
             if (MeetingManager.Instance != null)
@@ -928,7 +924,7 @@ namespace RivalFirms
 
         private void HandleCursorToggle()
         {
-            if (_escapeAction == null || !_escapeAction.WasPressedThisFrame() || TalkBox.IsTyping)
+            if (_escapeAction == null || !_escapeAction.WasPressedThisFrame() || TalkBox.IsTyping || KeyPuzzle.IsOpen)
             {
                 return;
             }
@@ -1108,7 +1104,8 @@ namespace RivalFirms
             Vector2 moveInput = _moveAction != null && !DayEventManager.FeetAreFrozen ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             bool isCrouching = _crouchAction != null && _crouchAction.IsPressed();
             bool isSprinting = !isCrouching && _sprintAction != null && _sprintAction.IsPressed();
-            if (_sittingInMeeting && (moveInput.sqrMagnitude > 0.1f || MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.Boardroom))
+            if (_sittingInMeeting && (moveInput.sqrMagnitude > 0.1f || _externalVelocity.sqrMagnitude > 1f || (!isSeatedAtDesk && Time.time > _satDownAt + 1.5f)
+                || MatchLoopManager.Instance == null || MatchLoopManager.Instance.currentPhase != MatchPhase.Boardroom))
             {
                 StandUpFromMeeting();
             }
@@ -1125,7 +1122,7 @@ namespace RivalFirms
                 headTransform.localPosition = headLocalPos;
             }
 
-            float speed = (isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed)) * Mathf.Max(0.1f, speedMultiplier) * DayEventManager.SpeedFactor * (_bonkController != null && _bonkController.DraggingNetId != 0u ? BonkIdentityController.DragSpeed : 1f);
+            float speed = (isCrouching ? crouchSpeed : (isSprinting ? sprintSpeed : walkSpeed)) * Mathf.Max(0.1f, speedMultiplier) * DayEventManager.SpeedFactor * (_bonkController != null && _bonkController.DraggingNetId != 0u ? BonkIdentityController.DragSpeed : 1f) * (_inventory != null && ItemMetadata.IsLoot(_inventory.visibleHandItem) ? OfficeSafe.CarrySpeed : 1f);
             Vector3 moveDir = transform.right * moveInput.x + transform.forward * moveInput.y;
             if (moveDir.sqrMagnitude > 1f)
             {
@@ -1381,6 +1378,17 @@ namespace RivalFirms
                 return;
             }
 
+            if (HoveredInteractable is IKeyPuzzle puzzle && puzzle.PuzzleFor(this).Rows > 0)
+            {
+                StopHolding();
+                if (_interactAction.WasPressedThisFrame())
+                {
+                    GetComponent<KeyPuzzle>().CmdBegin(target);
+                }
+
+                return;
+            }
+
             float seconds = HoveredInteractable is IHoldInteractable slow ? slow.HoldSeconds(this) : 0f;
             if (_interactAction.WasPressedThisFrame())
             {
@@ -1434,6 +1442,11 @@ namespace RivalFirms
                 return;
             }
 
+            if (targetNetId != null && targetNetId.GetComponentInChildren<IInteractable>() is IKeyPuzzle puzzle && puzzle.PuzzleFor(this).Rows > 0)
+            {
+                return; // That one has to be earned.
+            }
+
             _serverHolding = null;
             ServerTryInteract(targetNetId);
         }
@@ -1448,7 +1461,7 @@ namespace RivalFirms
         }
 
         [Server]
-        private bool ServerCanReach(NetworkIdentity targetNetId, out IInteractable interactable)
+        public bool ServerCanReach(NetworkIdentity targetNetId, out IInteractable interactable)
         {
             interactable = null;
             if (targetNetId == null || DayEventManager.InBattle || (_bonkController != null && _bonkController.isKnockedOut))
@@ -1780,6 +1793,27 @@ namespace RivalFirms
         }
 
         private bool _sittingInMeeting;
+        private float _satDownAt;
+
+        /// <summary>The bell has rung: leave the computer and walk to the meeting.</summary>
+        [Server]
+        public void ServerCallToMeeting()
+        {
+            isSeatedAtDesk = false;
+            if (Bot == null && connectionToClient != null)
+            {
+                TargetCallToMeeting(connectionToClient);
+            }
+        }
+
+        [TargetRpc]
+        private void TargetCallToMeeting(NetworkConnectionToClient target)
+        {
+            if (IsSeatedLocally)
+            {
+                ExitSeatedComputerMode();
+            }
+        }
 
         /// <summary>Sit at the meeting table. Moving stands you up again.</summary>
         [TargetRpc]
@@ -1787,6 +1821,7 @@ namespace RivalFirms
         {
             StartCoroutine(TeleportNextFrameRoutine(pos, rot));
             _sittingInMeeting = true;
+            _satDownAt = Time.time;
         }
 
         private void StandUpFromMeeting()

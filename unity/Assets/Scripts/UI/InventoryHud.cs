@@ -74,6 +74,13 @@ namespace RivalFirms
                 return;
             }
 
+            if (FireVisual.Holds(local, ItemType.Taser) && local.TryGetComponent(out TaserController taser))
+            {
+                Rect bar = new Rect(hand.x + 146f, hand.yMax - 18f, hand.width - 166f, 8f);
+                MenuGui.Fill(bar, MenuGui.Hex(0x39414F), 4f);
+                MenuGui.Fill(new Rect(bar.x, bar.y, Mathf.Max(6f, bar.width * taser.Charge), bar.height), taser.Charge < 1f ? MenuGui.Hex(0xE2452B) : MenuGui.Hex(0xF5D020), 4f);
+            }
+
             if (FireVisual.Holds(local, ItemType.FireExtinguisher))
             {
                 Rect bar = new Rect(hand.x + 146f, hand.yMax - 22f, hand.width - 166f, 10f);
@@ -91,6 +98,7 @@ namespace RivalFirms
             FirmId pass = bag.HasValidVisitorPassFor(FirmId.FirmA) ? FirmId.FirmA : bag.HasValidVisitorPassFor(FirmId.FirmB) ? FirmId.FirmB : FirmId.None;
             (string text, Color color)[] pills =
             {
+                (ItemMetadata.IsLoot(bag.visibleHandItem) ? $"Get the ${OfficeSafe.Loot:N0} home! They can see you on their map" : null, MenuGui.Hex(0x1F7A38)),
                 (disguise, MenuGui.Hex(0x9A3A8C)),
                 (pass != FirmId.None ? $"Visitor pass: {FirmNames.Get(pass)}   {Mathf.CeilToInt(bag.VisitorPassTimeRemaining)}s" : null, MenuGui.Hex(0xB57C1C)),
                 (slap != null && slap.ProductivityBoostRemaining > 0f ? $"Motivated by the Boss   {Mathf.CeilToInt(slap.ProductivityBoostRemaining)}s" : null, MenuGui.Hex(0x23804A)),

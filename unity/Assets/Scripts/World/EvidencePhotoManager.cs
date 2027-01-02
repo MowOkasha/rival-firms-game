@@ -540,7 +540,7 @@ namespace RivalFirms
             return false;
         }
 
-        private static bool IsOpposingContraband(ItemType item) => ItemMetadata.IsSabotageTool(item) || item == ItemType.VisitorPass;
+        private static bool IsOpposingContraband(ItemType item) => ItemMetadata.IsSabotageTool(item) || ItemMetadata.IsLoot(item) || item == ItemType.VisitorPass;
 
         private static bool IsSameFirmContraband(ItemType item) => ItemMetadata.IsSabotageTool(item) || item == ItemType.BurnerPhone;
 

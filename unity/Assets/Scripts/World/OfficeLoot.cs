@@ -50,6 +50,8 @@ namespace RivalFirms
             Placed.Clear();
             ToolShelfItem.ServerRestockAll();
             LobbyNpc.ServerNewDay();
+            OfficeSafe.ServerRefillAll();
+            CeilingHatch.ServerShutAll();
             foreach (float side in new[] { -1f, 1f })
             {
                 Scatter(

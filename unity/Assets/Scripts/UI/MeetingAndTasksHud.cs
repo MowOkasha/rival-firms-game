@@ -42,7 +42,14 @@ namespace RivalFirms
                 meeting.CmdCallForNewBoss();
             }
 
-            if (MeetingManager.IsVote(slide))
+            if (MeetingManager.CanStart(local))
+            {
+                if (keys.spaceKey.wasPressedThisFrame)
+                {
+                    meeting.CmdStartMeeting();
+                }
+            }
+            else if (MeetingManager.IsVote(slide))
             {
                 if (keys.digit0Key.wasPressedThisFrame)
                 {
@@ -198,7 +205,18 @@ namespace RivalFirms
             MeetingSlide slide = meeting.SlideOf(local.firmId);
             DrawCoup(meeting, local);
             DrawPhotoHint(meeting, local, slide);
-            if (MeetingManager.IsVote(slide))
+            MeetingState state = meeting.StateOf(local.firmId);
+            bool boss = local.role == FirmRole.Boss;
+            bool sitting = MeetingSeat.Of(local) != null;
+            if (state == MeetingState.Gathering)
+            {
+                DrawGathering(meeting, local, boss, sitting);
+            }
+            else if (meeting.IsFinished(local.firmId))
+            {
+                Hint(state == MeetingState.Missed ? "The Boss never started the meeting. No votes today." : "Waiting for the other firm's meeting to end");
+            }
+            else if (MeetingManager.IsVote(slide))
             {
                 DrawVoteCard(meeting, slide == MeetingSlide.MoleVote);
             }
@@ -206,9 +224,36 @@ namespace RivalFirms
             {
                 Hint(slide == MeetingSlide.Title ? "Space: next slide" : slide == MeetingSlide.Fails ? "Space: start the votes     X: go back" : "Space: next slide     X: go back", high: true);
             }
-            else if (local.role == FirmRole.Boss && slide == MeetingSlide.Title)
+            else if (boss && slide != MeetingSlide.None && slide < MeetingSlide.MoleVote)
             {
                 Hint("Stand at the podium to run the meeting");
+            }
+            else if (!boss && !sitting)
+            {
+                Hint("The meeting has started. Pick a chair and press E.");
+            }
+        }
+
+        private static void DrawGathering(MeetingManager meeting, NetworkedPlayerController local, bool boss, bool sitting)
+        {
+            int left = Mathf.CeilToInt(meeting.SecondsLeftToGather(local.firmId));
+            string clock = $"     {left / 60}:{left % 60:00}";
+            if (MeetingManager.CanStart(local))
+            {
+                MeetingManager.CountSeated(local.firmId, out int seated, out int staff);
+                Hint($"Space: start the meeting  ({seated} of {staff} sitting){clock}", high: true);
+            }
+            else if (boss)
+            {
+                Hint("Meeting time! Go to the podium in your meeting room." + clock);
+            }
+            else if (sitting)
+            {
+                Hint("Waiting for the Boss to start.     T: hand signs     Walk: stand up" + clock);
+            }
+            else
+            {
+                Hint("Meeting time! Go to your meeting room, pick a chair and press E." + clock);
             }
         }
 

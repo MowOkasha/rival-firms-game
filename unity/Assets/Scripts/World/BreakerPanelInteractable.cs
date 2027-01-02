@@ -8,7 +8,7 @@ namespace RivalFirms
     /// Saboteurs with Wire Cutters can cut power (killing lights and Desk PCs);
     /// IT or loyal staff can repair it to restore power.
     /// </summary>
-    public class BreakerPanelInteractable : NetworkBehaviour, IHoldInteractable
+    public class BreakerPanelInteractable : NetworkBehaviour, IKeyPuzzle
     {
         [Header("Breaker Configuration")]
         [SerializeField] public FirmId ownerFirm = FirmId.FirmA;
@@ -51,10 +51,18 @@ namespace RivalFirms
             GameplaySfxManager.Instance?.RpcPlayBreakerPowerCut(transform.position);
         }
 
+        // Bots need this long. A person is done as soon as they have typed every row.
         public const float FixSeconds = 10f;
         public const float FixSecondsForIT = 4f;
 
-        public float HoldSeconds(NetworkedPlayerController interactor)
+        public KeyPuzzleRules PuzzleFor(NetworkedPlayerController interactor)
+        {
+            return !isPowerCut ? default : HackSessionController.ActsAsIT(interactor)
+                ? new KeyPuzzleRules("RESET THE BREAKER", 2, 4, 5f)
+                : new KeyPuzzleRules("RESET THE BREAKER", 3, 6, 6f);
+        }
+
+        public float BotSeconds(NetworkedPlayerController interactor)
         {
             return !isPowerCut ? 0f : HackSessionController.ActsAsIT(interactor) ? FixSecondsForIT : FixSeconds;
         }
@@ -81,10 +89,10 @@ namespace RivalFirms
             {
                 if (HackSessionController.ActsAsIT(interactor))
                 {
-                    return $"Hold: fix {FirmNames.Get(ownerFirm)}'s power (IT is faster)";
+                    return $"Fix {FirmNames.Get(ownerFirm)}'s power (IT types less)";
                 }
 
-                return $"Hold: fix {FirmNames.Get(ownerFirm)}'s power";
+                return $"Fix {FirmNames.Get(ownerFirm)}'s power";
             }
 
             PlayerInventory inventory = interactor != null ? interactor.GetComponent<PlayerInventory>() : null;

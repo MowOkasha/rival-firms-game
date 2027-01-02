@@ -38,7 +38,7 @@ namespace RivalFirms
             }
 
             _seatMarkers = Object.FindObjectsByType<Transform>().Where(t => t.name.StartsWith("Seat_", System.StringComparison.Ordinal)).ToArray();
-            Bounds bounds = new Bounds(new Vector3(0f, 1.2f, 1f), new Vector3(88f, 3f, 42f));
+            Bounds bounds = new Bounds(new Vector3(0f, 2.7f, 1f), new Vector3(88f, 6f, 42f));
             List<NavMeshBuildSource> sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(bounds, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
             HashSet<Component> leaves = new HashSet<Component>(_doors.Select(d => (Component)d.Leaf));

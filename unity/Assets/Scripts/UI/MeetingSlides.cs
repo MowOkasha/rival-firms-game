@@ -391,7 +391,10 @@ namespace RivalFirms
             }
 
             MatchLoopManager match = MatchLoopManager.Instance;
-            string next = match != null && match.currentPhase == MatchPhase.Workday ? "Next meeting: closing time. Bring excuses." : "Press E for the shop and staff";
+            MeetingState state = MeetingManager.Instance != null ? MeetingManager.Instance.StateOf(firm) : MeetingState.None;
+            string next = state == MeetingState.Gathering ? "Pick a chair. The Boss starts the meeting."
+                : state == MeetingState.Missed ? "MEETING CANCELLED. The Boss got lost."
+                : match != null && match.currentPhase == MatchPhase.Workday ? "Next meeting: closing time. Bring excuses." : "Welcome to the meeting room";
             Text(new Rect(r.x, r.y + 400f, r.width, 60f), next, 34, jk ? White : Ink, TextAnchor.MiddleCenter);
         }
 

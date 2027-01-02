@@ -225,6 +225,7 @@ namespace RivalFirms
         public void PoseStanding(float stride, float moveAmount, float breath)
         {
             EnsureReady();
+            SitDrop = 0f;
             float swing = Mathf.Sin(stride) * 38f * moveAmount;
             float bounce = Mathf.Abs(Mathf.Cos(stride)) * 0.035f * moveAmount;
             torso.localPosition = _torsoRest + Vector3.up * (bounce + breath * 0.006f);
@@ -244,11 +245,15 @@ namespace RivalFirms
             head.localRotation = Quaternion.identity;
         }
 
+        /// <summary>How much lower the upper body is than when standing.</summary>
+        public float SitDrop { get; private set; }
+
         /// <summary>Sitting on a seat of the given height, hands resting on the thighs.</summary>
         public void PoseSeated(float seatHeight, float breath)
         {
             EnsureReady();
             float drop = _hipRestL.y - 0.06f - seatHeight;
+            SitDrop = drop;
             torso.localPosition = _torsoRest + Vector3.down * drop + Vector3.up * (breath * 0.006f);
             torso.localRotation = Quaternion.Euler(3f, 0f, 0f);
             legUpperL.localPosition = _hipRestL + Vector3.down * drop;
@@ -395,16 +400,21 @@ namespace RivalFirms
 
         private Vector3 At(float x, float y, float z)
         {
-            return transform.TransformPoint(new Vector3(x, y, z));
+            return transform.TransformPoint(new Vector3(x, y - SitDrop, z));
         }
 
         private void Lift(float metres)
         {
-            transform.localPosition += Vector3.up * metres;
+            transform.localPosition += Vector3.up * (SitDrop > 0f ? metres * 0.4f : metres);
         }
 
         private void Tuck(float left, float right)
         {
+            if (SitDrop > 0f)
+            {
+                return; // The legs stay under the table.
+            }
+
             legUpperL.localRotation *= Quaternion.Euler(-34f * left, 0f, 0f);
             legLowerL.localRotation *= Quaternion.Euler(58f * left, 0f, 0f);
             legUpperR.localRotation *= Quaternion.Euler(-34f * right, 0f, 0f);

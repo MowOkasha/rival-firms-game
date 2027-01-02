@@ -25,7 +25,10 @@ namespace RivalFirms
         Wrench = 14,
         Cigarettes = 15,
         NightVision = 16,
-        Flashlight = 17
+        Flashlight = 17,
+        Taser = 18,
+        CashJKMorgan = 19,
+        CashColdman = 20
     }
 
     /// <summary>
@@ -44,10 +47,13 @@ namespace RivalFirms
                 || item == ItemType.CoffeeSpiker;
         }
 
+        /// <summary>A bag of money out of somebody's safe.</summary>
+        public static bool IsLoot(ItemType item) => item == ItemType.CashJKMorgan || item == ItemType.CashColdman;
+
         /// <summary>Things that do something on left click, so the Boss slaps with F while holding them.</summary>
         public static bool HasClickAction(ItemType item)
         {
-            return item == ItemType.Lighter || item == ItemType.FireExtinguisher || item == ItemType.Flashlight || item == ItemType.NightVision;
+            return item == ItemType.Lighter || item == ItemType.FireExtinguisher || item == ItemType.Flashlight || item == ItemType.NightVision || item == ItemType.Taser;
         }
 
         /// <summary>What the keys do with this in your hand, for the bar at the bottom of the screen.</summary>
@@ -65,6 +71,9 @@ namespace RivalFirms
                 ItemType.NightVision => "Left click  put them on",
                 ItemType.SpyCamera => "Left click  take a photo      R  see your photos",
                 ItemType.BonkMallet => "Left click  BONK",
+                ItemType.Taser => "Left click  ZAP an intruder",
+                ItemType.CashJKMorgan => "Carry it into your own office",
+                ItemType.CashColdman => "Carry it into your own office",
                 ItemType.BurnerPhone => "B  read your messages",
                 _ => "Right click  throw it"
             };
@@ -91,6 +100,9 @@ namespace RivalFirms
                 ItemType.Cigarettes => "Cigarettes",
                 ItemType.NightVision => "Night Vision Goggles",
                 ItemType.Flashlight => "Flashlight",
+                ItemType.Taser => "Taser",
+                ItemType.CashJKMorgan => "JK Morgan's Money",
+                ItemType.CashColdman => "Coldman's Money",
                 _ => "Empty"
             };
         }
@@ -112,6 +124,7 @@ namespace RivalFirms
                 ItemType.Cigarettes => true,
                 ItemType.NightVision => true,
                 ItemType.Flashlight => true,
+                ItemType.Taser => true,
                 _ => false
             };
         }
@@ -137,6 +150,9 @@ namespace RivalFirms
                 ItemType.Cigarettes => new Color(0.70f, 0.15f, 0.17f, 1f),
                 ItemType.NightVision => new Color(0.30f, 0.86f, 0.38f, 1f),
                 ItemType.Flashlight => new Color(0.98f, 0.86f, 0.46f, 1f),
+                ItemType.Taser => new Color(0.98f, 0.82f, 0.14f, 1f),
+                ItemType.CashJKMorgan => new Color(0.30f, 0.66f, 0.36f, 1f),
+                ItemType.CashColdman => new Color(0.30f, 0.66f, 0.36f, 1f),
                 _ => new Color(0.35f, 0.38f, 0.44f, 1f)
             };
         }
@@ -161,6 +177,9 @@ namespace RivalFirms
                 ItemType.Wrench => new Vector3(0.08f, 0.06f, 0.32f),
                 ItemType.NightVision => new Vector3(0.20f, 0.10f, 0.14f),
                 ItemType.Flashlight => new Vector3(0.07f, 0.07f, 0.24f),
+                ItemType.Taser => new Vector3(0.06f, 0.14f, 0.20f),
+                ItemType.CashJKMorgan => new Vector3(0.40f, 0.26f, 0.24f),
+                ItemType.CashColdman => new Vector3(0.40f, 0.26f, 0.24f),
                 _ => new Vector3(0.15f, 0.15f, 0.15f)
             };
         }

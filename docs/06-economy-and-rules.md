@@ -25,7 +25,7 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
 - **Shop and Saboteur:**
   1. **Saboteur (free)** — Voted for in the meeting, for the next workday only. The Boss buys their tools one by one from the closet in the Boss's office.
   2. **Firewall Upgrade (`\$4k`)** — Slows rival Hacker progress bar and triggers Intrusion Alerts faster.
-  3. **Backdoor Alarm (`\$3k`)** — Pings the IT Room whenever the Maintenance Corridor backdoor opens.
+  3. **Backdoor Alarm (`\$3k`)** — Pings the IT Room whenever the Maintenance Corridor backdoor opens or the fire escape window is forced.
   4. **Premium Espresso (`\$2k`)** — Breakroom coffee gives a movement and work speed buff (until a Saboteur spikes it!).
 
 - **Daily pay (personal, shown on your HUD):**
@@ -35,6 +35,8 @@ Instead of instant elimination (no boring dead spectator screens), "firing" an e
 - **Daily tasks:** \$250 each, plus \$500 for finishing all of them. Personal pay only.
 - **Sprinklers:** **\$6,000** for new computers when a fire in your office burns for 30 seconds.
 - **Bonk Day:** **\$10,000** for the firm that wins two rounds.
+- **Safe robbery:** **\$15,000** from one firm to the other, once a day each, but only if the bag gets home. The thief gets \$1,500, or the finder \$500. Hacking pays no money, so breaking in is always worth more.
+- **Tasing by mistake:** you pay the person \$250.
 - **Evidence photo fine:** **\$7,500** when a Boss proves a rival's sabotage with a Spy Camera photo.
 
 ---

@@ -191,7 +191,7 @@ namespace RivalFirms
             React();
             if (_phase == MatchPhase.Boardroom)
             {
-                if (!_inMeeting)
+                if (!_inMeeting || _steps.Count == 0)
                 {
                     _inMeeting = true;
                     Begin(Meeting());

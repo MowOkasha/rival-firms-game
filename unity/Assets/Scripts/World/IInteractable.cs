@@ -27,4 +27,31 @@ namespace RivalFirms
         /// <summary>Seconds this player would need right now, or 0 if one press is enough.</summary>
         float HoldSeconds(NetworkedPlayerController interactor);
     }
+
+    /// <summary>A row of arrows to type, a few times over.</summary>
+    public readonly struct KeyPuzzleRules
+    {
+        public readonly string Title;
+        public readonly int Rows;
+        public readonly int Keys;
+        public readonly float SecondsPerRow;
+
+        public KeyPuzzleRules(string title, int rows, int keys, float secondsPerRow)
+        {
+            Title = title;
+            Rows = rows;
+            Keys = keys;
+            SecondsPerRow = secondsPerRow;
+        }
+    }
+
+    /// <summary>Something that only works after typing arrows correctly. Hands that are quick and careful finish sooner.</summary>
+    public interface IKeyPuzzle : IInteractable
+    {
+        /// <summary>No rows means a plain press is enough right now.</summary>
+        KeyPuzzleRules PuzzleFor(NetworkedPlayerController player);
+
+        /// <summary>Bots don't type. They need this long instead.</summary>
+        float BotSeconds(NetworkedPlayerController player);
+    }
 }

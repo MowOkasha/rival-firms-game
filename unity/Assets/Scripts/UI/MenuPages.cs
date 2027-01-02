@@ -32,6 +32,14 @@ namespace RivalFirms
                 music.SetMusicVolume(musicVolume);
             }
 
+            float span = DisplaySettings.WidestView - DisplaySettings.NarrowestView;
+            float view = (DisplaySettings.FieldOfView - DisplaySettings.NarrowestView) / span;
+            float nextView = SliderRow(r, ref y, "Field of view", view, $"{DisplaySettings.FieldOfView:0}°");
+            if (!Mathf.Approximately(view, nextView))
+            {
+                DisplaySettings.FieldOfView = DisplaySettings.NarrowestView + nextView * span;
+            }
+
             y += 10f;
             bool full = Screen.fullScreen;
             if (ToggleRow(r, ref y, "Full screen", full) != full)
@@ -69,11 +77,11 @@ namespace RivalFirms
             }
         }
 
-        private static float SliderRow(Rect r, ref float y, string label, float value)
+        private static float SliderRow(Rect r, ref float y, string label, float value, string shown = null)
         {
             MenuGui.Text(new Rect(r.x, y, 260f, 52f), label, 24, MenuGui.Ink, anchor: TextAnchor.MiddleLeft);
             float next = MenuGui.Slider(new Rect(r.x + 270f, y, r.width - 370f, 52f), value);
-            MenuGui.Text(new Rect(r.xMax - 80f, y, 80f, 52f), $"{Mathf.RoundToInt(next * 100f)}%", 22, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
+            MenuGui.Text(new Rect(r.xMax - 80f, y, 80f, 52f), shown ?? $"{Mathf.RoundToInt(next * 100f)}%", 22, MenuGui.InkSoft, anchor: TextAnchor.MiddleRight);
             y += 58f;
             return next;
         }
